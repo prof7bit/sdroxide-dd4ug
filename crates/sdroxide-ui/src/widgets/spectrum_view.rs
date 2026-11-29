@@ -2385,7 +2385,7 @@ pub fn show_ext(
                     // on the dial. The dial in CW is a sidetone-pitch below what
                     // you hear, so tuning a signal to the dial is the one place
                     // it is guaranteed not to be audible.
-                    // RTTY and NAVTEX do the same with their tone pair.
+                    // NAVTEX does the same with its tone pair.
                     let off = cursor_hz.map(f64::from).unwrap_or(0.0);
                     let clicked = view.x_to_freq(pos.x, &rect);
                     let hz = click_tuned_dial(state.rx[0].mode, &wheel, clicked, off);
