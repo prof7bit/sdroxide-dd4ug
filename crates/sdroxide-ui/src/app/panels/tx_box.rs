@@ -13,7 +13,8 @@
 use eframe::egui::{self, Color32, text::LayoutJob};
 use sdroxide_types::{Command, TX_RX_MARK};
 
-use crate::app::SdroxideApp;
+use crate::app::{SdroxideApp, tx_gated};
+use crate::i18n::tr;
 
 /// The caret of the box as a character index. Without a stored caret it is
 /// at the end of the text.
@@ -30,6 +31,14 @@ fn set_caret(ctx: &egui::Context, id: egui::Id, index: usize) {
     let at = egui::text::CCursor::new(index);
     state.cursor.set_char_range(Some(egui::text_selection::CCursorRange::one(at)));
     state.store(ctx, id);
+}
+
+/// Take Ctrl+R from the input while the box has focus.
+fn take_rx_key(ctx: &egui::Context, id: egui::Id) -> bool {
+    if !ctx.memory(|m| m.has_focus(id)) {
+        return false;
+    }
+    ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::R))
 }
 
 /// The text the modem may have: everything up to the caret, but never less
@@ -101,12 +110,54 @@ impl SdroxideApp {
     /// When something other than typing changed the text (a message button,
     /// CALL CQ, CLEAR, Return), the caret goes to the end. Otherwise a caret
     /// left in the middle would hold back the new text.
-    pub(in crate::app) fn tx_box_begin(&mut self, ctx: &egui::Context, id: egui::Id) -> usize {
+    ///
+    /// Ctrl+R in the box puts an RX mark at the caret. `fed` is how much of
+    /// the text the modem has.
+    pub(in crate::app) fn tx_box_begin(
+        &mut self,
+        ctx: &egui::Context,
+        id: egui::Id,
+        fed: usize,
+    ) -> usize {
         if self.text_tx != self.text_tx_seen {
             set_caret(ctx, id, self.text_tx.chars().count());
             self.text_tx_seen = self.text_tx.clone();
         }
+        if take_rx_key(ctx, id) {
+            self.insert_rx_mark(ctx, id, fed);
+        }
         caret(ctx, id, &self.text_tx)
+    }
+
+    /// Put an RX mark at the caret. Inside the green text it goes right after
+    /// it, because that text cannot change any more.
+    pub(in crate::app) fn insert_rx_mark(&mut self, ctx: &egui::Context, id: egui::Id, fed: usize) {
+        let len = self.text_tx.chars().count();
+        let at = caret(ctx, id, &self.text_tx).max(fed).min(len);
+        let byte = self.text_tx.char_indices().nth(at).map_or(self.text_tx.len(), |(b, _)| b);
+        self.text_tx.insert(byte, TX_RX_MARK);
+        set_caret(ctx, id, at + 1);
+        // Typed, in effect: the caret must stay behind the mark.
+        self.text_tx_seen = self.text_tx.clone();
+    }
+
+    /// The RX chip beside CLEAR. It does what Ctrl+R does, for a screen
+    /// without a keyboard.
+    pub(in crate::app) fn rx_mark_chip(
+        &mut self,
+        ui: &mut egui::Ui,
+        enabled: bool,
+        id: egui::Id,
+        fed: usize,
+    ) {
+        if tx_gated(ui, enabled, |ui| {
+            crate::chrome::chip(ui, false, tr!("panels-rx-mark"))
+                .on_hover_text(tr!("panels-rx-mark-hint"))
+        })
+        .clicked()
+        {
+            self.insert_rx_mark(ui.ctx(), id, fed);
+        }
     }
 
     /// Call after the box is drawn. Hands the text up to the caret to the

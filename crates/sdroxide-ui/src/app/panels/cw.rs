@@ -231,7 +231,7 @@ impl SdroxideApp {
         // TX input. Green is handed to the modem, normal text goes out next,
         // grey text after the caret is held back. See `tx_box`.
         let tx_id = ui.id().with("cw-tx-edit");
-        let caret = self.tx_box_begin(ui.ctx(), tx_id);
+        let caret = self.tx_box_begin(ui.ctx(), tx_id, sent);
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
@@ -477,6 +477,10 @@ impl SdroxideApp {
                 self.text_tx = cq.clone();
                 cmds.push(Command::DigiTxText(cq));
                 cmds.push(Command::DigiTxActive(true));
+            }
+            // The straight key has no text to mark.
+            if !self.cw_straight {
+                self.rx_mark_chip(ui, tx_ok, tx_id, sent);
             }
             if crate::chrome::chip(ui, false, tr!("cw-clear"))
                 .on_hover_text(tr!("cw-stop-sending-drop-whatever-has"))

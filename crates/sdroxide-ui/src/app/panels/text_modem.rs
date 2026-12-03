@@ -139,7 +139,7 @@ impl SdroxideApp {
         // TX input. Green is handed to the modem, normal text goes out next,
         // grey text after the caret is held back. See `tx_box`.
         let tx_id = ui.id().with("text-tx-edit");
-        let caret = self.tx_box_begin(ui.ctx(), tx_id);
+        let caret = self.tx_box_begin(ui.ctx(), tx_id, sent);
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
@@ -255,6 +255,7 @@ impl SdroxideApp {
                 cmds.push(Command::DigiTxText(cq));
                 cmds.push(Command::DigiTxActive(true));
             }
+            self.rx_mark_chip(ui, tx_ok, tx_id, sent);
             if crate::chrome::chip(ui, false, tr!("textmodem-clear")).clicked() {
                 self.text_tx.clear();
                 cmds.push(Command::DigiAbortTx);
@@ -450,7 +451,7 @@ impl SdroxideApp {
         // TX input. Green is handed to the modem, normal text goes out next,
         // grey text after the caret is held back. See `tx_box`.
         let tx_id = ui.id().with("hell-tx-edit");
-        let caret = self.tx_box_begin(ui.ctx(), tx_id);
+        let caret = self.tx_box_begin(ui.ctx(), tx_id, sent);
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
@@ -550,6 +551,7 @@ impl SdroxideApp {
                 cmds.push(Command::DigiTxText(cq));
                 cmds.push(Command::DigiTxActive(true));
             }
+            self.rx_mark_chip(ui, tx_ok, tx_id, sent);
             if crate::chrome::chip(ui, false, tr!("textmodem-clear")).clicked() {
                 self.text_tx.clear();
                 cmds.push(Command::DigiAbortTx);
