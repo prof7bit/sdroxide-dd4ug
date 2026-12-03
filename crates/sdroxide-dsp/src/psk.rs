@@ -448,8 +448,9 @@ pub struct Psk8Tx {
 }
 
 /// `<NUL>` characters after the last one, to complete its word and clear the
-/// receiver's filters.
-const PSK8_TAIL_CHARS: usize = 4;
+/// receiver's filters. Four were too few at 250 baud when the over closes
+/// right after the last character: the receiver kept the last word back.
+const PSK8_TAIL_CHARS: usize = 8;
 
 impl Psk8Tx {
     pub fn new(rate: f64, carrier_hz: f64, baud: f64) -> Self {

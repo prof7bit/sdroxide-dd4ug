@@ -746,17 +746,24 @@ impl DigiEngine for TextModemController {
     }
 
     fn fill_tx_block(&mut self, out: &mut [f32]) -> bool {
-        // Released with everything typed already in the modem: let a modem
-        // that idles while it waits close the over instead.
-        if !self.tx_active
-            && !self.feed.has_unfed()
-            && self.tx.sent_chars() >= self.tx.total_chars()
-        {
-            self.tx.finish();
-        }
         // Generate 8 kHz modem audio and resample to 48 kHz until we have enough.
-        while self.tx48.len() < out.len() && self.producing() {
+        loop {
             self.feed_modem();
+            // Released with everything typed already sent: let a modem that
+            // idles while it waits close the over instead. This is checked on
+            // every step. A step can end exactly with the block, and then a
+            // check at the start of the next block would come too late: the
+            // over would end without the close, and the last words would be
+            // lost.
+            if !self.tx_active
+                && !self.feed.has_unfed()
+                && self.tx.sent_chars() >= self.tx.total_chars()
+            {
+                self.tx.finish();
+            }
+            if self.tx48.len() >= out.len() || !self.producing() {
+                break;
+            }
             self.scratch8.clear();
             self.scratch8.resize(TX_STEP, 0.0);
             self.tx.next_block(&mut self.scratch8);
