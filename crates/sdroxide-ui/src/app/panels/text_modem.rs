@@ -136,38 +136,15 @@ impl SdroxideApp {
         }
         ui.add_space(gap);
 
-        // TX input: already-sent characters are coloured green via a layouter.
+        // TX input. Green is handed to the modem, normal text goes out next,
+        // grey text after the caret is held back. See `tx_box`.
+        let tx_id = ui.id().with("text-tx-edit");
+        let caret = self.tx_box_begin(ui.ctx(), tx_id);
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
         let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-            let text = buf.as_str();
-            let sent_byte = text.char_indices().nth(sent).map(|(i, _)| i).unwrap_or(text.len());
-            let mut job = egui::text::LayoutJob::default();
-            job.wrap.max_width = wrap;
-            let mono = egui::FontId::monospace(13.0);
-            if sent_byte > 0 {
-                job.append(
-                    &text[..sent_byte],
-                    0.0,
-                    egui::TextFormat {
-                        font_id: mono.clone(),
-                        color: crate::theme::GREEN(),
-                        ..Default::default()
-                    },
-                );
-            }
-            if sent_byte < text.len() {
-                job.append(
-                    &text[sent_byte..],
-                    0.0,
-                    egui::TextFormat {
-                        font_id: mono.clone(),
-                        color: crate::theme::TEXT_STRONG(),
-                        ..Default::default()
-                    },
-                );
-            }
+            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, wrap);
             ui.fonts_mut(|f| f.layout_job(job))
         };
         // Send on return: the key is taken before the box is built, or the edit
@@ -175,7 +152,6 @@ impl SdroxideApp {
         // modes carry it, and a received line break is where the other station
         // ended a line too.
         let send_on_enter = self.digi_cfg_edit.send_on_enter;
-        let tx_id = ui.id().with("text-tx-edit");
         // A receiver greys the whole sending half of the panel, box included:
         // this one is labelled "type here to transmit", and every character put
         // in it is handed to a modem that has nothing to hand it to.
@@ -225,16 +201,14 @@ impl SdroxideApp {
             })
             .inner;
         if resp.changed() {
-            // Protect the already-transmitted prefix from edits.
+            // Text the modem has cannot change any more.
             if !self.text_tx.starts_with(&prefix) {
                 self.text_tx = prev;
             }
-            // Held back until Return commits it when the operator asked for
-            // that — the modem is fed nothing it could start sending.
-            if !send_on_enter {
-                cmds.push(Command::DigiTxText(self.text_tx.clone()));
-            }
         }
+        // The modem may have the text up to the caret. Nothing goes out
+        // before transmit is on.
+        self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
         // Return commits the line and starts the over if it is not already
         // running, so one key both finishes the thought and sends it.
         if entered {
@@ -256,12 +230,6 @@ impl SdroxideApp {
             })
             .clicked()
             {
-                // In send-on-return the box is held back until it is committed,
-                // and pressing transmit is a commit — switching TX on over a
-                // modem that was given nothing would send an empty carrier.
-                if !tx_on && send_on_enter {
-                    cmds.push(Command::DigiTxText(self.text_tx.clone()));
-                }
                 cmds.push(Command::DigiTxActive(!tx_on));
             }
             if tx_gated(ui, tx_ok, |ui| {
@@ -479,45 +447,20 @@ impl SdroxideApp {
         self.hell.draw(ui, rect, &self.view.hell);
         ui.add_space(gap);
 
-        // TX input: already-sent characters coloured green, exactly as the
-        // keyboard modes do it.
+        // TX input. Green is handed to the modem, normal text goes out next,
+        // grey text after the caret is held back. See `tx_box`.
+        let tx_id = ui.id().with("hell-tx-edit");
+        let caret = self.tx_box_begin(ui.ctx(), tx_id);
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
         let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-            let text = buf.as_str();
-            let sent_byte = text.char_indices().nth(sent).map(|(i, _)| i).unwrap_or(text.len());
-            let mut job = egui::text::LayoutJob::default();
-            job.wrap.max_width = wrap;
-            let mono = egui::FontId::monospace(13.0);
-            if sent_byte > 0 {
-                job.append(
-                    &text[..sent_byte],
-                    0.0,
-                    egui::TextFormat {
-                        font_id: mono.clone(),
-                        color: crate::theme::GREEN(),
-                        ..Default::default()
-                    },
-                );
-            }
-            if sent_byte < text.len() {
-                job.append(
-                    &text[sent_byte..],
-                    0.0,
-                    egui::TextFormat {
-                        font_id: mono.clone(),
-                        color: crate::theme::TEXT_STRONG(),
-                        ..Default::default()
-                    },
-                );
-            }
+            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, wrap);
             ui.fonts_mut(|f| f.layout_job(job))
         };
         // Send on return, as the keyboard modes do it — the key has to be taken
         // before the box is built or the edit turns it into a newline first.
         let send_on_enter = self.digi_cfg_edit.send_on_enter;
-        let tx_id = ui.id().with("hell-tx-edit");
         let tx_ok = self.tx_capable();
         let entered = tx_ok && send_on_enter && crate::chrome::take_return(ui, tx_id);
 
@@ -562,10 +505,8 @@ impl SdroxideApp {
             if !self.text_tx.starts_with(&prefix) {
                 self.text_tx = prev;
             }
-            if !send_on_enter {
-                cmds.push(Command::DigiTxText(self.text_tx.clone()));
-            }
         }
+        self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
         if entered {
             self.commit_tx_line(sent, cmds);
         }
@@ -585,13 +526,6 @@ impl SdroxideApp {
             })
             .clicked()
             {
-                // Holding the channel with an empty box is a real thing to do
-                // here — blank paper is what keeps the strip moving — but text
-                // the operator typed and did not commit would be stranded, so
-                // pressing transmit hands it over as well.
-                if !tx_on && send_on_enter {
-                    cmds.push(Command::DigiTxText(self.text_tx.clone()));
-                }
                 cmds.push(Command::DigiTxActive(!tx_on));
             }
             if tx_gated(ui, tx_ok, |ui| {

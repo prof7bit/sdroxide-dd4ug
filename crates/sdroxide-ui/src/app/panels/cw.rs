@@ -228,40 +228,15 @@ impl SdroxideApp {
         let rows_below_top = ui.cursor().top();
         ui.add_space(gap);
 
-        // Transmit box. Characters already keyed are green, and they are keyed
-        // as they are typed rather than a line at a time — which is how a CW
-        // operator sends.
+        // TX input. Green is handed to the modem, normal text goes out next,
+        // grey text after the caret is held back. See `tx_box`.
+        let tx_id = ui.id().with("cw-tx-edit");
+        let caret = self.tx_box_begin(ui.ctx(), tx_id);
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
         let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-            let text = buf.as_str();
-            let sent_byte = text.char_indices().nth(sent).map(|(i, _)| i).unwrap_or(text.len());
-            let mut job = egui::text::LayoutJob::default();
-            job.wrap.max_width = wrap;
-            let mono = egui::FontId::monospace(13.0);
-            if sent_byte > 0 {
-                job.append(
-                    &text[..sent_byte],
-                    0.0,
-                    egui::TextFormat {
-                        font_id: mono.clone(),
-                        color: crate::theme::GREEN(),
-                        ..Default::default()
-                    },
-                );
-            }
-            if sent_byte < text.len() {
-                job.append(
-                    &text[sent_byte..],
-                    0.0,
-                    egui::TextFormat {
-                        font_id: mono.clone(),
-                        color: crate::theme::TEXT_STRONG(),
-                        ..Default::default()
-                    },
-                );
-            }
+            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, wrap);
             ui.fonts_mut(|f| f.layout_job(job))
         };
 
@@ -270,7 +245,6 @@ impl SdroxideApp {
         // screen — it goes in below, once the line is known to be committed —
         // and the keyer reads it as a word space.
         let send_on_enter = self.digi_cfg_edit.send_on_enter;
-        let tx_id = ui.id().with("cw-tx-edit");
         // On a receiver the box goes grey with the buttons, and here that is
         // more than tidiness: typing into it *is* the instruction to send, so a
         // live box on a radio with no transmitter would key nothing on every
@@ -361,13 +335,12 @@ impl SdroxideApp {
             //
             // Unless the operator asked for the other bargain, in which case
             // nothing leaves the box until it is committed — see `entered`.
-            if !send_on_enter {
-                cmds.push(Command::DigiTxText(self.text_tx.clone()));
-                if !tx_on && !self.text_tx.is_empty() {
-                    cmds.push(Command::DigiTxActive(true));
-                }
+            if !send_on_enter && !tx_on && self.text_tx.chars().count() > sent {
+                cmds.push(Command::DigiTxActive(true));
             }
         }
+        // The keyer may have the text up to the caret.
+        self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
         // Return commits the whole buffer at once. That is the point of the
         // mode on a rig that keys itself from text: each hand-off to its keyer
         // is a transmit-receive cycle, and a line given over in one piece costs
@@ -484,12 +457,6 @@ impl SdroxideApp {
             })
             .clicked()
             {
-                // In send-on-Return the box is held back until it is committed,
-                // and pressing transmit is a commit — switching TX on over a
-                // queue nothing was ever put into would send silence.
-                if !tx_on && send_on_enter {
-                    cmds.push(Command::DigiTxText(self.text_tx.clone()));
-                }
                 cmds.push(Command::DigiTxActive(!tx_on));
             }
             if tx_gated(ui, tx_ok, |ui| {

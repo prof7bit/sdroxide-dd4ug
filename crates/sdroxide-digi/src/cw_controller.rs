@@ -471,6 +471,13 @@ impl CwController {
             }
             self.rx_pending.clear();
         }
+        // The rig sends in whole messages, so it gets all the text there is,
+        // up to the next RX mark. Not before transmit is on: until then the
+        // text can still change.
+        if self.tx_active {
+            let tail = self.feed.take(usize::MAX);
+            cat.queue.push_str(&tail);
+        }
         if self.tx_active
             && let Some(msg) = cat.next_message(now, wpm)
         {
@@ -934,16 +941,12 @@ impl DigiEngine for CwController {
     /// going out rather than restarting the message — which is the whole point
     /// of a keyboard on a CW panel.
     fn set_tx_text(&mut self, text: String) {
+        let changed = text != self.tx_buffer;
+        // The sidetone keyer gets the text bit by bit, in `fill_tx_block`. A
+        // rig that keys itself gets it in `poll_cat`, once transmit is on.
         self.feed.set_text(&text);
-        // The rig keys from text, so the new tail queues for it at once. The
-        // rig sends it in whole messages anyway. The sidetone keyer instead
-        // gets the text bit by bit, in `fill_tx_block`.
-        if let Some(cat) = self.cat.as_mut() {
-            let tail = self.feed.take(usize::MAX);
-            if !tail.is_empty() {
-                cat.queue.push_str(&tail);
-                cat.last_input = Some(SystemTime::now());
-            }
+        if changed && let Some(cat) = self.cat.as_mut() {
+            cat.last_input = Some(SystemTime::now());
         }
         self.tx_buffer = text;
         self.status_dirty = true;
@@ -965,11 +968,6 @@ impl DigiEngine for CwController {
         // it — that is what the panel's CLEAR is for.
         if let Some(cat) = self.cat.as_mut() {
             cat.last_input = Some(SystemTime::now());
-            // Text after an RX mark waited for this over.
-            if on {
-                let tail = self.feed.take(usize::MAX);
-                cat.queue.push_str(&tail);
-            }
         }
         self.status_dirty = true;
     }

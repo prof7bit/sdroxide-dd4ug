@@ -741,6 +741,12 @@ pub struct SdroxideApp {
     /// The other station in CW and the keyboard modes, picked from the
     /// received text. The message buttons send it as `{DX}` and `{NAME}`.
     dx: crate::app::panels::dx::DxPartner,
+    /// `text_tx` as the transmit box last saw it. A difference means that
+    /// something else changed the text. See `panels::tx_box`.
+    text_tx_seen: String,
+    /// The part of `text_tx` last handed to the engine: the text up to the
+    /// caret.
+    text_tx_released: String,
     qso_log: Vec<QsoRecord>,
     /// Cached newest-first ordering and day grouping of [`Self::qso_log`], so
     /// the logbook list does not re-sort and re-group the whole log on every
@@ -1921,6 +1927,8 @@ impl SdroxideApp {
             digi_status: None,
             text_tx: String::new(),
             dx: Default::default(),
+            text_tx_seen: String::new(),
+            text_tx_released: String::new(),
             qso_log: load_qso_log(storage),
             log_view: Default::default(),
             palette: Default::default(),
