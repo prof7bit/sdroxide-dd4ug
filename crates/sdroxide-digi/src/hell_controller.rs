@@ -13,6 +13,7 @@ use sdroxide_types::{DigiConfig, DigiStatus, Mode, QsoStep, TranscriptLine};
 
 use crate::DigiEngine;
 use crate::controller::DigiAction;
+use crate::tx_feed::TxFeed;
 
 /// TX audio sample rate (injected as "mic", then USB-modulated).
 ///
@@ -58,7 +59,8 @@ pub struct HellController {
     /// allocate.
     echo: Vec<u8>,
     tx_buffer: String,
-    tx_pushed: usize,
+    /// The text, handed to the modem only as fast as it paints it.
+    feed: TxFeed,
     tx_active: bool,
     keyed: bool,
     last_sent: usize,
@@ -89,7 +91,7 @@ impl HellController {
             last_cols: None,
             echo: Vec::new(),
             tx_buffer: String::new(),
-            tx_pushed: 0,
+            feed: TxFeed::new(),
             tx_active: false,
             keyed: false,
             last_sent: 0,
@@ -101,7 +103,21 @@ impl HellController {
     /// True while transmit audio should keep being generated: the switch is
     /// held, or queued text is still draining after it was released.
     fn producing(&self) -> bool {
-        self.tx_active || !self.tx.drained()
+        self.tx_active || self.feed.has_unfed() || !self.tx.drained()
+    }
+
+    /// Top up the modem from the operator's text. Two characters are enough:
+    /// even the fastest variant takes far longer than one 10 ms block for one
+    /// character.
+    fn feed_modem(&mut self) {
+        let waiting = self.tx.total_chars().saturating_sub(self.tx.sent_chars());
+        let room = 2usize.saturating_sub(waiting);
+        if room > 0 {
+            let text = self.feed.take(room);
+            if !text.is_empty() {
+                self.tx.push_text(&text);
+            }
+        }
     }
 
     /// Discard a part-built column.
@@ -142,7 +158,7 @@ impl HellController {
             tnc: None,
             // Deliberately empty: Hell is read by eye, not decoded.
             text_rx: String::new(),
-            tx_sent: self.tx.sent_chars(),
+            tx_sent: self.feed.fed(),
             fsq_heard: Vec::new(),
             fsq_messages: Vec::new(),
             rade: None,
@@ -238,6 +254,7 @@ impl DigiEngine for HellController {
 
     fn fill_tx_block(&mut self, out: &mut [f32]) -> bool {
         if self.producing() {
+            self.feed_modem();
             self.tx.next_block(out, self.tx_active);
         } else {
             out.fill(0.0);
@@ -249,8 +266,8 @@ impl DigiEngine for HellController {
         self.tx.take_columns(&mut echo);
         self.pend.append(&mut echo);
         self.echo = echo;
-        if self.tx.sent_chars() != self.last_sent {
-            self.last_sent = self.tx.sent_chars();
+        if self.feed.fed() != self.last_sent {
+            self.last_sent = self.feed.fed();
             self.status_dirty = true;
         }
         // A committed line is a whole over, and it ends when the line does.
@@ -262,7 +279,7 @@ impl DigiEngine for HellController {
         // The character count rather than `HellTx::drained`, which stays false
         // while the switch is held by design: it answers "has the carrier
         // stopped", and the question here is "has the text finished".
-        if self.tx.sent_chars() < self.tx.total_chars() {
+        if self.feed.has_unfed() || self.tx.sent_chars() < self.tx.total_chars() {
             self.over_had_text = true;
         } else if self.cfg.send_on_enter && self.over_had_text {
             self.over_had_text = false;
@@ -289,7 +306,7 @@ impl DigiEngine for HellController {
         self.keyed = false;
         self.tx.clear();
         self.tx_buffer.clear();
-        self.tx_pushed = 0;
+        self.feed.clear();
         self.tx_active = false;
         self.last_sent = 0;
         self.over_had_text = false;
@@ -342,12 +359,8 @@ impl DigiEngine for HellController {
     }
 
     fn set_tx_text(&mut self, text: String) {
-        let n = text.chars().count();
-        if n > self.tx_pushed {
-            let tail: String = text.chars().skip(self.tx_pushed).collect();
-            self.tx.push_text(&tail);
-            self.tx_pushed = n;
-        }
+        // Kept here and handed to the modem bit by bit, in `fill_tx_block`.
+        self.feed.set_text(&text);
         self.tx_buffer = text;
         self.status_dirty = true;
     }

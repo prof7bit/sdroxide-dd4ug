@@ -41,6 +41,7 @@ use sdroxide_types::{CwEngine, CwStatus, DigiConfig, DigiStatus, Mode, QsoStep, 
 
 use crate::DigiEngine;
 use crate::controller::DigiAction;
+use crate::tx_feed::TxFeed;
 
 /// Internal rate for the decoder and the keyer. High enough that the sidetone
 /// is clean and the envelope detector has samples to work with, low enough that
@@ -244,7 +245,8 @@ pub struct CwController {
     tx_rs: Option<MonoResampler>,
     tx48: VecDeque<f32>,
     tx_buffer: String,
-    tx_pushed: usize,
+    /// The text, handed to the keyer only as fast as it sends it.
+    feed: TxFeed,
     tx_active: bool,
     keyed: bool,
     /// The keyboard-as-straight-key mode (issue #322): the PC keyboard's
@@ -331,7 +333,7 @@ impl CwController {
             tx_rs: MonoResampler::new(CW_RATE, OUT_RATE),
             tx48: VecDeque::new(),
             tx_buffer: String::new(),
-            tx_pushed: 0,
+            feed: TxFeed::new(),
             tx_active: false,
             keyed: false,
             straight: false,
@@ -527,7 +529,21 @@ impl CwController {
     /// True while we should keep generating sidetone: keyed, or still draining
     /// characters the operator typed before releasing transmit.
     fn producing(&self) -> bool {
-        self.tx_active || !self.tx.drained()
+        self.tx_active || self.feed.has_unfed() || !self.tx.drained()
+    }
+
+    /// Top up the sidetone keyer from the operator's text. Three characters
+    /// are enough: at any usable speed one character is longer than one
+    /// `TX_CHUNK`.
+    fn feed_keyer(&mut self) {
+        let waiting = self.tx.total_chars().saturating_sub(self.tx.sent_chars());
+        let room = 3usize.saturating_sub(waiting);
+        if room > 0 {
+            let text = self.feed.take(room);
+            if !text.is_empty() {
+                self.tx.push_text(&text);
+            }
+        }
     }
 
     /// True while anything of ours is on the air — our own keying, by either
@@ -543,7 +559,7 @@ impl CwController {
     /// duration rather than jumping a message at a time.
     fn sent_chars(&self, now: SystemTime) -> usize {
         let Some(cat) = self.cat.as_ref() else {
-            return self.tx.sent_chars();
+            return self.feed.fed();
         };
         cat.sent + (cat.in_flight as f32 * cat.progress(now).unwrap_or(1.0)).round() as usize
     }
@@ -710,6 +726,9 @@ impl DigiEngine for CwController {
             out.fill(0.0);
             return true;
         }
+        if !self.straight {
+            self.feed_keyer();
+        }
         if self.tx.drained() {
             // A committed line is a whole over: it ends when the text has gone
             // out, not five seconds later. The hang below exists to bridge the
@@ -759,6 +778,7 @@ impl DigiEngine for CwController {
             self.feed_sent_decode(out);
         } else {
             while self.tx48.len() < out.len() && self.producing() {
+                self.feed_keyer();
                 self.scratch.clear();
                 self.scratch.resize(TX_CHUNK, 0.0);
                 self.tx.next_block(&mut self.scratch);
@@ -773,8 +793,8 @@ impl DigiEngine for CwController {
                 *s = self.tx48.pop_front().unwrap_or(0.0);
             }
         }
-        if self.tx.sent_chars() != self.last_sent {
-            self.last_sent = self.tx.sent_chars();
+        if self.feed.fed() != self.last_sent {
+            self.last_sent = self.feed.fed();
             self.status_dirty = true;
         }
         !self.producing() && self.tx48.is_empty()
@@ -819,7 +839,7 @@ impl DigiEngine for CwController {
         self.tx.clear();
         self.tx48.clear();
         self.tx_buffer.clear();
-        self.tx_pushed = 0;
+        self.feed.clear();
         self.tx_active = false;
         self.last_sent = 0;
         self.idle_samples = 0;
@@ -898,20 +918,16 @@ impl DigiEngine for CwController {
     /// going out rather than restarting the message — which is the whole point
     /// of a keyboard on a CW panel.
     fn set_tx_text(&mut self, text: String) {
-        let n = text.chars().count();
-        if n > self.tx_pushed {
-            let tail: String = text.chars().skip(self.tx_pushed).collect();
-            match self.cat.as_mut() {
-                // The rig keys from text, so the tail queues for it rather than
-                // for the sidetone keyer — which would otherwise send an over
-                // nothing on the air could hear.
-                Some(cat) => {
-                    cat.queue.push_str(&tail);
-                    cat.last_input = Some(SystemTime::now());
-                }
-                None => self.tx.push_text(&tail),
+        self.feed.set_text(&text);
+        // The rig keys from text, so the new tail queues for it at once. The
+        // rig sends it in whole messages anyway. The sidetone keyer instead
+        // gets the text bit by bit, in `fill_tx_block`.
+        if let Some(cat) = self.cat.as_mut() {
+            let tail = self.feed.take(usize::MAX);
+            if !tail.is_empty() {
+                cat.queue.push_str(&tail);
+                cat.last_input = Some(SystemTime::now());
             }
-            self.tx_pushed = n;
         }
         self.tx_buffer = text;
         self.status_dirty = true;

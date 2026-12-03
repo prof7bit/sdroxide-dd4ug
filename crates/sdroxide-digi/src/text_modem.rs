@@ -23,10 +23,15 @@ use sdroxide_types::{
 
 use crate::DigiEngine;
 use crate::controller::DigiAction;
+use crate::tx_feed::TxFeed;
 
 /// Internal modem sample rate (integer samples/symbol for both modems).
 const MODEM_RATE: f64 = 8000.0;
 const OUT_RATE: f64 = 48_000.0;
+/// Modem audio is made in steps this long (5 ms at 8 kHz). New text is handed
+/// to the modem between steps. A short step lets even PSK1000 get its next
+/// character in time.
+const TX_STEP: usize = 40;
 /// Cap the rolling RX text so it can't grow without bound.
 const RX_TEXT_CAP: usize = 8000;
 
@@ -401,7 +406,8 @@ pub struct TextModemController {
     tx_rs: Option<MonoResampler>,
     tx48: VecDeque<f32>,
     tx_buffer: String,
-    tx_pushed: usize,
+    /// The text, handed to the modem only as fast as it sends it.
+    feed: TxFeed,
     tx_active: bool,
     keyed: bool,
     last_sent: usize,
@@ -520,7 +526,7 @@ impl TextModemController {
             tx_rs: MonoResampler::new(MODEM_RATE, OUT_RATE),
             tx48: VecDeque::new(),
             tx_buffer: String::new(),
-            tx_pushed: 0,
+            feed: TxFeed::new(),
             tx_active: false,
             keyed: false,
             last_sent: 0,
@@ -592,7 +598,37 @@ impl TextModemController {
     /// still flushing already-queued characters after TX was released, or still
     /// playing a tail the last of them needs (see [`TxModem::tail_pending`]).
     fn producing(&self) -> bool {
-        self.tx_active || self.tx.sent_chars() < self.tx.total_chars() || self.tx.tail_pending()
+        self.tx_active
+            || self.feed.has_unfed()
+            || self.tx.sent_chars() < self.tx.total_chars()
+            || self.tx.tail_pending()
+    }
+
+    /// How many characters the modem should hold that it has not sent yet.
+    /// Enough that it never runs dry between two steps, and no more, so the
+    /// rest of the text can still be edited.
+    fn feed_ahead(&self) -> usize {
+        match self.tx {
+            // Olivia and Contestia send one block of characters at a time,
+            // one character per bit of a symbol. The next block must be full
+            // when the current one ends.
+            TxModem::Olivia(_) => 2 * (self.cfg.olivia_tones.max(2).trailing_zeros() as usize),
+            // A multi-carrier symbol can take several characters at once.
+            TxModem::PskCoded(_) => self.cfg.psk_coded.carriers() + 2,
+            _ => 3,
+        }
+    }
+
+    /// Top up the modem from the operator's text.
+    fn feed_modem(&mut self) {
+        let waiting = self.tx.total_chars().saturating_sub(self.tx.sent_chars());
+        let room = self.feed_ahead().saturating_sub(waiting);
+        if room > 0 {
+            let text = self.feed.take(room);
+            if !text.is_empty() {
+                self.tx.push_text(&text);
+            }
+        }
     }
 
     fn build_status(&self) -> DigiStatus {
@@ -613,7 +649,7 @@ impl TextModemController {
             jtty: None,
             tnc: None,
             text_rx: self.rx_text.clone(),
-            tx_sent: self.tx.sent_chars(),
+            tx_sent: self.feed.fed(),
             fsq_heard: Vec::new(),
             fsq_messages: Vec::new(),
             rade: None,
@@ -712,13 +748,17 @@ impl DigiEngine for TextModemController {
     fn fill_tx_block(&mut self, out: &mut [f32]) -> bool {
         // Released with everything typed already in the modem: let a modem
         // that idles while it waits close the over instead.
-        if !self.tx_active && self.tx.sent_chars() >= self.tx.total_chars() {
+        if !self.tx_active
+            && !self.feed.has_unfed()
+            && self.tx.sent_chars() >= self.tx.total_chars()
+        {
             self.tx.finish();
         }
         // Generate 8 kHz modem audio and resample to 48 kHz until we have enough.
         while self.tx48.len() < out.len() && self.producing() {
+            self.feed_modem();
             self.scratch8.clear();
-            self.scratch8.resize(400, 0.0);
+            self.scratch8.resize(TX_STEP, 0.0);
             self.tx.next_block(&mut self.scratch8);
             self.scratch48.clear();
             match &mut self.tx_rs {
@@ -730,8 +770,8 @@ impl DigiEngine for TextModemController {
         for s in out.iter_mut() {
             *s = self.tx48.pop_front().unwrap_or(0.0);
         }
-        if self.tx.sent_chars() != self.last_sent {
-            self.last_sent = self.tx.sent_chars();
+        if self.feed.fed() != self.last_sent {
+            self.last_sent = self.feed.fed();
             self.status_dirty = true;
         }
         // A committed line is a whole over, and it ends when the line does.
@@ -739,7 +779,7 @@ impl DigiEngine for TextModemController {
         // station hears that you are still there — but under `send_on_enter`
         // the operator is composing off the air, so the hold would be idle
         // reversals for as long as they take to type.
-        if self.tx.sent_chars() < self.tx.total_chars() {
+        if self.feed.has_unfed() || self.tx.sent_chars() < self.tx.total_chars() {
             self.over_had_text = true;
         } else if self.cfg.send_on_enter && self.over_had_text {
             self.over_had_text = false;
@@ -765,7 +805,7 @@ impl DigiEngine for TextModemController {
         self.tx.clear();
         self.tx48.clear();
         self.tx_buffer.clear();
-        self.tx_pushed = 0;
+        self.feed.clear();
         self.tx_active = false;
         self.last_sent = 0;
         self.over_had_text = false;
@@ -836,12 +876,8 @@ impl DigiEngine for TextModemController {
     }
 
     fn set_tx_text(&mut self, text: String) {
-        let n = text.chars().count();
-        if n > self.tx_pushed {
-            let tail: String = text.chars().skip(self.tx_pushed).collect();
-            self.tx.push_text(&tail);
-            self.tx_pushed = n;
-        }
+        // Kept here and handed to the modem bit by bit, in `fill_tx_block`.
+        self.feed.set_text(&text);
         self.tx_buffer = text;
         self.status_dirty = true;
     }
@@ -922,6 +958,46 @@ mod tests {
         assert!(peak <= 1.1 * tx.tx_peak(), "{} peaks at {peak}, over its tx_peak", mode.label());
         rx.on_rx_audio(&vec![0.0; 96_000]);
         rx.status().text_rx
+    }
+
+    /// The modem gets the text only as fast as it sends it. Text it does not
+    /// have yet can still change, and the changed text goes on the air.
+    #[test]
+    fn text_reaches_the_modem_only_as_fast_as_it_is_sent() {
+        let cfg = DigiConfig::default();
+        let mut tx = TextModemController::new(Mode::Psk, cfg.clone(), OUT_RATE);
+        let mut rx = TextModemController::new(Mode::Psk, cfg, OUT_RATE);
+        rx.on_rx_audio(&vec![0.0; 48_000]);
+        tx.set_tx_active(true);
+        tx.poll(SystemTime::now(), 0.0);
+        let first = "CQ CQ CQ DE TEST TEST TEST K\n";
+        tx.set_tx_text(first.into());
+        let mut block = vec![0.0f32; 960];
+        // One second of PSK31.
+        for _ in 0..50 {
+            tx.fill_tx_block(&mut block);
+            rx.on_rx_audio(&block);
+            let waiting = tx.tx.total_chars() - tx.tx.sent_chars();
+            assert!(waiting <= tx.feed_ahead(), "the modem holds {waiting} characters");
+        }
+        let fed = tx.feed.fed();
+        assert!(fed > 0, "nothing was handed over");
+        assert!(fed < 10, "{fed} characters handed over in one second of PSK31");
+
+        // Change everything after the part already handed over.
+        let mut second: String = first.chars().take(fed).collect();
+        second.push_str(" DE EDITED K\n");
+        tx.set_tx_text(second);
+        tx.set_tx_active(false);
+        let mut guard = 0;
+        while !tx.fill_tx_block(&mut block) && guard < 10_000 {
+            rx.on_rx_audio(&block);
+            guard += 1;
+        }
+        rx.on_rx_audio(&vec![0.0; 96_000]);
+        let text = rx.status().text_rx;
+        assert!(text.contains("DE EDITED K"), "the edit did not reach the air: {text:?}");
+        assert!(!text.contains("TEST TEST"), "the old text went out: {text:?}");
     }
 
     /// MT63 through the controller: `DigiConfig::mt63_mode` reaches both

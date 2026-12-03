@@ -55,6 +55,7 @@ pub mod squelch;
 pub mod sstv_controller;
 pub mod text_modem;
 pub mod tnc_controller;
+pub mod tx_feed;
 pub mod wefax_controller;
 pub mod wspr;
 pub mod wspr_controller;
