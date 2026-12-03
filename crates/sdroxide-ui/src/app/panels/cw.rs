@@ -329,7 +329,7 @@ impl SdroxideApp {
         if resp.changed() {
             // What is already on the air cannot be unsent.
             if !self.text_tx.starts_with(&prefix) {
-                self.text_tx = prev;
+                self.tx_box_undo(ui.ctx(), tx_id, prev, caret);
             }
             // Typing is itself the instruction to send: waiting for a separate
             // button press would put the first characters on the air late, and

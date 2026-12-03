@@ -248,6 +248,20 @@ impl SdroxideApp {
         }
     }
 
+    /// Undo an edit that touched the green text. The text and the caret go
+    /// back to where they were, so the green text works as a stop: Backspace
+    /// at its edge does nothing, and the caret does not move into it.
+    pub(in crate::app) fn tx_box_undo(
+        &mut self,
+        ctx: &egui::Context,
+        id: egui::Id,
+        prev: String,
+        caret: usize,
+    ) {
+        self.text_tx = prev;
+        set_caret(ctx, id, caret);
+    }
+
     /// Call after the box is drawn. Hands the text up to the caret to the
     /// modem when it changed. `drawn_caret` is the caret the colours were
     /// drawn with. If it has moved since, the box is drawn again.

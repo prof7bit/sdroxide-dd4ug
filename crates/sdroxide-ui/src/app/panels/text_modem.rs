@@ -206,7 +206,7 @@ impl SdroxideApp {
         if resp.changed() {
             // Text the modem has cannot change any more.
             if !self.text_tx.starts_with(&prefix) {
-                self.text_tx = prev;
+                self.tx_box_undo(ui.ctx(), tx_id, prev, caret);
             }
         }
         // The modem may have the text up to the caret. Nothing goes out
@@ -505,7 +505,7 @@ impl SdroxideApp {
             .inner;
         if resp.changed() {
             if !self.text_tx.starts_with(&prefix) {
-                self.text_tx = prev;
+                self.tx_box_undo(ui.ctx(), tx_id, prev, caret);
             }
         }
         self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
