@@ -156,7 +156,7 @@ impl SdroxideApp {
         // this one is labelled "type here to transmit", and every character put
         // in it is handed to a modem that has nothing to hand it to.
         let tx_ok = self.tx_capable();
-        let entered = tx_ok && send_on_enter && crate::chrome::take_return(ui, tx_id);
+        self.tx_box_return(ui, tx_id, tx_ok, caret, sent, cmds);
 
         // Fixed-height box: the multiline TextEdit grows with content, so wrap it
         // in a bounded ScrollArea (stick-to-bottom) instead of letting it push the
@@ -209,11 +209,6 @@ impl SdroxideApp {
         // The modem may have the text up to the caret. Nothing goes out
         // before transmit is on.
         self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
-        // Return commits the line and starts the over if it is not already
-        // running, so one key both finishes the thought and sends it.
-        if entered {
-            self.commit_tx_line(sent, cmds);
-        }
         ui.add_space(gap);
 
         // Controls.
@@ -463,7 +458,7 @@ impl SdroxideApp {
         // before the box is built or the edit turns it into a newline first.
         let send_on_enter = self.digi_cfg_edit.send_on_enter;
         let tx_ok = self.tx_capable();
-        let entered = tx_ok && send_on_enter && crate::chrome::take_return(ui, tx_id);
+        self.tx_box_return(ui, tx_id, tx_ok, caret, sent, cmds);
 
         let resp = ui
             .add_enabled_ui(tx_ok, |ui| {
@@ -508,9 +503,6 @@ impl SdroxideApp {
             }
         }
         self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
-        if entered {
-            self.commit_tx_line(sent, cmds);
-        }
         ui.add_space(gap);
 
         ui.horizontal(|ui| {

@@ -252,8 +252,7 @@ impl SdroxideApp {
         // is the *text* keyer, and with the Space bar made a key, typing into
         // it would be the text keyer speaking over the operator's hand.
         let tx_ok = self.tx_capable();
-        let entered =
-            tx_ok && !self.cw_straight && send_on_enter && crate::chrome::take_return(ui, tx_id);
+        self.tx_box_return(ui, tx_id, tx_ok && !self.cw_straight, caret, sent, cmds);
 
         // With the straight key engaged the box is the *text* keyer's and is
         // not typed into; in its place the operator gets what their keying
@@ -334,20 +333,13 @@ impl SdroxideApp {
             // a CW operator who has started a callsign has committed to it.
             //
             // Unless the operator asked for the other bargain, in which case
-            // nothing leaves the box until it is committed — see `entered`.
+            // nothing leaves the box until Return — see `tx_box_return`.
             if !send_on_enter && !tx_on && self.text_tx.chars().count() > sent {
                 cmds.push(Command::DigiTxActive(true));
             }
         }
         // The keyer may have the text up to the caret.
         self.tx_box_end(ui.ctx(), tx_id, sent, caret, cmds);
-        // Return commits the whole buffer at once. That is the point of the
-        // mode on a rig that keys itself from text: each hand-off to its keyer
-        // is a transmit-receive cycle, and a line given over in one piece costs
-        // one switch where typing it live costs one per word.
-        if entered {
-            self.commit_tx_line(sent, cmds);
-        }
         ui.add_space(gap);
 
         // The keyboard as a straight key (issue #322): with the mode on, the

@@ -1,5 +1,8 @@
 //! Send on return ends the over with the line.
 //!
+//! Return puts an RX mark after the line, and the controller releases
+//! transmit when it reaches the mark.
+//!
 //! The keyboard modes hold the carrier open by design — idle reversals between
 //! sentences are how the other station hears that you are still there, and that
 //! is what makes type-ahead work. Under `send_on_enter` the operator composes
@@ -30,7 +33,7 @@ fn a_committed_line_releases_transmit_when_it_has_gone_out() {
     for mode in [Mode::Psk, Mode::Rtty, Mode::Olivia, Mode::Thor] {
         let cfg = DigiConfig { send_on_enter: true, ..Default::default() };
         let mut ctl = TextModemController::new(mode, cfg, RATE);
-        ctl.set_tx_text("TNX FER CALL\n".into());
+        ctl.set_tx_text("TNX FER CALL\n\u{12}".into());
         ctl.set_tx_active(true);
         assert!(drain(&mut ctl, 200_000), "{mode:?}: the carrier was held after the line");
         assert!(!ctl.status().tx_next, "{mode:?}: transmit was left switched on");

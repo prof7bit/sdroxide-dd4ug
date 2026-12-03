@@ -41,6 +41,26 @@ fn take_rx_key(ctx: &egui::Context, id: egui::Id) -> bool {
     ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::R))
 }
 
+/// True when only blanks and RX marks follow the caret: the caret is at the
+/// end of what was typed.
+pub(in crate::app) fn at_end(text: &str, caret: usize) -> bool {
+    text.chars().skip(caret).all(|c| c.is_whitespace() || c == TX_RX_MARK)
+}
+
+/// True when the caret's line holds only blanks before the caret.
+pub(in crate::app) fn on_empty_line(text: &str, caret: usize) -> bool {
+    let before: Vec<char> = text.chars().take(caret).collect();
+    before.iter().rev().take_while(|&&c| c != '\n').all(|c| c.is_whitespace())
+}
+
+/// True when something was typed after the text already handed over and
+/// after the last RX mark. Blanks do not count.
+fn has_new_text(text: &str, fed: usize) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    let after_mark = chars.iter().rposition(|&c| c == TX_RX_MARK).map_or(0, |i| i + 1);
+    chars.iter().skip(after_mark.max(fed)).any(|c| !c.is_whitespace())
+}
+
 /// The text the modem may have: everything up to the caret, but never less
 /// than what it has already.
 pub(in crate::app) fn released(text: &str, caret: usize, fed: usize) -> String {
@@ -141,6 +161,48 @@ impl SdroxideApp {
         self.text_tx_seen = self.text_tx.clone();
     }
 
+    /// Return in the box. Call it before the box is built: a Return taken
+    /// here does not reach the box as a line break.
+    ///
+    /// Only at the end of the text. In the middle, Return is a plain line
+    /// break, so the operator can rearrange text that is not sent yet.
+    /// Shift+Return is always a plain line break.
+    ///
+    /// - Send on Return: the line gets a line break and an RX mark, and
+    ///   transmit starts. Without new text Return does nothing.
+    /// - Live typing: Return on an empty last line puts an RX mark. So two
+    ///   Returns after the last word end the over.
+    pub(in crate::app) fn tx_box_return(
+        &mut self,
+        ui: &egui::Ui,
+        id: egui::Id,
+        enabled: bool,
+        caret: usize,
+        fed: usize,
+        cmds: &mut Vec<Command>,
+    ) {
+        if !enabled || !at_end(&self.text_tx, caret) {
+            return;
+        }
+        if self.digi_cfg_edit.send_on_enter {
+            if !crate::chrome::take_return(ui, id) || !has_new_text(&self.text_tx, fed) {
+                return;
+            }
+            if !self.text_tx.ends_with('\n') {
+                self.text_tx.push('\n');
+            }
+            self.text_tx.push(TX_RX_MARK);
+            let len = self.text_tx.chars().count();
+            set_caret(ui.ctx(), id, len);
+            self.text_tx_seen = self.text_tx.clone();
+            self.text_tx_released = self.text_tx.clone();
+            cmds.push(Command::DigiTxText(self.text_tx.clone()));
+            cmds.push(Command::DigiTxActive(true));
+        } else if on_empty_line(&self.text_tx, caret) && crate::chrome::take_return(ui, id) {
+            self.insert_rx_mark(ui.ctx(), id, fed);
+        }
+    }
+
     /// The RX chip beside CLEAR. It does what Ctrl+R does, for a screen
     /// without a keyboard.
     pub(in crate::app) fn rx_mark_chip(
@@ -187,6 +249,31 @@ impl SdroxideApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn return_acts_only_at_the_end() {
+        assert!(at_end("HELLO", 5));
+        assert!(at_end("HELLO \n\u{12}", 5));
+        assert!(!at_end("HELLO WORLD", 5));
+    }
+
+    #[test]
+    fn an_empty_line_is_blank_up_to_the_caret() {
+        assert!(on_empty_line("", 0));
+        assert!(on_empty_line("HELLO\n", 6));
+        assert!(on_empty_line("HELLO\n  ", 8));
+        assert!(!on_empty_line("HELLO", 5));
+        assert!(!on_empty_line("HELLO\n\u{12}", 7));
+    }
+
+    #[test]
+    fn new_text_is_what_follows_the_sent_part_and_the_last_mark() {
+        assert!(has_new_text("HELLO", 0));
+        assert!(!has_new_text("HELLO\n", 5));
+        assert!(!has_new_text("HELLO\n\u{12}", 0));
+        assert!(has_new_text("HELLO\n\u{12}MORE", 0));
+        assert!(!has_new_text("", 0));
+    }
 
     #[test]
     fn released_text_stops_at_the_caret() {

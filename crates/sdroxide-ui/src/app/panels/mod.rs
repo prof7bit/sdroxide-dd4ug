@@ -910,29 +910,6 @@ impl SdroxideApp {
         save_rx_chip_for(ui, self.digi_status.as_ref());
     }
 
-    /// Commit the transmit box: hand the whole buffer over and start the over.
-    ///
-    /// What Return does under [`Self::send_on_return_chip`], in every panel
-    /// that types onto the air. The break goes in the buffer rather than being
-    /// swallowed: the keyboard modes carry it as a line break, CW keys it as a
-    /// word space, and Hell has no glyph for it so it costs one blank cell —
-    /// which is the gap you want between one committed line and the next
-    /// anyway.
-    ///
-    /// `sent` is how many characters of the box are already on the air. Only
-    /// text after them counts: Return on a box with nothing new does nothing.
-    pub(in crate::app) fn commit_tx_line(&mut self, sent: usize, cmds: &mut Vec<Command>) {
-        let unsent: String = self.text_tx.chars().skip(sent).collect();
-        if unsent.trim().is_empty() {
-            return;
-        }
-        if !self.text_tx.ends_with('\n') {
-            self.text_tx.push('\n');
-        }
-        cmds.push(Command::DigiTxText(self.text_tx.clone()));
-        cmds.push(Command::DigiTxActive(true));
-    }
-
     /// The mode's conventional operating frequencies, as a chip that opens a
     /// picker.
     ///

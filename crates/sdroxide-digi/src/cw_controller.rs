@@ -265,14 +265,6 @@ pub struct CwController {
     /// so the panel can say why the carrier stopped.
     tx_watchdog: bool,
     last_sent: usize,
-    /// Something has actually been sent since transmit was switched on.
-    ///
-    /// What makes "the over is finished" different from "the over never
-    /// started": under `send_on_enter` an empty buffer draining is the end of a
-    /// message and releases transmit, but an empty buffer that was *always*
-    /// empty is the operator holding the switch down, and taking it off them
-    /// the instant they pressed it would read as a broken button.
-    over_had_text: bool,
     /// Sidetone samples produced with an empty keyer queue.
     idle_samples: usize,
     /// Set when the radio keys itself from text — see [`CatKeyer`]. `None` when
@@ -341,7 +333,6 @@ impl CwController {
             straight_held_samples: 0,
             tx_watchdog: false,
             last_sent: 0,
-            over_had_text: false,
             idle_samples: 0,
             cat: cat_keying.map(CatKeyer::new),
             scratch: Vec::new(),
@@ -505,21 +496,13 @@ impl CwController {
             self.tx_active = false;
             self.status_dirty = true;
         }
-        if self.tx_active && !empty {
-            self.over_had_text = true;
-        }
-        // And the same shortcut: a committed line ends its own over as soon as
-        // the rig has finished keying it, rather than waiting out a typist who
-        // was never going to type.
-        let committed_over_done = self.cfg.send_on_enter && self.over_had_text;
         let idle_s = self.cfg.cw_tx_idle_s.max(0.0);
         let waited = self.cat.as_ref().is_some_and(|c| {
             c.last_input
                 .and_then(|t| now.duration_since(t).ok())
                 .is_some_and(|d| idle_s == 0.0 || d.as_secs_f32() >= idle_s)
         });
-        if self.tx_active && empty && (committed_over_done || waited) {
-            self.over_had_text = false;
+        if self.tx_active && empty && waited {
             self.tx_active = false;
             self.status_dirty = true;
         }
@@ -557,10 +540,13 @@ impl CwController {
                 self.tx.push_text(&text);
             }
         }
-        // An RX mark ends the over. The modem still sends what it holds.
+        // An RX mark ends the over. The keyer still sends what it holds. A
+        // held PTT keeps the over, as it does through the idle hang.
         if self.feed.at_mark() {
             self.feed.pass_mark();
-            self.tx_active = false;
+            if !self.ptt_hold {
+                self.tx_active = false;
+            }
             self.status_dirty = true;
         }
     }
@@ -753,20 +739,6 @@ impl DigiEngine for CwController {
             self.feed_keyer();
         }
         if self.tx.drained() {
-            // A committed line is a whole over: it ends when the text has gone
-            // out, not five seconds later. The hang below exists to bridge the
-            // gaps between typed characters, and under `send_on_enter` there
-            // are no gaps to bridge — only a carrier nobody is using.
-            //
-            // A straight key is not a committed line: an element or a pause in
-            // an element is not a finished over, and the operator still holding
-            // the frequency between elements must keep it through the idle
-            // hang rather than getting a PTT cycle per character.
-            if !self.straight && !self.ptt_hold && self.cfg.send_on_enter && self.over_had_text {
-                self.over_had_text = false;
-                self.tx_active = false;
-                self.status_dirty = true;
-            }
             self.idle_samples += out.len();
             let idle_s = self.cfg.cw_tx_idle_s.max(0.0);
             if !self.ptt_hold
@@ -777,7 +749,6 @@ impl DigiEngine for CwController {
             }
         } else {
             self.idle_samples = 0;
-            self.over_had_text = true;
         }
         if self.straight {
             // The operator's hand is the timing, so the sidetone is rendered
@@ -866,7 +837,6 @@ impl DigiEngine for CwController {
         self.tx_active = false;
         self.last_sent = 0;
         self.idle_samples = 0;
-        self.over_had_text = false;
         // An abort also lifts a key that was mid-character: the operator is
         // stopping, not pausing between dits. The *mode* stays engaged. The
         // panel's KEY chip is the only switch for it and cannot see in here,
@@ -959,9 +929,6 @@ impl DigiEngine for CwController {
         }
         self.tx_active = on;
         self.idle_samples = 0;
-        // A fresh over: whatever the last one sent has no bearing on whether
-        // this one has sent anything yet.
-        self.over_had_text = false;
         // Coming out of transmit deliberately does not stop a message the rig
         // has already been given: it is on the air, and the operator watching
         // the sent prefix catch up is watching it go. `abort_tx` is what stops
@@ -1736,15 +1703,15 @@ mod tests {
         assert_eq!(keyed(&c.poll(t0, 0.0)), vec!["CQ CQ CQ\n"]);
     }
 
-    /// Send on return makes an over a finite thing: the rig is given the line,
-    /// keys it, and transmit is released the moment it is done rather than five
-    /// seconds later while the operator types the next one.
+    /// Send on return makes an over a finite thing: Return ends the line with
+    /// an RX mark. The rig is given the line, keys it, and transmit is
+    /// released the moment it is done rather than five seconds later.
     #[test]
     fn a_committed_line_releases_transmit_when_the_rig_has_sent_it() {
         let mut c =
             CwController::new(DigiConfig { send_on_enter: true, ..cfg() }, 48_000.0, Some(50));
         let t0 = SystemTime::now();
-        c.set_tx_text("TNX OM\n".into());
+        c.set_tx_text("TNX OM\n\u{12}".into());
         c.set_tx_active(true);
         assert!(!keyed(&c.poll(t0, 0.0)).is_empty());
         let sending_s = c.cat.as_ref().unwrap().sending_s;
@@ -1776,12 +1743,12 @@ mod tests {
     }
 
     /// The same on the sidetone route, where transmit really is the PTT line:
-    /// the key comes up when the line has gone out, not after the hang that
-    /// exists to bridge a typist's gaps.
+    /// at the RX mark the key comes up when the line has gone out, not after
+    /// the hang that exists to bridge a typist's gaps.
     #[test]
     fn a_committed_line_releases_the_key_when_it_has_gone_out() {
         let mut c = CwController::new(DigiConfig { send_on_enter: true, ..cfg() }, 48_000.0, None);
-        c.set_tx_text("E\n".into());
+        c.set_tx_text("E\n\u{12}".into());
         c.set_tx_active(true);
         c.poll(SystemTime::now(), 14_030_000.0);
 
