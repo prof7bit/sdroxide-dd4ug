@@ -26,6 +26,7 @@ pub(in crate::app) mod aprs;
 pub(in crate::app) mod atchat;
 pub(in crate::app) mod cw;
 pub(in crate::app) mod decodes;
+pub(in crate::app) mod dx;
 pub(in crate::app) mod fsq;
 pub(in crate::app) mod js8;
 pub(in crate::app) mod jtty;

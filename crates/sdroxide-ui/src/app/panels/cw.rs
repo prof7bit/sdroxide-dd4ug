@@ -186,6 +186,8 @@ impl SdroxideApp {
         // run past the panel; the split reads it back next frame.
         self.cw_panel_floor = (ui.cursor().top() - panel_top) + 40.0 + fixed + 24.0;
 
+        // A word clicked in the received text. See `super::dx`.
+        let mut rx_pick = None;
         ui.allocate_ui(egui::vec2(ui.available_width(), rx_h), |ui| {
             egui::Frame::new()
                 .fill(crate::theme::ROW_BG())
@@ -214,19 +216,15 @@ impl SdroxideApp {
                                         .color(crate::theme::gray(90)),
                                 );
                             } else {
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(&rx_text)
-                                            .monospace()
-                                            .size(12.5)
-                                            .color(crate::theme::GREEN()),
-                                    )
-                                    .wrap(),
-                                );
+                                rx_pick =
+                                    super::dx::rx_text(ui, &rx_text, 12.5, crate::theme::GREEN());
                             }
                         });
                 });
         });
+        if let Some(pick) = rx_pick {
+            self.apply_rx_pick(pick);
+        }
         let rows_below_top = ui.cursor().top();
         ui.add_space(gap);
 
@@ -563,6 +561,7 @@ impl SdroxideApp {
             &self.digi_cfg_edit.my_grid,
             &self.digi_cfg_edit.cw_macros,
             &mut self.text_tx,
+            &mut self.dx,
         );
         self.cw_rows_below = ui.cursor().top() - rows_below_top;
         ui.add_space(bottom_pad);

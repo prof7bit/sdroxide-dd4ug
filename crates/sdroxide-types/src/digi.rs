@@ -2224,14 +2224,20 @@ impl CwMacro {
         format!("{}…", text.chars().take(9).collect::<String>())
     }
 
-    /// The text to send, with the station's own details filled in.
+    /// The text to send, with the placeholders filled in.
     ///
-    /// The same placeholders the FT8 templates above take, so an operator who
-    /// has written one already knows this. `{DX}` is deliberately not among
-    /// them: CW here is a free-text keyboard mode with no sequencer holding the
-    /// other station's callsign, so there is nothing true to substitute.
-    pub fn expand(&self, my_call: &str, my_grid: &str) -> String {
-        self.text.replace("{MYCALL}", my_call).replace("{MYGRID}", my_grid)
+    /// `{MYCALL}` and `{MYGRID}` are the same as in the FT8 templates above.
+    /// `{DX}` and `{NAME}` belong to the other station. The operator picks
+    /// them from the received text with a click. `{NAME}` has the same name
+    /// as in fldigi.
+    ///
+    /// An empty `dx` or `name` is sent as nothing. fldigi does the same.
+    pub fn expand(&self, my_call: &str, my_grid: &str, dx: &str, name: &str) -> String {
+        self.text
+            .replace("{MYCALL}", my_call)
+            .replace("{MYGRID}", my_grid)
+            .replace("{DX}", dx)
+            .replace("{NAME}", name)
     }
 }
 
@@ -4863,11 +4869,20 @@ mod cw_macro_tests {
     #[test]
     fn the_station_fills_in_its_own_details() {
         let m = CwMacro { label: "CQ".into(), text: "CQ CQ DE {MYCALL} {MYCALL} K".into() };
-        assert_eq!(m.expand("OE1XYZ", "JN88"), "CQ CQ DE OE1XYZ OE1XYZ K");
+        assert_eq!(m.expand("OE1XYZ", "JN88", "", ""), "CQ CQ DE OE1XYZ OE1XYZ K");
 
         // Text with no placeholder in it is sent exactly as typed — no
         // trimming, no case folding, nothing.
         let plain = CwMacro { label: String::new(), text: "  TNX 73 GL  ".into() };
-        assert_eq!(plain.expand("OE1XYZ", "JN88"), "  TNX 73 GL  ");
+        assert_eq!(plain.expand("OE1XYZ", "JN88", "", ""), "  TNX 73 GL  ");
+    }
+
+    /// The other station's call and name come from the click in the
+    /// received text. When none is picked, the placeholder sends nothing.
+    #[test]
+    fn the_other_station_fills_in_dx_and_name() {
+        let m = CwMacro { label: "TU".into(), text: "{DX} DE {MYCALL} TNX {NAME} 73".into() };
+        assert_eq!(m.expand("OE1XYZ", "JN88", "DL1ABC", "Hans"), "DL1ABC DE OE1XYZ TNX Hans 73");
+        assert_eq!(m.expand("OE1XYZ", "JN88", "", ""), " DE OE1XYZ TNX  73");
     }
 }

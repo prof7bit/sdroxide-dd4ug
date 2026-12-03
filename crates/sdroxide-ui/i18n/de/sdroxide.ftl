@@ -6709,3 +6709,10 @@ settings-radio-perseus-below-1-5-mhz = Nur Empfang. Unterhalb von 1,5 MHz wird d
 settings-radio-dither-hover = Hardware-Dithering im ADC: etwas Rauschen, damit die untersten Bits linear bleiben. Aus für ein stilles Band, an für eine sauberere Messung.
 
 settings-radio-preamp-hover = Der Vorverstärker des ADC — die zweite Verstärkerstufe des Empfängers, etwa 10 dB. Aus, außer ein stilles Band braucht ihn: er hebt den Rauschteppich mit dem Signal.
+
+## Die DX-Station in CW und den Textmodi (panels/dx.rs).
+dx-none-hint = Klicken Sie im Empfangstext auf ein Rufzeichen. Es wird die DX-Station, und ein Logeintrag öffnet sich. Mit Rechtsklick nehmen Sie ein beliebiges Wort als Rufzeichen oder als Namen. Die Nachrichtentasten senden sie als {"{"}DX{"}"} und {"{"}NAME{"}"}.
+dx-hint = Die Station, mit der Sie arbeiten. Die Nachrichtentasten senden das Rufzeichen als {"{"}DX{"}"} und den Namen als {"{"}NAME{"}"}. Ein Klick auf ein anderes Rufzeichen wechselt sie.
+dx-clear = DX-Rufzeichen und Namen vergessen
+dx-take-as-dx = Als DX übernehmen: { $word }
+dx-take-as-name = Als Namen übernehmen: { $word }

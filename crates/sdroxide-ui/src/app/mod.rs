@@ -738,6 +738,9 @@ pub struct SdroxideApp {
     /// PSK/RTTY outgoing text buffer (UI-owned; streamed to the engine, which
     /// reports back how many characters have been sent so we colour them green).
     text_tx: String,
+    /// The other station in CW and the keyboard modes, picked from the
+    /// received text. The message buttons send it as `{DX}` and `{NAME}`.
+    dx: crate::app::panels::dx::DxPartner,
     qso_log: Vec<QsoRecord>,
     /// Cached newest-first ordering and day grouping of [`Self::qso_log`], so
     /// the logbook list does not re-sort and re-group the whole log on every
@@ -1917,6 +1920,7 @@ impl SdroxideApp {
             digi_decode_dials: Vec::new(),
             digi_status: None,
             text_tx: String::new(),
+            dx: Default::default(),
             qso_log: load_qso_log(storage),
             log_view: Default::default(),
             palette: Default::default(),

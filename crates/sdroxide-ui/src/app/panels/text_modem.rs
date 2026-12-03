@@ -99,6 +99,8 @@ impl SdroxideApp {
             - bottom_pad)
             .max(24.0);
 
+        // A word clicked in the received text. See `super::dx`.
+        let mut rx_pick = None;
         ui.allocate_ui(egui::vec2(ui.available_width(), rx_h), |ui| {
             egui::Frame::new()
                 .fill(crate::theme::ROW_BG())
@@ -123,19 +125,15 @@ impl SdroxideApp {
                                         .color(crate::theme::gray(90)),
                                 );
                             } else {
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(&rx_text)
-                                            .monospace()
-                                            .size(12.5)
-                                            .color(crate::theme::GREEN()),
-                                    )
-                                    .wrap(),
-                                );
+                                rx_pick =
+                                    super::dx::rx_text(ui, &rx_text, 12.5, crate::theme::GREEN());
                             }
                         });
                 });
         });
+        if let Some(pick) = rx_pick {
+            self.apply_rx_pick(pick);
+        }
         ui.add_space(gap);
 
         // TX input: already-sent characters are coloured green via a layouter.
@@ -307,6 +305,7 @@ impl SdroxideApp {
             &self.digi_cfg_edit.my_grid,
             &self.digi_cfg_edit.text_macros,
             &mut self.text_tx,
+            &mut self.dx,
         );
         // Visible padding below the buttons so they aren't flush with the edge.
         ui.add_space(bottom_pad);

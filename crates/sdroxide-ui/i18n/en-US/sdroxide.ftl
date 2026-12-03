@@ -6974,3 +6974,10 @@ settings-radio-perseus-below-1-5-mhz = Receive only. Below 1.5 MHz the preselect
 settings-radio-dither-hover = Hardware dithering in the ADC: a little noise added so its lowest bits behave linearly. Off is the quiet band; on is the cleaner measurement.
 
 settings-radio-preamp-hover = The ADC's preamplifier — the receiver's second gain stage, worth about 10 dB. Off unless a quiet band needs it: it raises the noise floor with the signal.
+
+## The DX station in CW and the keyboard modes (panels/dx.rs).
+dx-none-hint = Click a callsign in the received text. It becomes the DX station, and a log entry opens. Right-click any word to take it as the call or as the name. The message buttons send them as {"{"}DX{"}"} and {"{"}NAME{"}"}.
+dx-hint = The station you work. The message buttons send the call as {"{"}DX{"}"} and the name as {"{"}NAME{"}"}. Click another callsign to change it.
+dx-clear = Forget the DX call and the name
+dx-take-as-dx = Take as DX: { $word }
+dx-take-as-name = Take as name: { $word }

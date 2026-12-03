@@ -33,6 +33,7 @@ pub(in crate::app) fn macro_row(
     my_grid: &str,
     macros: &[CwMacro],
     text_tx: &mut String,
+    dx: &mut super::dx::DxPartner,
 ) {
     let typing = ui.memory(|m| m.focused().is_some());
     let mut fire: Option<usize> = None;
@@ -58,6 +59,8 @@ pub(in crate::app) fn macro_row(
     }
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
+        // The DX station first. It is what `{DX}` and `{NAME}` send.
+        super::dx::dx_chip(ui, dx);
         // An empty row is one the operator has added and not filled in: it
         // keeps its place and its function key in the editor, but there is
         // nothing for a chip on the panel to send.
@@ -78,7 +81,7 @@ pub(in crate::app) fn macro_row(
     });
     if let Some(m) = fire.and_then(|i| macros.get(i)) {
         let call = if my_call.is_empty() { tr!("macros-nocall") } else { String::from(my_call) };
-        let text = m.expand(&call, my_grid);
+        let text = m.expand(&call, my_grid, &dx.call, &dx.name);
         if !text.trim().is_empty() {
             cmds.push(Command::DigiAbortTx);
             *text_tx = text.clone();
@@ -190,7 +193,7 @@ pub(in crate::app) fn macro_window(
                     changed = true;
                 }
                 ui.label(
-                    RichText::new("{MYCALL} and {MYGRID} are filled in as the message goes out.")
+                    RichText::new("{MYCALL}, {MYGRID}, {DX} and {NAME} are filled in as the message goes out.")
                         .size(10.5)
                         .color(crate::theme::gray(140)),
                 );

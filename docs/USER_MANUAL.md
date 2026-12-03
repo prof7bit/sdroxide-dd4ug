@@ -2597,11 +2597,25 @@ characters of the text.
   in a text field, and a function key firing a message from under them would put
   the wrong thing on the air. Click somewhere outside the box first, or use the
   buttons.
-- `{MYCALL}` and `{MYGRID}` are filled in as the message goes out — the same
-  placeholders the FT8 message templates take — so one row keeps working when
-  the callsign in use changes. `{DX}` is not among them: CW here is a free-text
-  keyboard mode with no sequencer holding the other station's callsign, so there
-  would be nothing true to put in its place.
+- `{MYCALL}` and `{MYGRID}` are filled in as the message goes out. They are
+  the same placeholders the FT8 message templates take. So one row keeps
+  working when the callsign in use changes.
+- `{DX}` and `{NAME}` are the other station's call and name. You pick them in
+  the received text:
+  - Click a callsign. It becomes the DX station. A callsign under the mouse is
+    underlined. The click also opens a log entry with the call, the frequency
+    and the mode, and a lookup starts if auto-lookup is on.
+  - Right-click any word. A small menu takes it as the DX call or as the name.
+    The name also goes into the open log entry.
+  - If you worked the station before, the name comes from your log. Only a
+    one-word name is used, because a lookup often fills in a long one.
+  - A new call clears the old name.
+  - The DX station is shown at the start of the message row, for example
+    `DX DL1ABC · Hans`. The **×** next to it clears both.
+  - With nothing picked, `{DX}` and `{NAME}` send nothing. fldigi does the
+    same.
+  - The pick is kept by the screen, not by the station. A second client has
+    its own.
 - The panel's **WPM** and Farnsworth settings apply to what a button sends,
   because it goes out through the same keyer as everything else.
 - The buttons belong to the station rather than to the screen: they are saved
