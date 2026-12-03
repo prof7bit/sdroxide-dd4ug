@@ -629,6 +629,12 @@ impl TextModemController {
                 self.tx.push_text(&text);
             }
         }
+        // An RX mark ends the over. The modem still sends what it holds.
+        if self.feed.at_mark() {
+            self.feed.pass_mark();
+            self.tx_active = false;
+            self.status_dirty = true;
+        }
     }
 
     fn build_status(&self) -> DigiStatus {
@@ -890,6 +896,10 @@ impl DigiEngine for TextModemController {
             self.status_dirty = true;
             return;
         }
+        // A new over hands over text again after an RX mark.
+        if on {
+            self.feed.resume();
+        }
         self.tx_active = on;
         // A fresh over: what the last one sent says nothing about this one.
         self.over_had_text = false;
@@ -958,6 +968,33 @@ mod tests {
         assert!(peak <= 1.1 * tx.tx_peak(), "{} peaks at {peak}, over its tx_peak", mode.label());
         rx.on_rx_audio(&vec![0.0; 96_000]);
         rx.status().text_rx
+    }
+
+    /// An RX mark ends the over. The text after it waits for the next over.
+    #[test]
+    fn an_rx_mark_ends_the_over_and_the_rest_waits() {
+        let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
+        tx.set_tx_text("HI\u{12}THERE".into());
+        tx.set_tx_active(true);
+        tx.poll(SystemTime::now(), 0.0);
+        let mut block = vec![0.0f32; 960];
+        let mut guard = 0;
+        while !tx.fill_tx_block(&mut block) && guard < 10_000 {
+            guard += 1;
+        }
+        assert!(guard < 10_000, "the over did not end at the mark");
+        assert!(!tx.status().tx_next, "transmit stayed on after the mark");
+        assert_eq!(tx.status().tx_sent, 3, "the mark should count as sent");
+        tx.on_burst_done();
+
+        // The next over sends the rest.
+        tx.set_tx_active(true);
+        tx.set_tx_active(false);
+        guard = 0;
+        while !tx.fill_tx_block(&mut block) && guard < 10_000 {
+            guard += 1;
+        }
+        assert_eq!(tx.status().tx_sent, 8, "the text after the mark was not sent");
     }
 
     /// The modem gets the text only as fast as it sends it. Text it does not

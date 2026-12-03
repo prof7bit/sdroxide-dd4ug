@@ -492,6 +492,12 @@ impl CwController {
         // around an empty buffer.
         let empty =
             self.cat.as_ref().is_some_and(|c| c.queue.is_empty() && c.sending_since.is_none());
+        // An RX mark ends the over once the rig has sent everything before it.
+        if empty && self.feed.at_mark() {
+            self.feed.pass_mark();
+            self.tx_active = false;
+            self.status_dirty = true;
+        }
         if self.tx_active && !empty {
             self.over_had_text = true;
         }
@@ -544,6 +550,12 @@ impl CwController {
                 self.tx.push_text(&text);
             }
         }
+        // An RX mark ends the over. The modem still sends what it holds.
+        if self.feed.at_mark() {
+            self.feed.pass_mark();
+            self.tx_active = false;
+            self.status_dirty = true;
+        }
     }
 
     /// True while anything of ours is on the air — our own keying, by either
@@ -561,7 +573,11 @@ impl CwController {
         let Some(cat) = self.cat.as_ref() else {
             return self.feed.fed();
         };
-        cat.sent + (cat.in_flight as f32 * cat.progress(now).unwrap_or(1.0)).round() as usize
+        // An RX mark is passed only when the rig has sent everything before
+        // it, so the marks passed all lie inside the rig's own count.
+        cat.sent
+            + (cat.in_flight as f32 * cat.progress(now).unwrap_or(1.0)).round() as usize
+            + self.feed.marks()
     }
 
     /// `now` is the caller's clock rather than this function's, so that what a
@@ -934,6 +950,10 @@ impl DigiEngine for CwController {
     }
 
     fn set_tx_active(&mut self, on: bool) {
+        // A new over hands over text again after an RX mark.
+        if on {
+            self.feed.resume();
+        }
         self.tx_active = on;
         self.idle_samples = 0;
         // A fresh over: whatever the last one sent has no bearing on whether
@@ -945,6 +965,11 @@ impl DigiEngine for CwController {
         // it — that is what the panel's CLEAR is for.
         if let Some(cat) = self.cat.as_mut() {
             cat.last_input = Some(SystemTime::now());
+            // Text after an RX mark waited for this over.
+            if on {
+                let tail = self.feed.take(usize::MAX);
+                cat.queue.push_str(&tail);
+            }
         }
         self.status_dirty = true;
     }

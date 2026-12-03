@@ -200,6 +200,13 @@ pub const FOX_MAX_SLOTS: u8 = 5;
 /// it — see [`Mode::holds_standard_tones`](crate::Mode::holds_standard_tones).
 pub const RTTY_CENTER_HZ: f32 = 2210.0;
 
+/// The RX mark in a transmit box: "go back to receive here".
+///
+/// The controller sends the text before it, then releases transmit. The mark
+/// itself is never sent. Text after it waits for the next over. It is ASCII
+/// DC2, the character fldigi uses for its `^r`.
+pub const TX_RX_MARK: char = '\u{12}';
+
 /// Where a NAVTEX signal's tone pair sits above the dial, in Hz.
 ///
 /// The service's channel frequencies — 518, 490 and 4209.5 kHz — are the

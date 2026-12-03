@@ -118,6 +118,12 @@ impl HellController {
                 self.tx.push_text(&text);
             }
         }
+        // An RX mark ends the over. The modem still sends what it holds.
+        if self.feed.at_mark() {
+            self.feed.pass_mark();
+            self.tx_active = false;
+            self.status_dirty = true;
+        }
     }
 
     /// Discard a part-built column.
@@ -366,6 +372,10 @@ impl DigiEngine for HellController {
     }
 
     fn set_tx_active(&mut self, on: bool) {
+        // A new over hands over text again after an RX mark.
+        if on {
+            self.feed.resume();
+        }
         self.tx_active = on;
         // A fresh over: what the last one sent says nothing about this one.
         self.over_had_text = false;
