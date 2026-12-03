@@ -328,7 +328,7 @@ impl SdroxideApp {
                                             .wrap(),
                                         )
                                     } else {
-                                        crate::chrome::field(
+                                        crate::chrome::tx_field(
                                             ui,
                                             egui::TextEdit::multiline(&mut self.text_tx)
                                                 .id(tx_id)

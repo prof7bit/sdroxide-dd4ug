@@ -203,7 +203,7 @@ impl SdroxideApp {
                                 .auto_shrink([false, false])
                                 .stick_to_bottom(true)
                                 .show_themed(ui, |ui| {
-                                    crate::chrome::field(
+                                    crate::chrome::tx_field(
                                         ui,
                                         egui::TextEdit::multiline(&mut self.text_tx)
                                             .id(tx_id)
@@ -537,7 +537,7 @@ impl SdroxideApp {
                                 .auto_shrink([false, false])
                                 .stick_to_bottom(true)
                                 .show_themed(ui, |ui| {
-                                    crate::chrome::field(
+                                    crate::chrome::tx_field(
                                         ui,
                                         egui::TextEdit::multiline(&mut self.text_tx)
                                             .id(tx_id)

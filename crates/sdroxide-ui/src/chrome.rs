@@ -1320,6 +1320,42 @@ pub fn field(ui: &mut Ui, widget: impl egui::Widget) -> Response {
     reskin(ui, Skin::Frame, Depth::Recessed, |ui| ui.add(widget))
 }
 
+/// [`field`] for a transmit box: the caret stays visible without focus.
+///
+/// egui draws the caret only while the box has focus. In a transmit box the
+/// caret marks where the next text goes, so the operator needs to see it
+/// also after a click into the receive window. Without focus we draw it
+/// ourselves: dimmed and steady, so it does not look like the box takes keys.
+/// If the box has no caret yet, it sits at the end of the text.
+pub fn tx_field(ui: &mut Ui, edit: egui::TextEdit<'_>) -> Response {
+    reskin(ui, Skin::Frame, Depth::Recessed, |ui| {
+        let out = edit.show(ui);
+        if !out.response.has_focus() && out.response.enabled() {
+            paint_idle_caret(ui, &out);
+        }
+        out.response.response
+    })
+}
+
+/// Draw the stored caret of a text box that has no focus.
+fn paint_idle_caret(ui: &Ui, out: &egui::text_edit::TextEditOutput) {
+    let galley = &out.galley;
+    // The stored range is clamped to the text, which may have been
+    // replaced since (CALL CQ, a message button, CLEAR).
+    let caret = out.state.cursor.range(galley).map_or_else(|| galley.end(), |r| r.primary);
+    // Same height and position math as egui uses for its own caret. The
+    // height only counts when the box is empty.
+    let font = egui::FontSelection::default().resolve(ui.style());
+    let row_height = ui.fonts_mut(|f| f.row_height(&font));
+    let rect = egui::text_selection::text_cursor_state::cursor_rect(galley, &caret, row_height)
+        .translate(out.galley_pos.to_vec2() - egui::vec2(galley.rect.left(), 0.0));
+    let mut stroke = ui.visuals().text_cursor.stroke;
+    stroke.color = stroke.color.gamma_multiply(0.5);
+    ui.painter()
+        .with_clip_rect(out.text_clip_rect)
+        .line_segment([rect.center_top(), rect.center_bottom()], stroke);
+}
+
 /// [`field`] at an exact size — `ui.add_sized`, with a skin.
 pub fn field_sized(
     ui: &mut Ui,
