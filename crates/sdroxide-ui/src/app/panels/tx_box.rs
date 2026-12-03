@@ -8,6 +8,10 @@
 //! - normal: before the caret, goes out next.
 //! - grey: after the caret, held back.
 //!
+//! When transmit waits at the caret while text is held back after it, the
+//! held text blinks red and the caret is drawn bright. A caret left in the
+//! wrong place is easy to miss otherwise: the transmitter just idles.
+//!
 //! An RX mark ([`TX_RX_MARK`]) shows as an "R" on a yellow background.
 
 use eframe::egui::{self, Color32, text::LayoutJob};
@@ -61,6 +65,19 @@ fn has_new_text(text: &str, fed: usize) -> bool {
     chars.iter().skip(after_mark.max(fed)).any(|c| !c.is_whitespace())
 }
 
+/// True when transmit waits at the caret: transmit is on, the modem has
+/// everything up to the caret, and real text (or an RX mark) waits after it.
+pub(in crate::app) fn stalled(text: &str, caret: usize, fed: usize, tx_on: bool) -> bool {
+    tx_on && fed >= caret && text.chars().skip(caret.max(fed)).any(|c| !c.is_whitespace())
+}
+
+/// The phase of the warning blink: on for half a second, off for half a
+/// second. Asks for the next frame, so the blink keeps going.
+pub(in crate::app) fn blink_on(ctx: &egui::Context) -> bool {
+    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    (ctx.input(|i| i.time) * 2.0) as i64 % 2 == 0
+}
+
 /// The text the modem may have: everything up to the caret, but never less
 /// than what it has already.
 pub(in crate::app) fn released(text: &str, caret: usize, fed: usize) -> String {
@@ -71,7 +88,14 @@ pub(in crate::app) fn released(text: &str, caret: usize, fed: usize) -> String {
 ///
 /// The RX mark is drawn as one "R" on a coloured background. It stays one
 /// character, so the caret and the green count still line up with the text.
-pub(in crate::app) fn layout_job(text: &str, fed: usize, caret: usize, wrap: f32) -> LayoutJob {
+/// `alarm` draws the held-back text in the warning colour instead of grey.
+pub(in crate::app) fn layout_job(
+    text: &str,
+    fed: usize,
+    caret: usize,
+    alarm: bool,
+    wrap: f32,
+) -> LayoutJob {
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap;
     let mono = egui::FontId::monospace(13.0);
@@ -94,6 +118,8 @@ pub(in crate::app) fn layout_job(text: &str, fed: usize, caret: usize, wrap: f32
             crate::theme::GREEN()
         } else if i < caret {
             crate::theme::TEXT_STRONG()
+        } else if alarm {
+            crate::theme::ALERT()
         } else {
             crate::theme::gray(110)
         };

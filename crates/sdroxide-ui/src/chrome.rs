@@ -1327,18 +1327,21 @@ pub fn field(ui: &mut Ui, widget: impl egui::Widget) -> Response {
 /// also after a click into the receive window. Without focus we draw it
 /// ourselves: dimmed and steady, so it does not look like the box takes keys.
 /// If the box has no caret yet, it sits at the end of the text.
-pub fn tx_field(ui: &mut Ui, edit: egui::TextEdit<'_>) -> Response {
+///
+/// `alert` draws that caret bright in the warning colour: transmit is
+/// waiting at it.
+pub fn tx_field(ui: &mut Ui, alert: bool, edit: egui::TextEdit<'_>) -> Response {
     reskin(ui, Skin::Frame, Depth::Recessed, |ui| {
         let out = edit.show(ui);
         if !out.response.has_focus() && out.response.enabled() {
-            paint_idle_caret(ui, &out);
+            paint_idle_caret(ui, &out, alert);
         }
         out.response.response
     })
 }
 
 /// Draw the stored caret of a text box that has no focus.
-fn paint_idle_caret(ui: &Ui, out: &egui::text_edit::TextEditOutput) {
+fn paint_idle_caret(ui: &Ui, out: &egui::text_edit::TextEditOutput, alert: bool) {
     let galley = &out.galley;
     // The stored range is clamped to the text, which may have been
     // replaced since (CALL CQ, a message button, CLEAR).
@@ -1350,7 +1353,7 @@ fn paint_idle_caret(ui: &Ui, out: &egui::text_edit::TextEditOutput) {
     let rect = egui::text_selection::text_cursor_state::cursor_rect(galley, &caret, row_height)
         .translate(out.galley_pos.to_vec2() - egui::vec2(galley.rect.left(), 0.0));
     let mut stroke = ui.visuals().text_cursor.stroke;
-    stroke.color = stroke.color.gamma_multiply(0.5);
+    stroke.color = if alert { crate::theme::ALERT() } else { stroke.color.gamma_multiply(0.5) };
     ui.painter()
         .with_clip_rect(out.text_clip_rect)
         .line_segment([rect.center_top(), rect.center_bottom()], stroke);

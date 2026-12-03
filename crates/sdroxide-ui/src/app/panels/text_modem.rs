@@ -143,8 +143,10 @@ impl SdroxideApp {
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
+        let stalled = super::tx_box::stalled(&prev, caret, sent, tx_on);
+        let alarm = stalled && super::tx_box::blink_on(ui.ctx());
         let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, wrap);
+            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, alarm, wrap);
             ui.fonts_mut(|f| f.layout_job(job))
         };
         // Send on return: the key is taken before the box is built, or the edit
@@ -181,6 +183,7 @@ impl SdroxideApp {
                                 .show_themed(ui, |ui| {
                                     crate::chrome::tx_field(
                                         ui,
+                                        stalled,
                                         egui::TextEdit::multiline(&mut self.text_tx)
                                             .id(tx_id)
                                             .layouter(&mut layouter)
@@ -450,8 +453,10 @@ impl SdroxideApp {
         let prev = self.text_tx.clone();
         let sent = sent.min(prev.chars().count());
         let prefix: String = prev.chars().take(sent).collect();
+        let stalled = super::tx_box::stalled(&prev, caret, sent, tx_on);
+        let alarm = stalled && super::tx_box::blink_on(ui.ctx());
         let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap: f32| {
-            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, wrap);
+            let job = super::tx_box::layout_job(buf.as_str(), sent, caret, alarm, wrap);
             ui.fonts_mut(|f| f.layout_job(job))
         };
         // Send on return, as the keyboard modes do it — the key has to be taken
@@ -478,6 +483,7 @@ impl SdroxideApp {
                                 .show_themed(ui, |ui| {
                                     crate::chrome::tx_field(
                                         ui,
+                                        stalled,
                                         egui::TextEdit::multiline(&mut self.text_tx)
                                             .id(tx_id)
                                             .layouter(&mut layouter)
