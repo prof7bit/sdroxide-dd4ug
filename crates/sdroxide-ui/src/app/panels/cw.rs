@@ -373,7 +373,7 @@ impl SdroxideApp {
         // is a transmit-receive cycle, and a line given over in one piece costs
         // one switch where typing it live costs one per word.
         if entered {
-            self.commit_tx_line(cmds);
+            self.commit_tx_line(sent, cmds);
         }
         ui.add_space(gap);
 

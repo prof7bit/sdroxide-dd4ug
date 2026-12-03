@@ -917,8 +917,12 @@ impl SdroxideApp {
     /// word space, and Hell has no glyph for it so it costs one blank cell —
     /// which is the gap you want between one committed line and the next
     /// anyway.
-    pub(in crate::app) fn commit_tx_line(&mut self, cmds: &mut Vec<Command>) {
-        if self.text_tx.trim().is_empty() {
+    ///
+    /// `sent` is how many characters of the box are already on the air. Only
+    /// text after them counts: Return on a box with nothing new does nothing.
+    pub(in crate::app) fn commit_tx_line(&mut self, sent: usize, cmds: &mut Vec<Command>) {
+        let unsent: String = self.text_tx.chars().skip(sent).collect();
+        if unsent.trim().is_empty() {
             return;
         }
         if !self.text_tx.ends_with('\n') {

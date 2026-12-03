@@ -238,7 +238,7 @@ impl SdroxideApp {
         // Return commits the line and starts the over if it is not already
         // running, so one key both finishes the thought and sends it.
         if entered {
-            self.commit_tx_line(cmds);
+            self.commit_tx_line(sent, cmds);
         }
         ui.add_space(gap);
 
@@ -567,7 +567,7 @@ impl SdroxideApp {
             }
         }
         if entered {
-            self.commit_tx_line(cmds);
+            self.commit_tx_line(sent, cmds);
         }
         ui.add_space(gap);
 
