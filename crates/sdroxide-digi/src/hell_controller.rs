@@ -97,13 +97,17 @@ impl HellController {
     /// True while transmit audio should keep being generated: the switch is
     /// held, or queued text is still draining after it was released.
     fn producing(&self) -> bool {
-        self.tx_active || self.feed.has_unfed() || !self.tx.drained()
+        self.tx_active || !self.tx.drained()
     }
 
     /// Top up the modem from the operator's text. Two characters are enough:
     /// even the fastest variant takes far longer than one 10 ms block for one
     /// character.
     fn feed_modem(&mut self) {
+        // Transmit off means stop: the modem sends only what it holds.
+        if !self.tx_active {
+            return;
+        }
         // An RX mark ends the transmission. The modem still sends what it holds.
         if self.feed.top_up(&mut self.tx, 2) {
             self.tx_active = false;

@@ -604,10 +604,7 @@ impl TextModemController {
     /// still flushing already-queued characters after TX was released, or still
     /// playing a tail the last of them needs (see [`TxModem::tail_pending`]).
     fn producing(&self) -> bool {
-        self.tx_active
-            || self.feed.has_unfed()
-            || self.tx.sent_chars() < self.tx.total_chars()
-            || self.tx.tail_pending()
+        self.tx_active || self.tx.sent_chars() < self.tx.total_chars() || self.tx.tail_pending()
     }
 
     /// How many characters the modem should hold that it has not sent yet.
@@ -627,6 +624,10 @@ impl TextModemController {
 
     /// Top up the modem from the operator's text.
     fn feed_modem(&mut self) {
+        // Transmit off means stop: the modem sends only what it holds.
+        if !self.tx_active {
+            return;
+        }
         let ahead = self.feed_ahead();
         // An RX mark ends the transmission. The modem still sends what it holds.
         if self.feed.top_up(&mut self.tx, ahead) {
@@ -759,10 +760,7 @@ impl DigiEngine for TextModemController {
             // check at the start of the next block would come too late: the
             // transmission would end without the close, and the last words would be
             // lost.
-            if !self.tx_active
-                && !self.feed.has_unfed()
-                && self.tx.sent_chars() >= self.tx.total_chars()
-            {
+            if !self.tx_active && self.tx.sent_chars() >= self.tx.total_chars() {
                 self.tx.finish();
             }
             if self.tx48.len() >= out.len() || !self.producing() {
@@ -937,13 +935,10 @@ mod tests {
             peak = block.iter().fold(peak, |m, s| m.max(s.abs()));
             rx.on_rx_audio(&block);
         }
-        tx.set_tx_text(text.into());
+        // The RX mark ends the transmission after the text.
+        tx.set_tx_text(format!("{text}{TX_RX_MARK}"));
         let mut guard = 0;
         loop {
-            // Release once the text is queued, so the over ends after it.
-            if tx.tx.sent_chars() >= tx.tx.total_chars() {
-                tx.set_tx_active(false);
-            }
             let done = tx.fill_tx_block(&mut block);
             peak = block.iter().fold(peak, |m, s| m.max(s.abs()));
             rx.on_rx_audio(&block);
@@ -965,7 +960,7 @@ mod tests {
     #[test]
     fn an_rx_mark_ends_the_transmission_and_the_rest_waits() {
         let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
-        tx.set_tx_text("HI\u{12}THERE".into());
+        tx.set_tx_text("HI\u{12}THERE\u{12}".into());
         tx.set_tx_active(true);
         tx.poll(SystemTime::now(), 0.0);
         let mut block = vec![0.0f32; 960];
@@ -980,15 +975,37 @@ mod tests {
 
         // The next transmission sends the rest.
         tx.set_tx_active(true);
-        tx.set_tx_active(false);
         guard = 0;
         while !tx.fill_tx_block(&mut block) && guard < 10_000 {
             guard += 1;
         }
-        assert_eq!(tx.status().tx_sent, 8, "the text after the mark was not sent");
+        assert_eq!(tx.status().tx_sent, 9, "the text after the mark was not sent");
     }
 
     /// CALL CQ sends the CQ and goes back to receive, in both typing modes.
+    /// Transmit off stops at once: the modem sends only what it holds, not
+    /// the rest of the text, and not what is typed while it ends.
+    #[test]
+    fn transmit_off_stops_the_text() {
+        let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
+        tx.set_tx_text("CQ CQ CQ DE TEST TEST TEST PSE K".into());
+        tx.set_tx_active(true);
+        tx.poll(SystemTime::now(), 0.0);
+        let mut block = vec![0.0f32; 960];
+        for _ in 0..25 {
+            tx.fill_tx_block(&mut block);
+        }
+        let fed = tx.status().tx_sent;
+        tx.set_tx_active(false);
+        tx.set_tx_text("CQ CQ CQ DE TEST TEST TEST PSE K MORE TYPING".into());
+        let mut guard = 0;
+        while !tx.fill_tx_block(&mut block) && guard < 10_000 {
+            guard += 1;
+        }
+        assert!(guard < 10_000, "transmit did not end");
+        assert_eq!(tx.status().tx_sent, fed, "text went out after transmit off");
+    }
+
     #[test]
     fn call_cq_goes_back_to_receive() {
         let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
@@ -1029,9 +1046,8 @@ mod tests {
 
         // Change everything after the part already handed over.
         let mut second: String = first.chars().take(fed).collect();
-        second.push_str(" DE EDITED K\n");
+        second.push_str(" DE EDITED K\n\u{12}");
         tx.set_tx_text(second);
-        tx.set_tx_active(false);
         let mut guard = 0;
         while !tx.fill_tx_block(&mut block) && guard < 10_000 {
             rx.on_rx_audio(&block);

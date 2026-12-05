@@ -528,13 +528,17 @@ impl CwController {
     /// True while we should keep generating sidetone: keyed, or still draining
     /// characters the operator typed before releasing transmit.
     fn producing(&self) -> bool {
-        self.tx_active || self.feed.has_unfed() || !self.tx.drained()
+        self.tx_active || !self.tx.drained()
     }
 
     /// Top up the sidetone keyer from the operator's text. Three characters
     /// are enough: at any usable speed one character is longer than one
     /// `TX_CHUNK`.
     fn feed_keyer(&mut self) {
+        // Transmit off means stop: the keyer sends only what it holds.
+        if !self.tx_active {
+            return;
+        }
         // An RX mark ends the transmission. The keyer still sends what it
         // holds. While the operator holds the PTT, the PTT alone decides when
         // transmit ends: the mark does nothing, and the text after it is sent
