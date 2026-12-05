@@ -203,7 +203,7 @@ pub const RTTY_CENTER_HZ: f32 = 2210.0;
 /// The RX mark in a transmit box: "go back to receive here".
 ///
 /// The controller sends the text before it, then releases transmit. The mark
-/// itself is never sent. Text after it waits for the next over. It is ASCII
+/// itself is never sent. Text after it waits for the next transmission. It is ASCII
 /// DC2, the character fldigi uses for its `^r`.
 pub const TX_RX_MARK: char = '\u{12}';
 

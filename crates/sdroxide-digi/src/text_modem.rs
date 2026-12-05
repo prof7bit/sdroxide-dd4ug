@@ -628,7 +628,7 @@ impl TextModemController {
     /// Top up the modem from the operator's text.
     fn feed_modem(&mut self) {
         let ahead = self.feed_ahead();
-        // An RX mark ends the over. The modem still sends what it holds.
+        // An RX mark ends the transmission. The modem still sends what it holds.
         if self.feed.top_up(&mut self.tx, ahead) {
             self.tx_active = false;
             self.status_dirty = true;
@@ -754,10 +754,10 @@ impl DigiEngine for TextModemController {
         loop {
             self.feed_modem();
             // Released with everything typed already sent: let a modem that
-            // idles while it waits close the over instead. This is checked on
+            // idles while it waits close the transmission instead. This is checked on
             // every step. A step can end exactly with the block, and then a
             // check at the start of the next block would come too late: the
-            // over would end without the close, and the last words would be
+            // transmission would end without the close, and the last words would be
             // lost.
             if !self.tx_active
                 && !self.feed.has_unfed()
@@ -888,7 +888,7 @@ impl DigiEngine for TextModemController {
             self.status_dirty = true;
             return;
         }
-        // A new over hands over text again after an RX mark.
+        // A new transmission takes text again after an RX mark.
         if on {
             self.feed.resume();
         }
@@ -960,9 +960,10 @@ mod tests {
         rx.status().text_rx
     }
 
-    /// An RX mark ends the over. The text after it waits for the next over.
+    /// An RX mark ends the transmission. The text after it waits for the next
+    /// one.
     #[test]
-    fn an_rx_mark_ends_the_over_and_the_rest_waits() {
+    fn an_rx_mark_ends_the_transmission_and_the_rest_waits() {
         let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
         tx.set_tx_text("HI\u{12}THERE".into());
         tx.set_tx_active(true);
@@ -972,12 +973,12 @@ mod tests {
         while !tx.fill_tx_block(&mut block) && guard < 10_000 {
             guard += 1;
         }
-        assert!(guard < 10_000, "the over did not end at the mark");
+        assert!(guard < 10_000, "transmit did not end at the mark");
         assert!(!tx.status().tx_next, "transmit stayed on after the mark");
         assert_eq!(tx.status().tx_sent, 3, "the mark should count as sent");
         tx.on_burst_done();
 
-        // The next over sends the rest.
+        // The next transmission sends the rest.
         tx.set_tx_active(true);
         tx.set_tx_active(false);
         guard = 0;
@@ -989,7 +990,7 @@ mod tests {
 
     /// CALL CQ sends the CQ and goes back to receive, in both typing modes.
     #[test]
-    fn call_cq_ends_the_over() {
+    fn call_cq_goes_back_to_receive() {
         let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
         tx.call_cq();
         tx.poll(SystemTime::now(), 0.0);
@@ -998,7 +999,7 @@ mod tests {
         while !tx.fill_tx_block(&mut block) && guard < 10_000 {
             guard += 1;
         }
-        assert!(guard < 10_000, "the over did not end after the CQ");
+        assert!(guard < 10_000, "transmit did not end after the CQ");
         assert!(!tx.status().tx_next, "transmit stayed on after the CQ");
     }
 

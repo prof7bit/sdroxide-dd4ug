@@ -448,7 +448,7 @@ pub struct Psk8Tx {
 }
 
 /// `<NUL>` characters after the last one, to complete its word and clear the
-/// receiver's filters. Four were too few at 250 baud when the over closes
+/// receiver's filters. Four were too few at 250 baud when the transmission ends
 /// right after the last character: the receiver kept the last word back.
 const PSK8_TAIL_CHARS: usize = 8;
 

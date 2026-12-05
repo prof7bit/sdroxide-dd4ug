@@ -197,7 +197,7 @@ impl SdroxideApp {
     /// - Send on Return: the line gets a line break and an RX mark, and
     ///   transmit starts. Without new text Return does nothing.
     /// - Live typing: Return on an empty last line puts an RX mark. So two
-    ///   Returns after the last word end the over.
+    ///   Returns after the last word end the transmission.
     pub(in crate::app) fn tx_box_return(
         &mut self,
         ui: &egui::Ui,

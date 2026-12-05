@@ -104,7 +104,7 @@ impl HellController {
     /// even the fastest variant takes far longer than one 10 ms block for one
     /// character.
     fn feed_modem(&mut self) {
-        // An RX mark ends the over. The modem still sends what it holds.
+        // An RX mark ends the transmission. The modem still sends what it holds.
         if self.feed.top_up(&mut self.tx, 2) {
             self.tx_active = false;
             self.status_dirty = true;
@@ -340,7 +340,7 @@ impl DigiEngine for HellController {
     }
 
     fn set_tx_active(&mut self, on: bool) {
-        // A new over hands over text again after an RX mark.
+        // A new transmission takes text again after an RX mark.
         if on {
             self.feed.resume();
         }
@@ -488,7 +488,7 @@ mod tests {
         assert_eq!(c.tx.sent_chars(), c.tx.total_chars());
     }
 
-    /// Send on return ends the over with the line: Return puts an RX mark
+    /// Send on return ends the transmission with the line: Return puts an RX mark
     /// after it. Holding the channel with
     /// blank paper is what the switch is for, and it is exactly wrong here: the
     /// operator is composing the next line off the air, and the strip would

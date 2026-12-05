@@ -492,7 +492,8 @@ impl CwController {
         // around an empty buffer.
         let empty =
             self.cat.as_ref().is_some_and(|c| c.queue.is_empty() && c.sending_since.is_none());
-        // An RX mark ends the over once the rig has sent everything before it.
+        // An RX mark ends the transmission once the rig has sent everything
+        // before it.
         if empty && self.feed.at_mark() {
             self.feed.pass_mark();
             self.tx_active = false;
@@ -534,8 +535,9 @@ impl CwController {
     /// are enough: at any usable speed one character is longer than one
     /// `TX_CHUNK`.
     fn feed_keyer(&mut self) {
-        // An RX mark ends the over. The keyer still sends what it holds. A
-        // held PTT keeps the over, as it does through the idle hang.
+        // An RX mark ends the transmission. The keyer still sends what it
+        // holds. A held PTT keeps transmit on, as it does through the idle
+        // hang.
         if self.feed.top_up(&mut self.tx, 3) {
             if !self.ptt_hold {
                 self.tx_active = false;
@@ -916,7 +918,7 @@ impl DigiEngine for CwController {
     }
 
     fn set_tx_active(&mut self, on: bool) {
-        // A new over hands over text again after an RX mark.
+        // A new transmission takes text again after an RX mark.
         if on {
             self.feed.resume();
         }
@@ -1696,7 +1698,7 @@ mod tests {
         assert_eq!(keyed(&c.poll(t0, 0.0)), vec!["CQ CQ CQ\n"]);
     }
 
-    /// Send on return makes an over a finite thing: Return ends the line with
+    /// Send on return gives a transmission an end: Return ends the line with
     /// an RX mark. The rig is given the line, keys it, and transmit is
     /// released the moment it is done rather than five seconds later.
     #[test]

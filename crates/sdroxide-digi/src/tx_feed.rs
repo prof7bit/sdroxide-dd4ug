@@ -9,7 +9,7 @@
 //!
 //! The text may hold RX marks ([`TX_RX_MARK`]). Feeding stops at a mark. When
 //! the controller has passed the mark, nothing more is handed over until the
-//! operator starts the next over.
+//! operator starts the next transmission.
 
 use sdroxide_dsp::{CwTx, HellTx};
 use sdroxide_types::TX_RX_MARK;
@@ -55,7 +55,8 @@ pub struct TxFeed {
     fed: usize,
     /// RX marks passed so far.
     marks: usize,
-    /// Set when a mark was passed: the over is over. Cleared by [`Self::resume`].
+    /// Set when a mark was passed: the transmission ends. Cleared by
+    /// [`Self::resume`].
     stopped: bool,
 }
 
@@ -91,7 +92,7 @@ impl TxFeed {
             new.len() - end
         };
         // An RX mark put where the modem already is cannot go there any more.
-        // It goes right after it, so the over still ends.
+        // It goes right after it, so the transmission still ends.
         let marks = |s: &[char]| s.iter().filter(|&&c| c == TX_RX_MARK).count();
         let lost_mark = marks(&new[..resume]) > marks(&old[..fed]);
         let mut text: Vec<char> = old[..fed].to_vec();
@@ -114,13 +115,13 @@ impl TxFeed {
         self.marks
     }
 
-    /// True while some text for this over is not handed over yet. Text after
+    /// True while some text for this transmission is not handed over yet. Text after
     /// the next RX mark does not count.
     pub fn has_unfed(&self) -> bool {
         !self.stopped && self.fed < self.text.len() && self.text[self.fed] != TX_RX_MARK
     }
 
-    /// True when the next character is an RX mark and the over has not
+    /// True when the next character is an RX mark and the transmission has not
     /// stopped there yet.
     pub fn at_mark(&self) -> bool {
         !self.stopped && self.text.get(self.fed) == Some(&TX_RX_MARK)
@@ -136,7 +137,7 @@ impl TxFeed {
         }
     }
 
-    /// A new over starts: hand over text again.
+    /// A new transmission starts: hand over text again.
     pub fn resume(&mut self) {
         self.stopped = false;
     }
@@ -157,7 +158,7 @@ impl TxFeed {
     }
 
     /// Give `sink` more text, so that it holds `ahead` characters not sent
-    /// yet. Returns true when an RX mark was passed: the over ends. The sink
+    /// yet. Returns true when an RX mark was passed: the transmission ends. The sink
     /// still sends what it holds.
     pub fn top_up(&mut self, sink: &mut impl TxSink, ahead: usize) -> bool {
         let waiting = sink.total_chars().saturating_sub(sink.sent_chars());
@@ -203,7 +204,7 @@ mod tests {
         assert_eq!(f.fed(), 3);
         assert_eq!(f.marks(), 1);
         assert!(!f.at_mark());
-        assert_eq!(f.take(10), "", "text after the mark went into the same over");
+        assert_eq!(f.take(10), "", "text after the mark went into the same transmission");
         f.resume();
         assert!(f.has_unfed());
         assert_eq!(f.take(10), "MORE");
@@ -250,7 +251,7 @@ mod tests {
         sink.sent = 2;
         assert!(f.top_up(&mut sink, 3), "the RX mark was not passed");
         assert_eq!(sink.got, "HELLO");
-        // The over has ended: the text after the mark waits.
+        // The transmission has ended: the text after the mark waits.
         sink.sent = 5;
         assert!(!f.top_up(&mut sink, 3));
         assert_eq!(sink.got, "HELLO");
@@ -281,7 +282,7 @@ mod tests {
         f.set_text("HELLO WORLD");
         assert_eq!(f.take(7), "HELLO W");
         // A mark lands inside what the modem has. Nothing may be sent twice,
-        // and the over must still end: the mark moves right after it.
+        // and the transmission must still end: the mark moves right after it.
         f.set_text("HELLO \u{12}WORLD");
         assert_eq!(f.take(10), "");
         assert!(f.at_mark());
