@@ -23,7 +23,7 @@ use sdroxide_types::{
 
 use crate::DigiEngine;
 use crate::controller::DigiAction;
-use crate::tx_feed::TxFeed;
+use crate::tx_feed::{TxFeed, TxSink};
 
 /// Internal modem sample rate (integer samples/symbol for both modems).
 const MODEM_RATE: f64 = 8000.0;
@@ -83,6 +83,18 @@ enum TxModem {
     Mt63(Box<Mt63Tx>),
     Mfsk(Box<MfskTx>),
     Domino(Box<IfkTx>),
+}
+
+impl TxSink for TxModem {
+    fn total_chars(&self) -> usize {
+        TxModem::total_chars(self)
+    }
+    fn sent_chars(&self) -> usize {
+        TxModem::sent_chars(self)
+    }
+    fn push_text(&mut self, text: &str) {
+        TxModem::push_text(self, text)
+    }
 }
 
 impl TxModem {
@@ -615,17 +627,9 @@ impl TextModemController {
 
     /// Top up the modem from the operator's text.
     fn feed_modem(&mut self) {
-        let waiting = self.tx.total_chars().saturating_sub(self.tx.sent_chars());
-        let room = self.feed_ahead().saturating_sub(waiting);
-        if room > 0 {
-            let text = self.feed.take(room);
-            if !text.is_empty() {
-                self.tx.push_text(&text);
-            }
-        }
+        let ahead = self.feed_ahead();
         // An RX mark ends the over. The modem still sends what it holds.
-        if self.feed.at_mark() {
-            self.feed.pass_mark();
+        if self.feed.top_up(&mut self.tx, ahead) {
             self.tx_active = false;
             self.status_dirty = true;
         }

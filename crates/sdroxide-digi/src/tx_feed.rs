@@ -11,7 +11,41 @@
 //! the controller has passed the mark, nothing more is handed over until the
 //! operator starts the next over.
 
+use sdroxide_dsp::{CwTx, HellTx};
 use sdroxide_types::TX_RX_MARK;
+
+/// A modem that takes text: what [`TxFeed::top_up`] needs to feed it.
+pub trait TxSink {
+    /// Characters it was given so far.
+    fn total_chars(&self) -> usize;
+    /// Characters of those it has sent.
+    fn sent_chars(&self) -> usize;
+    fn push_text(&mut self, text: &str);
+}
+
+impl TxSink for CwTx {
+    fn total_chars(&self) -> usize {
+        CwTx::total_chars(self)
+    }
+    fn sent_chars(&self) -> usize {
+        CwTx::sent_chars(self)
+    }
+    fn push_text(&mut self, text: &str) {
+        CwTx::push_text(self, text)
+    }
+}
+
+impl TxSink for HellTx {
+    fn total_chars(&self) -> usize {
+        HellTx::total_chars(self)
+    }
+    fn sent_chars(&self) -> usize {
+        HellTx::sent_chars(self)
+    }
+    fn push_text(&mut self, text: &str) {
+        HellTx::push_text(self, text)
+    }
+}
 
 /// Transmit text and how much of it the modem has.
 #[derive(Debug, Default)]
@@ -122,6 +156,20 @@ impl TxFeed {
         out
     }
 
+    /// Give `sink` more text, so that it holds `ahead` characters not sent
+    /// yet. Returns true when an RX mark was passed: the over ends. The sink
+    /// still sends what it holds.
+    pub fn top_up(&mut self, sink: &mut impl TxSink, ahead: usize) -> bool {
+        let waiting = sink.total_chars().saturating_sub(sink.sent_chars());
+        let text = self.take(ahead.saturating_sub(waiting));
+        if !text.is_empty() {
+            sink.push_text(&text);
+        }
+        let at_mark = self.at_mark();
+        self.pass_mark();
+        at_mark
+    }
+
     /// Forget the text and start again from nothing.
     pub fn clear(&mut self) {
         *self = Self::default();
@@ -168,6 +216,47 @@ mod tests {
         assert_eq!(f.take(2), "HE");
         f.set_text("HEY THERE");
         assert_eq!(f.take(10), "Y THERE");
+    }
+
+    /// A modem that sends nothing on its own; the test moves `sent`.
+    #[derive(Default)]
+    struct Sink {
+        got: String,
+        sent: usize,
+    }
+
+    impl TxSink for Sink {
+        fn total_chars(&self) -> usize {
+            self.got.chars().count()
+        }
+        fn sent_chars(&self) -> usize {
+            self.sent
+        }
+        fn push_text(&mut self, text: &str) {
+            self.got.push_str(text);
+        }
+    }
+
+    #[test]
+    fn top_up_keeps_the_sink_just_ahead() {
+        let mut f = TxFeed::new();
+        let mut sink = Sink::default();
+        f.set_text("HELLO\u{12}MORE");
+        assert!(!f.top_up(&mut sink, 3));
+        assert_eq!(sink.got, "HEL");
+        // Nothing sent yet: nothing more is given.
+        assert!(!f.top_up(&mut sink, 3));
+        assert_eq!(sink.got, "HEL");
+        sink.sent = 2;
+        assert!(f.top_up(&mut sink, 3), "the RX mark was not passed");
+        assert_eq!(sink.got, "HELLO");
+        // The over has ended: the text after the mark waits.
+        sink.sent = 5;
+        assert!(!f.top_up(&mut sink, 3));
+        assert_eq!(sink.got, "HELLO");
+        f.resume();
+        assert!(!f.top_up(&mut sink, 3));
+        assert_eq!(sink.got, "HELLOMOR");
     }
 
     #[test]

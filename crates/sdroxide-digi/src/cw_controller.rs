@@ -532,18 +532,9 @@ impl CwController {
     /// are enough: at any usable speed one character is longer than one
     /// `TX_CHUNK`.
     fn feed_keyer(&mut self) {
-        let waiting = self.tx.total_chars().saturating_sub(self.tx.sent_chars());
-        let room = 3usize.saturating_sub(waiting);
-        if room > 0 {
-            let text = self.feed.take(room);
-            if !text.is_empty() {
-                self.tx.push_text(&text);
-            }
-        }
         // An RX mark ends the over. The keyer still sends what it holds. A
         // held PTT keeps the over, as it does through the idle hang.
-        if self.feed.at_mark() {
-            self.feed.pass_mark();
+        if self.feed.top_up(&mut self.tx, 3) {
             if !self.ptt_hold {
                 self.tx_active = false;
             }

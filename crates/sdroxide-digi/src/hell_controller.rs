@@ -104,17 +104,8 @@ impl HellController {
     /// even the fastest variant takes far longer than one 10 ms block for one
     /// character.
     fn feed_modem(&mut self) {
-        let waiting = self.tx.total_chars().saturating_sub(self.tx.sent_chars());
-        let room = 2usize.saturating_sub(waiting);
-        if room > 0 {
-            let text = self.feed.take(room);
-            if !text.is_empty() {
-                self.tx.push_text(&text);
-            }
-        }
         // An RX mark ends the over. The modem still sends what it holds.
-        if self.feed.at_mark() {
-            self.feed.pass_mark();
+        if self.feed.top_up(&mut self.tx, 2) {
             self.tx_active = false;
             self.status_dirty = true;
         }
