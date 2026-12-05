@@ -66,6 +66,11 @@ fn has_new_text(text: &str, fed: usize) -> bool {
     chars.iter().skip(after_mark.max(fed)).any(|c| !c.is_whitespace())
 }
 
+/// The text without the RX marks the modem has not reached yet.
+fn drop_open_marks(text: &str, fed: usize) -> String {
+    text.chars().enumerate().filter(|&(i, c)| i < fed || c != TX_RX_MARK).map(|(_, c)| c).collect()
+}
+
 /// True when transmit waits at the caret: transmit is on, the modem has
 /// everything up to the caret, and real text (or an RX mark) waits after it.
 pub(in crate::app) fn stalled(text: &str, caret: usize, fed: usize, tx_on: bool) -> bool {
@@ -206,7 +211,9 @@ impl SdroxideApp {
     /// Shift+Return is always a plain line break.
     ///
     /// - Send on Return: the line gets a line break and an RX mark, and
-    ///   transmit starts. Without new text Return does nothing.
+    ///   transmit starts. Without new text Return does nothing. While
+    ///   transmit is on, RX marks not reached yet go away: the new line goes
+    ///   out in the same transmission, which ends after it.
     /// - Live typing: Return on an empty last line puts an RX mark. So two
     ///   Returns after the last word end the transmission. Only when text was
     ///   typed since the last mark: otherwise there is nothing to end, and
@@ -218,6 +225,7 @@ impl SdroxideApp {
         enabled: bool,
         caret: usize,
         fed: usize,
+        tx_on: bool,
         cmds: &mut Vec<Command>,
     ) {
         if !enabled || !at_end(&self.text_tx, caret) {
@@ -226,6 +234,9 @@ impl SdroxideApp {
         if self.digi_cfg_edit.send_on_enter {
             if !crate::chrome::take_return(ui, id) || !has_new_text(&self.text_tx, fed) {
                 return;
+            }
+            if tx_on {
+                self.text_tx = drop_open_marks(&self.text_tx, fed);
             }
             if !self.text_tx.ends_with('\n') {
                 self.text_tx.push('\n');
@@ -351,6 +362,14 @@ mod tests {
         assert!(!has_new_text("\n", 0));
         // A third Return after the mark: still nothing new.
         assert!(!has_new_text("HELLO\n\u{12}\n", 0));
+    }
+
+    #[test]
+    fn a_line_added_while_sending_drops_the_open_mark() {
+        // HELLO is on its way, its mark not reached yet.
+        assert_eq!(drop_open_marks("HELLO\n\u{12}WORLD", 3), "HELLO\nWORLD");
+        // A mark the modem has passed stays.
+        assert_eq!(drop_open_marks("HELLO\n\u{12}WORLD", 7), "HELLO\n\u{12}WORLD");
     }
 
     #[test]

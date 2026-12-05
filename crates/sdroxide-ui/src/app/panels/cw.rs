@@ -254,7 +254,7 @@ impl SdroxideApp {
         // is the *text* keyer, and with the Space bar made a key, typing into
         // it would be the text keyer speaking over the operator's hand.
         let tx_ok = self.tx_capable();
-        self.tx_box_return(ui, tx_id, tx_ok && !self.cw_straight, caret, sent, cmds);
+        self.tx_box_return(ui, tx_id, tx_ok && !self.cw_straight, caret, sent, tx_on, cmds);
 
         // With the straight key engaged the box is the *text* keyer's and is
         // not typed into; in its place the operator gets what their keying

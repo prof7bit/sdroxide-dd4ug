@@ -158,7 +158,7 @@ impl SdroxideApp {
         // this one is labelled "type here to transmit", and every character put
         // in it is handed to a modem that has nothing to hand it to.
         let tx_ok = self.tx_capable();
-        self.tx_box_return(ui, tx_id, tx_ok, caret, sent, cmds);
+        self.tx_box_return(ui, tx_id, tx_ok, caret, sent, tx_on, cmds);
 
         // Fixed-height box: the multiline TextEdit grows with content, so wrap it
         // in a bounded ScrollArea (stick-to-bottom) instead of letting it push the
@@ -463,7 +463,7 @@ impl SdroxideApp {
         // before the box is built or the edit turns it into a newline first.
         let send_on_enter = self.digi_cfg_edit.send_on_enter;
         let tx_ok = self.tx_capable();
-        self.tx_box_return(ui, tx_id, tx_ok, caret, sent, cmds);
+        self.tx_box_return(ui, tx_id, tx_ok, caret, sent, tx_on, cmds);
 
         let resp = ui
             .add_enabled_ui(tx_ok, |ui| {
