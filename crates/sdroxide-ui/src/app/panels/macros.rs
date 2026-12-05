@@ -10,7 +10,7 @@
 
 use crate::i18n::tr;
 use eframe::egui::{self, RichText};
-use sdroxide_types::{Command, CwMacro};
+use sdroxide_types::{Command, CwMacro, TX_RX_MARK};
 
 use crate::app::tx_gated;
 
@@ -34,6 +34,7 @@ pub(in crate::app) fn macro_row(
     macros: &[CwMacro],
     text_tx: &mut String,
     dx: &mut super::dx::DxPartner,
+    send_on_enter: bool,
 ) {
     let typing = ui.memory(|m| m.focused().is_some());
     let mut fire: Option<usize> = None;
@@ -81,8 +82,16 @@ pub(in crate::app) fn macro_row(
     });
     if let Some(m) = fire.and_then(|i| macros.get(i)) {
         let call = if my_call.is_empty() { tr!("macros-nocall") } else { String::from(my_call) };
-        let text = m.expand(&call, my_grid, &dx.call, &dx.name);
+        let mut text = m.expand(&call, my_grid, &dx.call, &dx.name);
         if !text.trim().is_empty() {
+            // With Send on Return, a message ends the transmission, as Return
+            // does. Until macros can say so themselves.
+            if send_on_enter {
+                if !text.ends_with('\n') {
+                    text.push('\n');
+                }
+                text.push(TX_RX_MARK);
+            }
             cmds.push(Command::DigiAbortTx);
             *text_tx = text.clone();
             cmds.push(Command::DigiTxText(text));

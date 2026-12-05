@@ -273,6 +273,7 @@ impl SdroxideApp {
             &self.digi_cfg_edit.text_macros,
             &mut self.text_tx,
             &mut self.dx,
+            self.digi_cfg_edit.send_on_enter,
         );
         // Visible padding below the buttons so they aren't flush with the edge.
         ui.add_space(bottom_pad);

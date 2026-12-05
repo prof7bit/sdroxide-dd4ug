@@ -529,6 +529,7 @@ impl SdroxideApp {
             &self.digi_cfg_edit.cw_macros,
             &mut self.text_tx,
             &mut self.dx,
+            self.digi_cfg_edit.send_on_enter,
         );
         self.cw_rows_below = ui.cursor().top() - rows_below_top;
         ui.add_space(bottom_pad);
