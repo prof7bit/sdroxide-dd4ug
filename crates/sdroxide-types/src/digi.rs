@@ -203,9 +203,17 @@ pub const RTTY_CENTER_HZ: f32 = 2210.0;
 /// The RX mark in a transmit box: "go back to receive here".
 ///
 /// The controller sends the text before it, then releases transmit. The mark
-/// itself is never sent. Text after it waits for the next transmission. It is ASCII
-/// DC2, the character fldigi uses for its `^r`.
+/// itself is never sent. Text after it waits for the next transmission. It is
+/// ASCII DC2, the character fldigi uses for its `^r`.
 pub const TX_RX_MARK: char = '\u{12}';
+
+/// Where the caret of a transmit box is, in the text the panel sends.
+///
+/// The panel sends its whole text, so the controller can tell an edit from a
+/// caret moved back. The text after this mark is held back: it is not sent
+/// until the caret moves past it. The mark is not part of the text. It is
+/// ASCII DC3.
+pub const TX_HOLD_MARK: char = '\u{13}';
 
 /// Where a NAVTEX signal's tone pair sits above the dial, in Hz.
 ///

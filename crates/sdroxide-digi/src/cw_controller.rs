@@ -909,11 +909,13 @@ impl DigiEngine for CwController {
     /// going out rather than restarting the message — which is the whole point
     /// of a keyboard on a CW panel.
     fn set_tx_text(&mut self, text: String) {
-        let changed = text != self.tx_buffer;
         // The sidetone keyer gets the text bit by bit, in `fill_tx_block`. A
         // rig that keys itself gets it in `poll_cat`, once transmit is on.
         self.feed.set_text(&text);
-        if changed && let Some(cat) = self.cat.as_mut() {
+        let text = self.feed.text();
+        if text != self.tx_buffer
+            && let Some(cat) = self.cat.as_mut()
+        {
             cat.last_input = Some(SystemTime::now());
         }
         self.tx_buffer = text;

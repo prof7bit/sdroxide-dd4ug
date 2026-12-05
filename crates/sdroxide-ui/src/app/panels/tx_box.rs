@@ -1,7 +1,8 @@
 //! The transmit box shared by the text-mode, Hell and CW panels.
 //!
 //! The box sends text only up to the caret. Text after the caret is held
-//! back, so the operator can type ahead or edit there. Three colours show
+//! back, so the operator can type ahead or edit there. The panel hands the
+//! whole text to the engine, with [`TX_HOLD_MARK`] at the caret. Three colours show
 //! the state of each character:
 //!
 //! - green: handed to the modem. This cannot change any more.
@@ -15,7 +16,7 @@
 //! An RX mark ([`TX_RX_MARK`]) shows as an "R" on a yellow background.
 
 use eframe::egui::{self, Color32, text::LayoutJob};
-use sdroxide_types::{Command, TX_RX_MARK};
+use sdroxide_types::{Command, TX_HOLD_MARK, TX_RX_MARK};
 
 use crate::app::{SdroxideApp, tx_gated};
 use crate::i18n::tr;
@@ -78,10 +79,20 @@ pub(in crate::app) fn blink_on(ctx: &egui::Context) -> bool {
     (ctx.input(|i| i.time) * 2.0) as i64 % 2 == 0
 }
 
-/// The text the modem may have: everything up to the caret, but never less
-/// than what it has already.
+/// What the panel sends: the whole text, with [`TX_HOLD_MARK`] at the caret.
+/// The modem may have everything before the mark. The mark is never put
+/// before what the modem has already, and not at the end of the text, where
+/// it would hold nothing back.
 pub(in crate::app) fn released(text: &str, caret: usize, fed: usize) -> String {
-    text.chars().take(caret.max(fed)).collect()
+    let at = caret.max(fed);
+    let mut out = String::with_capacity(text.len() + 1);
+    for (i, c) in text.chars().enumerate() {
+        if i == at {
+            out.push(TX_HOLD_MARK);
+        }
+        out.push(c);
+    }
+    out
 }
 
 /// Lay out the box text in its three colours.
@@ -344,12 +355,13 @@ mod tests {
 
     #[test]
     fn released_text_stops_at_the_caret() {
-        assert_eq!(released("HELLO WORLD", 5, 0), "HELLO");
+        assert_eq!(released("HELLO WORLD", 5, 0), "HELLO\u{13} WORLD");
+        assert_eq!(released("HELLO WORLD", 11, 0), "HELLO WORLD");
         assert_eq!(released("HELLO WORLD", 50, 0), "HELLO WORLD");
     }
 
     #[test]
     fn released_text_never_shrinks_below_what_the_modem_has() {
-        assert_eq!(released("HELLO WORLD", 2, 7), "HELLO W");
+        assert_eq!(released("HELLO WORLD", 2, 7), "HELLO W\u{13}ORLD");
     }
 }

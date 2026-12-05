@@ -876,7 +876,7 @@ impl DigiEngine for TextModemController {
     fn set_tx_text(&mut self, text: String) {
         // Kept here and handed to the modem bit by bit, in `fill_tx_block`.
         self.feed.set_text(&text);
-        self.tx_buffer = text;
+        self.tx_buffer = self.feed.text();
         self.status_dirty = true;
     }
 
