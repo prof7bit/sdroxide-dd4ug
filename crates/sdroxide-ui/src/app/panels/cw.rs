@@ -243,9 +243,9 @@ impl SdroxideApp {
         };
 
         // Send on return: the key is taken before the box is built, or the
-        // edit turns it into a newline first. The line break is still wanted on
-        // screen — it goes in below, once the line is known to be committed —
-        // and the keyer reads it as a word space.
+        // edit turns it into a newline first. `tx_box_return` then adds the
+        // line break and an RX mark itself. The keyer reads the line break as
+        // a word space.
         let send_on_enter = self.digi_cfg_edit.send_on_enter;
         // On a receiver the box goes grey with the buttons, and here that is
         // more than tidiness: typing into it *is* the instruction to send, so a
@@ -335,8 +335,9 @@ impl SdroxideApp {
             // button press would put the first characters on the air late, and
             // a CW operator who has started a callsign has committed to it.
             //
-            // Unless the operator asked for the other bargain, in which case
-            // nothing leaves the box until Return — see `tx_box_return`.
+            // Unless the operator asked for the other bargain: then transmit
+            // starts only on Return, see `tx_box_return`. While transmit is
+            // on, typed text goes out as it is typed, as in the other modes.
             if !send_on_enter && !tx_on && self.text_tx.chars().count() > sent {
                 self.tx_box_switch(true, cmds);
             }
