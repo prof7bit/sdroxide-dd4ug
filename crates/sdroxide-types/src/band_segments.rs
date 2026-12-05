@@ -1011,9 +1011,7 @@ pub fn digi_channels_in_region(
 /// The PSK skimmer checks the carrier coherence and the symbol clock, so an
 /// FT8 or WSPR signal gives no text.
 pub fn is_psk_segment(hz: f64) -> bool {
-    Region::ALL
-        .iter()
-        .any(|&r| psk_ranges_in(r).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz)))
+    Region::ALL.iter().any(|&r| psk_ranges_in(r).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz)))
 }
 
 /// True where the RTTY skimmer looks: in the RTTY window of any region in
@@ -1023,9 +1021,7 @@ pub fn is_psk_segment(hz: f64) -> bool {
 /// checks the start and stop bits of each character, so an FT8, FT2 or JS8
 /// signal gives no text.
 pub fn is_rtty_segment(hz: f64) -> bool {
-    Region::ALL
-        .iter()
-        .any(|&r| rtty_ranges_in(r).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz)))
+    Region::ALL.iter().any(|&r| rtty_ranges_in(r).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz)))
 }
 
 #[cfg(test)]
