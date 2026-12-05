@@ -197,7 +197,9 @@ impl SdroxideApp {
     /// - Send on Return: the line gets a line break and an RX mark, and
     ///   transmit starts. Without new text Return does nothing.
     /// - Live typing: Return on an empty last line puts an RX mark. So two
-    ///   Returns after the last word end the transmission.
+    ///   Returns after the last word end the transmission. Only when text was
+    ///   typed since the last mark: otherwise there is nothing to end, and
+    ///   Return is a plain line break.
     pub(in crate::app) fn tx_box_return(
         &mut self,
         ui: &egui::Ui,
@@ -224,7 +226,10 @@ impl SdroxideApp {
             self.text_tx_released = self.text_tx.clone();
             cmds.push(Command::DigiTxText(self.text_tx.clone()));
             cmds.push(Command::DigiTxActive(true));
-        } else if on_empty_line(&self.text_tx, caret) && crate::chrome::take_return(ui, id) {
+        } else if on_empty_line(&self.text_tx, caret)
+            && has_new_text(&self.text_tx, 0)
+            && crate::chrome::take_return(ui, id)
+        {
             self.insert_rx_mark(ui.ctx(), id, fed);
         }
     }
@@ -313,6 +318,17 @@ mod tests {
         assert!(!has_new_text("HELLO\n\u{12}", 0));
         assert!(has_new_text("HELLO\n\u{12}MORE", 0));
         assert!(!has_new_text("", 0));
+    }
+
+    #[test]
+    fn an_rx_mark_needs_text_since_the_last_one() {
+        // What Return on an empty line checks in live typing. Text already
+        // sent counts too: two Returns after it end the transmission.
+        assert!(has_new_text("HELLO\n", 0));
+        // An empty box: nothing to end.
+        assert!(!has_new_text("\n", 0));
+        // A third Return after the mark: still nothing new.
+        assert!(!has_new_text("HELLO\n\u{12}\n", 0));
     }
 
     #[test]
