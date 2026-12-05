@@ -30,11 +30,42 @@ impl TxFeed {
         Self::default()
     }
 
-    /// Take the panel's text. The part already handed over does not change:
-    /// the panel does not allow edits there.
+    /// Take the panel's text. The part already handed over stays as it is.
+    ///
+    /// The panel learns how much was handed over only from the next status,
+    /// so for a moment it may still allow edits there, or send a shorter
+    /// text. Those changes are ignored. Otherwise characters could be sent
+    /// twice or skipped, and an RX mark could be missed. To start over with
+    /// other text, call [`Self::clear`] first.
     pub fn set_text(&mut self, text: &str) {
-        self.text = text.chars().collect();
-        self.fed = self.fed.min(self.text.len());
+        let new: Vec<char> = text.chars().collect();
+        let old = &self.text;
+        let fed = self.fed;
+        // Find the edit: the old text and the new one share a start and an end.
+        // The part between them was replaced.
+        let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        let room = old.len().min(new.len()) - start;
+        let end =
+            old.iter().rev().zip(new.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
+        // Where the new text goes on after the part the modem has. An edit
+        // that reaches into that part is dropped, as far as it goes there.
+        let resume = if fed <= start {
+            fed
+        } else if fed >= old.len() - end {
+            new.len() - (old.len() - fed)
+        } else {
+            new.len() - end
+        };
+        // An RX mark put where the modem already is cannot go there any more.
+        // It goes right after it, so the over still ends.
+        let marks = |s: &[char]| s.iter().filter(|&&c| c == TX_RX_MARK).count();
+        let lost_mark = marks(&new[..resume]) > marks(&old[..fed]);
+        let mut text: Vec<char> = old[..fed].to_vec();
+        if lost_mark && new.get(resume) != Some(&TX_RX_MARK) {
+            text.push(TX_RX_MARK);
+        }
+        text.extend_from_slice(&new[resume..]);
+        self.text = text;
     }
 
     /// How many characters of the text the modem has. This is what the panel
@@ -137,5 +168,68 @@ mod tests {
         assert_eq!(f.take(2), "HE");
         f.set_text("HEY THERE");
         assert_eq!(f.take(10), "Y THERE");
+    }
+
+    #[test]
+    fn text_already_handed_over_does_not_change() {
+        // The panel's status lags: it still thinks 5 characters went out
+        // when the modem already has 7.
+        let mut f = TxFeed::new();
+        f.set_text("HELLO WORLD");
+        assert_eq!(f.take(7), "HELLO W");
+        // The caret moves back to the green edge the panel sees.
+        f.set_text("HELLO");
+        assert_eq!(f.fed(), 7);
+        assert_eq!(f.take(10), "");
+        // And to the end again: nothing is sent twice.
+        f.set_text("HELLO WORLD");
+        assert_eq!(f.take(10), "ORLD");
+    }
+
+    #[test]
+    fn an_rx_mark_put_where_the_modem_already_is_is_not_skipped() {
+        let mut f = TxFeed::new();
+        f.set_text("HELLO WORLD");
+        assert_eq!(f.take(7), "HELLO W");
+        // A mark lands inside what the modem has. Nothing may be sent twice,
+        // and the over must still end: the mark moves right after it.
+        f.set_text("HELLO \u{12}WORLD");
+        assert_eq!(f.take(10), "");
+        assert!(f.at_mark());
+        f.pass_mark();
+        f.resume();
+        assert_eq!(f.take(10), "ORLD");
+    }
+
+    #[test]
+    fn typing_where_the_modem_already_is_shifts_nothing() {
+        let mut f = TxFeed::new();
+        f.set_text("HELLO WORLD");
+        assert_eq!(f.take(7), "HELLO W");
+        // Text typed and deleted inside the modem's part is dropped.
+        f.set_text("HELXLO WORLD");
+        assert_eq!(f.take(10), "ORLD");
+        f.set_text("HELLO WORLD!");
+        assert_eq!(f.take(10), "!");
+    }
+
+    #[test]
+    fn an_edit_across_the_edge_keeps_the_part_after_it() {
+        let mut f = TxFeed::new();
+        f.set_text("HELLO WORLD");
+        assert_eq!(f.take(7), "HELLO W");
+        // "O WO" replaced by "-": starts in the modem's part, ends after it.
+        f.set_text("HELL-RLD");
+        assert_eq!(f.take(10), "RLD");
+    }
+
+    #[test]
+    fn clear_allows_new_text() {
+        let mut f = TxFeed::new();
+        f.set_text("HELLO");
+        assert_eq!(f.take(10), "HELLO");
+        f.clear();
+        f.set_text("CQ CQ");
+        assert_eq!(f.take(10), "CQ CQ");
     }
 }
