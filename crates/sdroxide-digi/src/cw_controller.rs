@@ -1340,9 +1340,6 @@ mod tests {
         assert!(!c.status().tx_watchdog, "the flag outlived the next press");
     }
 
-    /// Issue #625: PTT held keys the transmitter with no carrier and outlasts
-    /// the idle hang; the straight key sends inside it; releasing PTT ends the
-    /// over at once.
     /// Under a held PTT an RX mark does nothing: the text after it is keyed
     /// in the same transmission, and transmit stays on.
     #[test]
@@ -1362,6 +1359,9 @@ mod tests {
         assert!(c.status().tx_next, "transmit went off under a held PTT");
     }
 
+    /// Issue #625: PTT held keys the transmitter with no carrier and outlasts
+    /// the idle hang; the straight key sends inside it; releasing PTT ends the
+    /// over at once.
     #[test]
     fn ptt_holds_a_silent_over_that_the_key_sends_inside() {
         let mut c = CwController::new(cfg(), 48_000.0, None);
