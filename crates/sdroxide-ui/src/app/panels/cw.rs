@@ -338,7 +338,7 @@ impl SdroxideApp {
             // Unless the operator asked for the other bargain, in which case
             // nothing leaves the box until Return — see `tx_box_return`.
             if !send_on_enter && !tx_on && self.text_tx.chars().count() > sent {
-                cmds.push(Command::DigiTxActive(true));
+                self.tx_box_switch(true, cmds);
             }
         }
         // The keyer may have the text up to the caret.
@@ -452,7 +452,7 @@ impl SdroxideApp {
             })
             .clicked()
             {
-                cmds.push(Command::DigiTxActive(!tx_on));
+                self.tx_box_switch(!tx_on, cmds);
             }
             if tx_gated(ui, tx_ok, |ui| {
                 crate::chrome::chip_accent(

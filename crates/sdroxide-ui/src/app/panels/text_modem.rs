@@ -228,7 +228,7 @@ impl SdroxideApp {
             })
             .clicked()
             {
-                cmds.push(Command::DigiTxActive(!tx_on));
+                self.tx_box_switch(!tx_on, cmds);
             }
             if tx_gated(ui, tx_ok, |ui| {
                 crate::chrome::chip_accent(
@@ -525,7 +525,7 @@ impl SdroxideApp {
             })
             .clicked()
             {
-                cmds.push(Command::DigiTxActive(!tx_on));
+                self.tx_box_switch(!tx_on, cmds);
             }
             if tx_gated(ui, tx_ok, |ui| {
                 crate::chrome::chip_accent(

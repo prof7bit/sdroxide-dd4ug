@@ -234,6 +234,17 @@ impl SdroxideApp {
         }
     }
 
+    /// The TX button: switch transmit on or off. Switching it on also sends
+    /// the released text again. The engine may have dropped its copy, after a
+    /// refused key-up or an abort, while the box still shows it unsent. Sent
+    /// twice does no harm: the part the modem already has stays as it is.
+    pub(in crate::app) fn tx_box_switch(&mut self, on: bool, cmds: &mut Vec<Command>) {
+        if on {
+            cmds.push(Command::DigiTxText(self.text_tx_released.clone()));
+        }
+        cmds.push(Command::DigiTxActive(on));
+    }
+
     /// The RX chip beside CLEAR. It does what Ctrl+R does, for a screen
     /// without a keyboard.
     pub(in crate::app) fn rx_mark_chip(
