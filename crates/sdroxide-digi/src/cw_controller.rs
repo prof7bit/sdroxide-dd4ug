@@ -536,10 +536,13 @@ impl CwController {
     /// `TX_CHUNK`.
     fn feed_keyer(&mut self) {
         // An RX mark ends the transmission. The keyer still sends what it
-        // holds. A held PTT keeps transmit on, as it does through the idle
-        // hang.
+        // holds. While the operator holds the PTT, the PTT alone decides when
+        // transmit ends: the mark does nothing, and the text after it is sent
+        // too, as before RX marks existed.
         if self.feed.top_up(&mut self.tx, 3) {
-            if !self.ptt_hold {
+            if self.ptt_hold {
+                self.feed.resume();
+            } else {
                 self.tx_active = false;
             }
             self.status_dirty = true;
@@ -1334,6 +1337,25 @@ mod tests {
     /// Issue #625: PTT held keys the transmitter with no carrier and outlasts
     /// the idle hang; the straight key sends inside it; releasing PTT ends the
     /// over at once.
+    /// Under a held PTT an RX mark does nothing: the text after it is keyed
+    /// in the same transmission, and transmit stays on.
+    #[test]
+    fn a_held_ptt_sends_the_text_after_an_rx_mark() {
+        let mut c = CwController::new(cfg(), 48_000.0, None);
+        assert!(c.set_ptt_hold(true));
+        c.set_tx_text("E\n\u{12}E".into());
+        c.poll(SystemTime::now(), 14_030_000.0);
+        let mut blk = [0.0f32; 480];
+        for _ in 0..1_000 {
+            assert!(!c.fill_tx_block(&mut blk), "transmit ended under a held PTT");
+            if c.status().tx_sent == 4 {
+                break;
+            }
+        }
+        assert_eq!(c.status().tx_sent, 4, "the text after the RX mark was not sent");
+        assert!(c.status().tx_next, "transmit went off under a held PTT");
+    }
+
     #[test]
     fn ptt_holds_a_silent_over_that_the_key_sends_inside() {
         let mut c = CwController::new(cfg(), 48_000.0, None);
