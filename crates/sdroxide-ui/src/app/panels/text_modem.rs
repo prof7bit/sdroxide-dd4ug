@@ -8,7 +8,7 @@
 
 use crate::i18n::tr;
 use eframe::egui::{self, Color32, RichText};
-use sdroxide_types::{Command, Mode};
+use sdroxide_types::{Command, Mode, TX_RX_MARK};
 
 use crate::theme::ThemedScroll;
 
@@ -247,7 +247,7 @@ impl SdroxideApp {
                 } else {
                     my_call.clone()
                 };
-                let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K\n");
+                let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K\n{TX_RX_MARK}");
                 cmds.push(Command::DigiAbortTx);
                 self.text_tx = cq.clone();
                 cmds.push(Command::DigiTxText(cq));
@@ -543,7 +543,7 @@ impl SdroxideApp {
                 } else {
                     my_call.clone()
                 };
-                let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K ");
+                let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K {TX_RX_MARK}");
                 cmds.push(Command::DigiAbortTx);
                 self.text_tx = cq.clone();
                 cmds.push(Command::DigiTxText(cq));

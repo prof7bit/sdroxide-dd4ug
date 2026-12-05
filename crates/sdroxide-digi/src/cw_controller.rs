@@ -37,7 +37,9 @@ use std::time::SystemTime;
 
 use sdroxide_deepcw::{Tuner, Worker};
 use sdroxide_dsp::{CwRx, CwSelfRx, CwTx, MonoResampler};
-use sdroxide_types::{CwEngine, CwStatus, DigiConfig, DigiStatus, Mode, QsoStep, TranscriptLine};
+use sdroxide_types::{
+    CwEngine, CwStatus, DigiConfig, DigiStatus, Mode, QsoStep, TX_RX_MARK, TranscriptLine,
+};
 
 use crate::DigiEngine;
 use crate::controller::DigiAction;
@@ -890,7 +892,7 @@ impl DigiEngine for CwController {
 
     fn call_cq(&mut self) {
         let call = if self.cfg.my_call.is_empty() { "NOCALL" } else { &self.cfg.my_call };
-        let cq = format!("CQ CQ CQ DE {call} {call} {call} K ");
+        let cq = format!("CQ CQ CQ DE {call} {call} {call} K {TX_RX_MARK}");
         self.set_tx_text(cq);
         self.set_tx_active(true);
     }

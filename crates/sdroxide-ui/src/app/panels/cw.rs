@@ -14,7 +14,7 @@
 
 use crate::i18n::{Tr, tr};
 use eframe::egui::{self, Color32, RichText};
-use sdroxide_types::{Command, CwEngine, KeyChord};
+use sdroxide_types::{Command, CwEngine, KeyChord, TX_RX_MARK};
 
 use crate::app::{SdroxideApp, tx_gated};
 use crate::theme::ThemedScroll;
@@ -467,7 +467,7 @@ impl SdroxideApp {
             {
                 let call =
                     if my_call.is_empty() { tr!("cw-nocall").to_string() } else { my_call.clone() };
-                let cq = format!("CQ CQ CQ DE {call} {call} {call} K ");
+                let cq = format!("CQ CQ CQ DE {call} {call} {call} K {TX_RX_MARK}");
                 cmds.push(Command::DigiAbortTx);
                 self.text_tx = cq.clone();
                 cmds.push(Command::DigiTxText(cq));

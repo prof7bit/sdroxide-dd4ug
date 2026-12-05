@@ -9,7 +9,7 @@
 use std::time::SystemTime;
 
 use sdroxide_dsp::{HELL_ROWS, HellRx, HellTx};
-use sdroxide_types::{DigiConfig, DigiStatus, Mode, QsoStep, TranscriptLine};
+use sdroxide_types::{DigiConfig, DigiStatus, Mode, QsoStep, TX_RX_MARK, TranscriptLine};
 
 use crate::DigiEngine;
 use crate::controller::DigiAction;
@@ -327,7 +327,7 @@ impl DigiEngine for HellController {
 
     fn call_cq(&mut self) {
         let call = if self.cfg.my_call.is_empty() { "NOCALL" } else { &self.cfg.my_call };
-        let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K ");
+        let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K {TX_RX_MARK}");
         self.set_tx_text(cq);
         self.set_tx_active(true);
     }

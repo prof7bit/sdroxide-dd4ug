@@ -18,7 +18,7 @@ use sdroxide_dsp::{
     RttyTx,
 };
 use sdroxide_types::{
-    DigiConfig, DigiStatus, Mode, PskCoded, PskModulation, QsoStep, TranscriptLine,
+    DigiConfig, DigiStatus, Mode, PskCoded, PskModulation, QsoStep, TX_RX_MARK, TranscriptLine,
 };
 
 use crate::DigiEngine;
@@ -868,7 +868,7 @@ impl DigiEngine for TextModemController {
 
     fn call_cq(&mut self) {
         let call = if self.cfg.my_call.is_empty() { "NOCALL" } else { &self.cfg.my_call };
-        let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K\n");
+        let cq = format!("CQ CQ CQ DE {call} {call} {call} PSE K\n{TX_RX_MARK}");
         self.set_tx_text(cq);
         self.set_tx_active(true);
     }
@@ -985,6 +985,21 @@ mod tests {
             guard += 1;
         }
         assert_eq!(tx.status().tx_sent, 8, "the text after the mark was not sent");
+    }
+
+    /// CALL CQ sends the CQ and goes back to receive, in both typing modes.
+    #[test]
+    fn call_cq_ends_the_over() {
+        let mut tx = TextModemController::new(Mode::Psk, DigiConfig::default(), OUT_RATE);
+        tx.call_cq();
+        tx.poll(SystemTime::now(), 0.0);
+        let mut block = vec![0.0f32; 960];
+        let mut guard = 0;
+        while !tx.fill_tx_block(&mut block) && guard < 10_000 {
+            guard += 1;
+        }
+        assert!(guard < 10_000, "the over did not end after the CQ");
+        assert!(!tx.status().tx_next, "transmit stayed on after the CQ");
     }
 
     /// The modem gets the text only as fast as it sends it. Text it does not
