@@ -9,11 +9,11 @@ use sdroxide_dsp::rsid::{RSID_EOT, RsidEvent, RsidIqRx};
 use sdroxide_types::{SkimmerKind, SkimmerSpot};
 
 /// How long an RSID spot stays on the panadapter.
-pub const RSID_SPOT_LIFE: Duration = Duration::from_secs(120);
+const RSID_SPOT_LIFE: Duration = Duration::from_secs(120);
 
 /// The spot for a burst at `hz` (absolute). `None` for EOT, which names no
-/// mode. Also used by the engine for the bursts it finds in audio.
-pub fn rsid_spot(ev: &RsidEvent, hz: f64) -> Option<SkimmerSpot> {
+/// mode.
+fn rsid_spot(ev: &RsidEvent, hz: f64) -> Option<SkimmerSpot> {
     if ev.id.code == RSID_EOT {
         return None;
     }
@@ -32,12 +32,12 @@ pub fn rsid_spot(ev: &RsidEvent, hz: f64) -> Option<SkimmerSpot> {
     })
 }
 
-/// Add `spot` to `spots`. A burst of the same mode close by replaces the old
-/// spot, and spots older than [`RSID_SPOT_LIFE`] go.
-pub fn add_rsid_spot(spots: &mut Vec<(Instant, SkimmerSpot)>, spot: SkimmerSpot, now: Instant) {
+/// Add `spot` to `spots`. It replaces any older spot close by, also of
+/// another mode: a station that changed its mode is in the new one now.
+/// Spots older than [`RSID_SPOT_LIFE`] go.
+fn add_rsid_spot(spots: &mut Vec<(Instant, SkimmerSpot)>, spot: SkimmerSpot, now: Instant) {
     spots.retain(|(t, s)| {
-        now.duration_since(*t) < RSID_SPOT_LIFE
-            && !(s.text == spot.text && (s.freq_hz - spot.freq_hz).abs() < 50.0)
+        now.duration_since(*t) < RSID_SPOT_LIFE && (s.freq_hz - spot.freq_hz).abs() >= 50.0
     });
     spots.push((now, spot));
 }
@@ -99,5 +99,37 @@ impl RsidSkimmer {
         let now = Instant::now();
         self.spots.retain(|(t, _)| now.duration_since(*t) < RSID_SPOT_LIFE);
         self.spots.iter().map(|(_, s)| s.clone()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spot(text: &str, hz: f64) -> SkimmerSpot {
+        SkimmerSpot {
+            id: 0,
+            kind: SkimmerKind::Rsid,
+            freq_hz: hz,
+            callsign: None,
+            text: text.to_string(),
+            snr_db: 0,
+            wpm: 0,
+            active: true,
+        }
+    }
+
+    /// A station that changes its mode on the same frequency leaves one box,
+    /// for the new mode. A station further away keeps its own.
+    #[test]
+    fn a_new_burst_replaces_the_old_box_close_by() {
+        let now = Instant::now();
+        let mut spots = Vec::new();
+        add_rsid_spot(&mut spots, spot("OLIVIA_8_500", 14_072_000.0), now);
+        add_rsid_spot(&mut spots, spot("BPSK31", 14_070_500.0), now);
+        add_rsid_spot(&mut spots, spot("MFSK16", 14_072_020.0), now);
+        let mut texts: Vec<_> = spots.iter().map(|(_, s)| s.text.as_str()).collect();
+        texts.sort();
+        assert_eq!(texts, ["BPSK31", "MFSK16"]);
     }
 }

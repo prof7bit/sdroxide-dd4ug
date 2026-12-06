@@ -2,8 +2,8 @@
 //!
 //! Before a transmission, fldigi can send a short burst of 15 tones. The tones
 //! encode a number that names the mode (for example 57 for MFSK16). The
-//! receiver finds the burst anywhere in the audio band, so it learns both the
-//! mode and the audio frequency of the signal that follows.
+//! receiver finds the burst anywhere in its band, so it learns both the
+//! mode and the frequency of the signal that follows.
 //!
 //! Some modes need a second burst. The first burst then carries the code
 //! ESCAPE, and the second burst, sent a little later, carries a code from a
@@ -17,22 +17,21 @@
 //! modules of this crate, so other programs can copy it as it is.
 //!
 //! How it works:
-//! - All work is done at 11025 Hz. The receiver resamples its input to that
-//!   rate. The transmitter makes its tones directly at the output rate.
-//! - One symbol lasts 1024 samples at 11025 Hz (about 93 ms). The tone
-//!   spacing is 11025 / 1024 Hz (about 10.8 Hz). 16 tones fit in 172 Hz.
+//! - fldigi works at 11025 Hz. One symbol lasts 1024 samples there (about
+//!   93 ms). The tone spacing is 11025 / 1024 Hz (about 10.8 Hz). 16 tones
+//!   fit in 172 Hz. The transmitter makes its tones directly at the output
+//!   rate.
 //! - A burst is 5 symbols of silence, 15 tones and 5 symbols of silence.
 //!   With a second burst, 10 symbols of silence and 15 more tones come
 //!   before the final silence.
-//! - The receiver takes an FFT of 2048 samples every 512 samples. For every
-//!   bin it notes which of the 16 tones above it is the strongest. It then
-//!   compares the last 15 symbols with every code in the tables and accepts
-//!   a code with at most one wrong symbol.
-//! - [`RsidIqRx`] does the same on complex IQ from a wideband receiver. Its
-//!   FFT is longer, so its bins have the same width in Hz, and it finds the
-//!   bursts of all stations in the window at once. To make this fast, the
-//!   search looks up each place's tones in an index of the codes, instead of
-//!   comparing every code at every place. It finds the same codes.
+//! - The receiver, [`RsidIqRx`], takes complex IQ from a wideband receiver
+//!   and finds the bursts of all stations in the window at once. Every half
+//!   symbol it takes an FFT whose bins are half a tone wide, as fldigi's
+//!   2048 bins at 11025 Hz. For every bin it notes which of the 16 tones
+//!   above it is the strongest. It then compares the last 15 symbols with
+//!   the codes in the tables and accepts a code with at most one wrong
+//!   symbol. To make this fast, it looks up each place's tones in an index
+//!   of the codes, instead of comparing every code at every place.
 
 use std::sync::Arc;
 
@@ -48,12 +47,10 @@ const NSYMBOLS: usize = 15;
 /// Spectrum rows of one burst: two per symbol, because the FFT moves half a
 /// symbol.
 const NTIMES: usize = NSYMBOLS * 2;
-/// Rows kept from before the burst, two symbols. See [`RsidRx::steady`].
+/// Rows kept from before the burst, two symbols. See [`Search::steady`].
 const BEFORE: usize = 4;
 /// FFT length.
 const FFT_LEN: usize = 2048;
-/// Bins we look at: the lower half of the FFT.
-const NBINS: usize = FFT_LEN / 2;
 /// How far the FFT moves each time.
 const HOP: usize = 512;
 /// Distance between two tones, in Hz.
@@ -485,126 +482,16 @@ pub struct RsidEvent {
     pub id: RsidId,
     /// Frequency of the burst's center, in Hz. The signal that follows is
     /// centered here. fldigi computes it the same way; it is accurate to
-    /// about ±3 Hz. For [`RsidRx`] this is the audio frequency. For
-    /// [`RsidIqRx`] it is the distance from the center of the IQ window.
+    /// about ±3 Hz. It is the distance from the center of the IQ window.
     pub freq_hz: f64,
-}
-
-/// Finds RSID bursts in audio.
-///
-/// Feed audio with [`RsidRx::process`]. It returns the bursts it found.
-pub struct RsidRx {
-    resampler: Resampler,
-    /// Samples at [`RSID_RATE`]; the FFT uses the first `FFT_LEN`.
-    input: Vec<f32>,
-    fft: Arc<dyn Fft<f64>>,
-    window: Vec<f64>,
-    buf: Vec<Complex<f64>>,
-    ampl: Vec<f64>,
-    search: Search,
-    reverse: bool,
-    bin_low: usize,
-    bin_high: usize,
-}
-
-impl RsidRx {
-    /// A receiver for audio at `rate` Hz. It searches 0 to about 5 kHz.
-    pub fn new(rate: f64) -> Self {
-        let fft = FftPlanner::new().plan_fft_forward(FFT_LEN);
-        let mut rx = RsidRx {
-            resampler: Resampler::new(rate, RSID_RATE),
-            input: Vec::with_capacity(FFT_LEN * 2),
-            fft,
-            window: hamming(FFT_LEN),
-            buf: vec![Complex::new(0.0, 0.0); FFT_LEN],
-            ampl: vec![0.0; NBINS],
-            search: Search::new(NBINS),
-            reverse: false,
-            bin_low: 10,
-            bin_high: NBINS - 32,
-        };
-        rx.reset();
-        rx
-    }
-
-    /// Search only between `low_hz` and `high_hz` (the burst's center).
-    /// fldigi calls this the narrow search.
-    pub fn set_band(&mut self, low_hz: f64, high_hz: f64) {
-        let per_bin = FFT_LEN as f64 / RSID_RATE;
-        let lo = (low_hz * per_bin).max(0.0) as usize;
-        let hi = (high_hz * per_bin).max(0.0) as usize;
-        self.bin_low = lo.clamp(10, NBINS - 32);
-        self.bin_high = hi.clamp(10, NBINS - 32);
-    }
-
-    /// Set to `true` when the audio is mirrored, as on LSB.
-    pub fn set_reverse(&mut self, reverse: bool) {
-        self.reverse = reverse;
-    }
-
-    /// How many symbols may be wrong in a burst that is still accepted. fldigi
-    /// offers 0, 1 (its default) or 2. More finds weaker bursts, but also
-    /// finds bursts in noise that are not there.
-    pub fn set_max_errors(&mut self, n: usize) {
-        self.search.max_errors = n.min(2);
-    }
-
-    /// Forget all audio. Call this after tuning to another frequency.
-    pub fn reset(&mut self) {
-        self.input.clear();
-        // fldigi starts with half an FFT of silence.
-        self.input.resize(NBINS, 0.0);
-        self.search.reset();
-    }
-
-    /// Feed audio. Returns the bursts found in it.
-    pub fn process(&mut self, audio: &[f32]) -> Vec<RsidEvent> {
-        let mut events = Vec::new();
-        let input = &mut self.input;
-        self.resampler.process(audio, |s| input.push(s));
-        while self.input.len() >= FFT_LEN {
-            self.step(&mut events);
-            self.input.drain(..HOP);
-        }
-        events
-    }
-
-    /// One FFT and one search, as fldigi's `cRsId::search`.
-    fn step(&mut self, events: &mut Vec<RsidEvent>) {
-        for (i, c) in self.buf.iter_mut().enumerate() {
-            *c = Complex::new(self.input[i] as f64 * self.window[i], 0.0);
-        }
-        self.fft.process(&mut self.buf);
-        for i in 0..NBINS {
-            let p = self.buf[i].norm_sqr();
-            if self.reverse {
-                self.ampl[NBINS - 1 - i] = p;
-            } else {
-                self.ampl[i] = p;
-            }
-        }
-        let (low, high) = (3usize, NBINS - 32);
-        let (low, high) = if self.reverse { (NBINS - high, NBINS - low) } else { (low, high) };
-        let (bin_low, bin_high) = if self.reverse {
-            (NBINS - self.bin_high, NBINS - self.bin_low)
-        } else {
-            (self.bin_low, self.bin_high)
-        };
-        for (id, bin) in self.search.step(&self.ampl, (low, high), (bin_low, bin_high)) {
-            let bin = if self.reverse { NBINS as f64 - bin as f64 - 31.0 } else { bin as f64 };
-            let freq_hz = (bin + NSYMBOLS as f64 - 0.5) * RSID_RATE / FFT_LEN as f64;
-            events.push(RsidEvent { id, freq_hz });
-        }
-    }
 }
 
 /// Finds RSID bursts in complex IQ, in a window as wide as its sample rate.
 ///
 /// This is for a wideband receiver: it finds the bursts of every station in
-/// the window, not only in the audio of one receiver. The tone grid is the
-/// same as in [`RsidRx`]. Only the FFT is longer, so that its bins keep the
-/// same width in Hz. The IQ must not be mirrored: a tone higher up on the
-/// band must be higher in the IQ.
+/// the window, not only in the audio of one receiver. The FFT is as long as
+/// needed to keep fldigi's bin width in Hz. The IQ must not be mirrored: a
+/// tone higher up on the band must be higher in the IQ.
 pub struct RsidIqRx {
     rate: f64,
     /// FFT length, about `rate / 5.4 Hz`.
@@ -628,6 +515,12 @@ pub struct RsidIqRx {
 /// Hops a found burst waits before it is reported, and is remembered: its
 /// mirror image may be found a hop or two before or after it.
 const MIRROR_HOPS: usize = 4;
+/// A mirror image is found at most this many hops before or after its burst.
+const MIRROR_MAX_HOPS_APART: usize = 2;
+/// A mirror image is at least this much weaker than its burst (power, 10 dB).
+/// Real IQ balance gives 20 dB or more. Two real bursts closer in strength
+/// are both kept.
+const MIRROR_MIN_RATIO: f64 = 10.0;
 
 impl RsidIqRx {
     /// A receiver for IQ at `rate` samples per second. It searches the whole
@@ -669,7 +562,9 @@ impl RsidIqRx {
         self.bin_high = (to_bin(high_hz) as usize + NTIMES).clamp(3, self.n - 32);
     }
 
-    /// See [`RsidRx::set_max_errors`].
+    /// How many symbols may be wrong in a burst that is still accepted. fldigi
+    /// offers 0, 1 (its default) or 2. More finds weaker bursts, but also
+    /// finds bursts in noise that are not there.
     pub fn set_max_errors(&mut self, n: usize) {
         self.search.max_errors = n.min(2);
     }
@@ -699,7 +594,7 @@ impl RsidIqRx {
             *c = Complex::new(s.re as f64 * w, s.im as f64 * w);
         }
         self.fft.process(&mut self.buf);
-        // Put the lowest frequency in bin 0, as in the audio receiver.
+        // Put the lowest frequency in bin 0.
         let half = self.n / 2;
         for (i, a) in self.ampl.iter_mut().enumerate() {
             *a = self.buf[(i + self.n - half) % self.n].norm_sqr();
@@ -714,6 +609,8 @@ impl RsidIqRx {
         // code. So of two bursts that are mirror images of each other, only
         // the stronger one is real. The mirror can be found a hop before or
         // after the burst, so a burst waits a few hops before it is reported.
+        // A mirror is much weaker and comes at the same time; two real bursts
+        // that only happen to lie mirrored are both kept.
         let ampl = &self.ampl;
         let strength = |b: usize| ampl[b..b + NTIMES + 2].iter().cloned().fold(0.0, f64::max);
         for (id, b) in found {
@@ -726,10 +623,12 @@ impl RsidIqRx {
         let weaker: Vec<bool> = self
             .recent
             .iter()
-            .map(|&(_, b, p, _, _)| {
-                self.recent
-                    .iter()
-                    .any(|&(_, ob, op, _, _)| ob.abs_diff(mirror(b)) <= NTIMES && op > p)
+            .map(|&(_, b, p, age, _)| {
+                self.recent.iter().any(|&(_, ob, op, oage, _)| {
+                    ob.abs_diff(mirror(b)) <= NTIMES
+                        && oage.abs_diff(age) <= MIRROR_MAX_HOPS_APART
+                        && op > p * MIRROR_MIN_RATIO
+                })
             })
             .collect();
         // Decided once, after the wait: reported, or dropped as a mirror.
@@ -738,7 +637,9 @@ impl RsidIqRx {
             if !*decided && *age >= MIRROR_HOPS {
                 *decided = true;
                 if !weaker {
-                    let bin = *b as f64 + NSYMBOLS as f64 - 0.5 - half as f64;
+                    // The center is tone 7, 14 bins above the lowest tone,
+                    // as in fldigi.
+                    let bin = *b as f64 + (NSYMBOLS - 1) as f64 - half as f64;
                     events.push(RsidEvent { id: *id, freq_hz: bin * self.rate / self.n as f64 });
                 }
             }
@@ -806,8 +707,8 @@ fn part_key(tone: impl Fn(usize) -> u8) -> Option<u32> {
     Some(key)
 }
 
-/// The search over the spectra, shared by [`RsidRx`] and [`RsidIqRx`]. It
-/// can find several bursts at once, at different frequencies.
+/// The search over the spectra of [`RsidIqRx`]. It can find several bursts
+/// at once, at different frequencies.
 struct Search {
     /// For each of the last `BEFORE + NTIMES` spectra and each bin: which of
     /// the 16 tones from this bin upward was the strongest.
@@ -854,10 +755,6 @@ impl Search {
         calculate_buckets(ampl, last, range.0, range.1 - NTIMES);
         calculate_buckets(ampl, last, range.0 + 1, range.1 - NTIMES);
 
-        // Ignore places more than 50 dB below the strongest signal. In clean
-        // audio the resampler leaves a faint copy of a burst at another
-        // frequency, and fldigi's search would find that copy too.
-        let floor = ampl.iter().cloned().fold(0.0, f64::max) * 1e-5;
         let mut found = Vec::new();
 
         // Second bursts first. A little room for a drifting signal: two bins
@@ -866,7 +763,7 @@ impl Search {
         pending.retain_mut(|(bin, hops)| {
             *hops -= 1;
             let near = (bin.saturating_sub(2), *bin + 3 + NTIMES);
-            let best = self.matches(true, ampl, floor, near).into_iter().min_by_key(|m| m.0);
+            let best = self.matches(true, near).into_iter().min_by_key(|m| m.0);
             if let Some((_, id, b)) = best {
                 found.push((id, b));
                 return false;
@@ -880,7 +777,7 @@ impl Search {
         let busy: Vec<usize> =
             pending.iter().map(|&(b, _)| b).chain(found.iter().map(|f| f.1)).collect();
         let mut first: Vec<_> = self
-            .matches(false, ampl, floor, band)
+            .matches(false, band)
             .into_iter()
             .filter(|&(_, _, b)| busy.iter().all(|&p| b.abs_diff(p) > NTIMES))
             .collect();
@@ -910,15 +807,8 @@ impl Search {
 
     /// Every code with at most `max_errors` wrong symbols, starting at a bin
     /// in `band`: wrong symbols, the code, the bin.
-    fn matches(
-        &self,
-        extended: bool,
-        ampl: &[f64],
-        floor: f64,
-        band: (usize, usize),
-    ) -> Vec<(usize, RsidId, usize)> {
+    fn matches(&self, extended: bool, band: (usize, usize)) -> Vec<(usize, RsidId, usize)> {
         let codes = if extended { &self.codes2 } else { &self.codes1 };
-        let loud = |bin: usize| ampl[bin..bin + NTIMES + 2].iter().any(|&a| a >= floor);
         let mut out = Vec::new();
         let mut seen: Vec<u16> = Vec::new();
         for bin in band.0..band.1.saturating_sub(NTIMES) {
@@ -937,7 +827,7 @@ impl Search {
                     seen.push(n);
                     let (id, tones) = &codes.list[n as usize];
                     let d = self.distance(bin, tones);
-                    if d <= self.max_errors && loud(bin) && !self.steady(bin, tones) {
+                    if d <= self.max_errors && !self.steady(bin, tones) {
                         out.push((d, *id, bin));
                     }
                 }
@@ -1037,84 +927,6 @@ fn calculate_buckets(spec: &[f64], out: &mut [u8], begin: usize, end: usize) {
     }
 }
 
-// ─────────────────────────────── resampler ───────────────────────────────
-
-/// A simple resampler with a windowed sinc filter. Good enough for finding
-/// tones; it keeps this file free of other dependencies.
-struct Resampler {
-    /// Input samples per output sample.
-    step: f64,
-    /// Position of the next output sample, relative to `hist[0]`.
-    t: f64,
-    hist: Vec<f32>,
-    /// Filter taps for `PHASES` fractional positions.
-    table: Vec<[f32; TAPS]>,
-    passthrough: bool,
-}
-
-const TAPS: usize = 32;
-const PHASES: usize = 256;
-
-impl Resampler {
-    fn new(in_rate: f64, out_rate: f64) -> Self {
-        let step = in_rate / out_rate;
-        let passthrough = (step - 1.0).abs() < 1e-9;
-        // Cut off a little below the lower of the two Nyquist frequencies.
-        let fc = 0.45 / step.max(1.0);
-        let half = TAPS as f64 / 2.0;
-        let table = (0..PHASES)
-            .map(|p| {
-                let frac = p as f64 / PHASES as f64;
-                let mut taps = [0f32; TAPS];
-                let mut sum = 0.0;
-                for (k, tap) in taps.iter_mut().enumerate() {
-                    // Distance of this input sample from the output position.
-                    let x = k as f64 - (half - 1.0) - frac;
-                    let sinc = if x.abs() < 1e-12 {
-                        2.0 * fc
-                    } else {
-                        (std::f64::consts::TAU * fc * x).sin() / (std::f64::consts::PI * x)
-                    };
-                    let w = 0.42
-                        + 0.5 * (std::f64::consts::PI * x / half).cos()
-                        + 0.08 * (std::f64::consts::TAU * x / half).cos();
-                    let v = sinc * w.max(0.0);
-                    *tap = v as f32;
-                    sum += v;
-                }
-                for tap in &mut taps {
-                    *tap /= sum as f32;
-                }
-                taps
-            })
-            .collect();
-        Resampler { step, t: 0.0, hist: vec![0.0; TAPS], table, passthrough }
-    }
-
-    fn process(&mut self, input: &[f32], mut out: impl FnMut(f32)) {
-        if self.passthrough {
-            input.iter().for_each(|&s| out(s));
-            return;
-        }
-        self.hist.extend_from_slice(input);
-        // An output at position t needs input samples up to t + TAPS/2.
-        while self.t + (TAPS as f64) < self.hist.len() as f64 {
-            let base = self.t.floor() as usize;
-            let frac = self.t - base as f64;
-            let taps = &self.table[((frac * PHASES as f64) as usize).min(PHASES - 1)];
-            let mut acc = 0.0f32;
-            for (k, &h) in taps.iter().enumerate() {
-                acc += self.hist[base + k] * h;
-            }
-            out(acc);
-            self.t += self.step;
-        }
-        let used = self.t.floor() as usize;
-        self.hist.drain(..used);
-        self.t -= used as f64;
-    }
-}
-
 // ─────────────────────────────── tests ───────────────────────────────
 
 #[cfg(test)]
@@ -1134,15 +946,35 @@ mod tests {
         }
     }
 
-    fn run(rate: f64, audio: &[f32], reverse: bool) -> Vec<RsidEvent> {
-        let mut rx = RsidRx::new(rate);
-        rx.set_reverse(reverse);
-        let mut ev = Vec::new();
-        // Feed in odd block sizes, as a sound card would.
-        for chunk in audio.chunks(777) {
-            ev.extend(rx.process(chunk));
+    /// Real audio as complex IQ with only the upper side of its spectrum: the
+    /// audio's 0 Hz is the center of the IQ window. Without the lower side
+    /// there is no mirror image of the burst.
+    fn analytic(audio: &[f32]) -> Vec<Complex<f32>> {
+        let n = audio.len();
+        let mut planner = FftPlanner::new();
+        let mut buf: Vec<Complex<f64>> =
+            audio.iter().map(|&s| Complex::new(s as f64, 0.0)).collect();
+        planner.plan_fft_forward(n).process(&mut buf);
+        for (k, c) in buf.iter_mut().enumerate() {
+            *c *= if k == 0 || 2 * k == n {
+                1.0
+            } else if 2 * k < n {
+                2.0
+            } else {
+                0.0
+            };
         }
-        ev
+        planner.plan_fft_inverse(n).process(&mut buf);
+        buf.iter()
+            .map(|c| Complex::new((c.re / n as f64) as f32, (c.im / n as f64) as f32))
+            .collect()
+    }
+
+    /// Run real audio through [`RsidIqRx`], as analytic IQ.
+    fn run(rate: f64, audio: &[f32]) -> Vec<RsidEvent> {
+        let mut rx = RsidIqRx::new(rate);
+        // Feed in odd block sizes, as a sound card would.
+        analytic(audio).chunks(777).flat_map(|c| rx.process(c)).collect()
     }
 
     fn with_padding(rate: f64, burst: Vec<f32>) -> Vec<f32> {
@@ -1185,7 +1017,7 @@ mod tests {
         let rate = 8000.0;
         for id in RsidId::all().filter(|id| id.code != RSID_ESCAPE) {
             let audio = with_padding(rate, RsidTx::new(rate, 1500.0, id, false, 0.5).burst());
-            let ev = run(rate, &audio, false);
+            let ev = run(rate, &audio);
             assert_eq!(ev.len(), 1, "{}: {ev:?}", id.name);
             assert_eq!(ev[0].id, id);
             assert!((ev[0].freq_hz - 1500.0).abs() < 6.0, "{}: {}", id.name, ev[0].freq_hz);
@@ -1207,45 +1039,30 @@ mod tests {
             for s in &mut audio {
                 *s += sigma * rng.gauss();
             }
-            let ev = run(rate, &audio, false);
+            let ev = run(rate, &audio);
             assert_eq!(ev.len(), 1, "{name}: {ev:?}");
             assert_eq!(ev[0].id, id);
             assert!((ev[0].freq_hz - hz).abs() < 6.0, "{name}: {}", ev[0].freq_hz);
         }
     }
 
+    /// A burst sent reversed, as on LSB, is found where the mirror puts it.
     #[test]
     fn loopback_reversed() {
         let rate = 12000.0;
         let id = RsidId::by_name("THOR_16").unwrap();
         let audio = with_padding(rate, RsidTx::new(rate, 1800.0, id, true, 0.5).burst());
-        let ev = run(rate, &audio, true);
+        // LSB: the band is the mirror of the audio.
+        let iq: Vec<_> = analytic(&audio).iter().map(|c| c.conj()).collect();
+        let ev = run_iq(&mut RsidIqRx::new(rate), &iq);
         assert_eq!(ev.len(), 1, "{ev:?}");
         assert_eq!(ev[0].id, id);
-        assert!((ev[0].freq_hz - 1800.0).abs() < 8.0, "{}", ev[0].freq_hz);
-        // Without the flag the mirrored burst is not a valid code.
-        assert!(run(rate, &audio, false).iter().all(|e| e.id != id));
-    }
-
-    #[test]
-    fn noise_alone_finds_nothing() {
-        let rate = 8000.0;
-        let mut rng = Lcg(42);
-        let audio: Vec<f32> = (0..(rate as usize * 60)).map(|_| 0.3 * rng.gauss()).collect();
-        assert!(run(rate, &audio, false).is_empty());
-    }
-
-    #[test]
-    fn narrow_band_ignores_bursts_outside() {
-        let rate = 8000.0;
-        let id = RsidId::by_name("MFSK16").unwrap();
-        let audio = with_padding(rate, RsidTx::new(rate, 2500.0, id, false, 0.5).burst());
-        let mut rx = RsidRx::new(rate);
-        rx.set_band(1000.0, 2000.0);
-        assert!(rx.process(&audio).is_empty());
-        rx.reset();
-        rx.set_band(2000.0, 3000.0);
-        assert_eq!(rx.process(&audio).len(), 1);
+        // Reversed, the middle tone is tone 8, not 7: in the mirror the burst
+        // sits one tone spacing lower.
+        let want = -1800.0 - RSID_TONE_SPACING;
+        assert!((ev[0].freq_hz - want).abs() < 6.0, "{}", ev[0].freq_hz);
+        // Not mirrored, the reversed burst is not a valid code.
+        assert!(run(rate, &audio).iter().all(|e| e.id != id));
     }
 
     #[test]
@@ -1264,7 +1081,7 @@ mod tests {
         for (n, s) in audio.iter_mut().enumerate() {
             *s += 0.3 * (std::f32::consts::TAU * 2200.0 * n as f32 / rate as f32).sin();
         }
-        let ev = run(rate, &audio, false);
+        let ev = run(rate, &audio);
         assert!(ev.is_empty(), "{ev:?}");
         // A real THOR25 burst is still found, also with the carrier on.
         let id = RsidId::by_name("THOR25").unwrap();
@@ -1272,7 +1089,7 @@ mod tests {
         for (n, s) in audio.iter_mut().enumerate() {
             *s += 0.3 * (std::f32::consts::TAU * 2200.0 * n as f32 / rate as f32).sin();
         }
-        let ev = run(rate, &audio, false);
+        let ev = run(rate, &audio);
         assert_eq!(ev.len(), 1, "{ev:?}");
         assert_eq!(ev[0].id, id);
     }
@@ -1294,7 +1111,7 @@ mod tests {
         audio.extend(vec![0.0f32; 5 * sym]);
         audio.extend(second);
         audio.extend(vec![0.0f32; (rate * 2.0) as usize]);
-        assert!(run(rate, &audio, false).is_empty());
+        assert!(run(rate, &audio).is_empty());
     }
 
     /// A burst as complex IQ at `rate`, centered `offset_hz` from the middle
@@ -1383,6 +1200,62 @@ mod tests {
         }
     }
 
+    /// Two real bursts that happen to lie mirrored around the center, only
+    /// 3 dB apart: both are reported. Only a much weaker one is a mirror.
+    #[test]
+    fn iq_keeps_two_real_bursts_in_mirror_places() {
+        let rate = 48_000.0;
+        let a = RsidId::by_name("MFSK16").unwrap();
+        let b = RsidId::by_name("OLIVIA_8_500").unwrap();
+        let mut iq = iq_burst(rate, 1600.0, a, 0.3);
+        for (s, t) in iq.iter_mut().zip(iq_burst(rate, -1600.0, b, 0.3 * 0.71)) {
+            *s += t;
+        }
+        let mut ev = run_iq(&mut RsidIqRx::new(rate), &iq);
+        ev.sort_by(|x, y| x.freq_hz.total_cmp(&y.freq_hz));
+        assert_eq!(ev.len(), 2, "{ev:?}");
+        assert_eq!((ev[0].id, ev[1].id), (b, a));
+    }
+
+    /// The reported frequency has no bias: over a sweep of one tone spacing,
+    /// the errors average out to below 1 Hz. What is left comes from the FFT
+    /// length, which is rounded to a fast size. Each error alone is within
+    /// about half a bin (5.4 Hz wide).
+    #[test]
+    fn the_frequency_has_no_bias() {
+        let rate = 48_000.0;
+        let id = RsidId::by_name("MFSK16").unwrap();
+        let mut sum = 0.0;
+        let steps = 20;
+        for k in 0..steps {
+            let hz = 1500.0 + RSID_TONE_SPACING * k as f64 / steps as f64;
+            let audio = with_padding(rate, RsidTx::new(rate, hz, id, false, 0.3).burst());
+            let ev = run(rate, &audio);
+            assert_eq!(ev.len(), 1, "{hz}: {ev:?}");
+            let err = ev[0].freq_hz - hz;
+            assert!(err.abs() < 4.0, "{hz}: {err}");
+            sum += err;
+        }
+        let mean = sum / steps as f64;
+        assert!(mean.abs() < 1.0, "mean error {mean} Hz");
+    }
+
+    /// A strong signal elsewhere in the window does not hide a weak burst.
+    /// Here the carrier is 70 dB stronger than the burst.
+    #[test]
+    fn iq_a_strong_signal_does_not_hide_a_weak_burst() {
+        let rate = 48_000.0;
+        let id = RsidId::by_name("MFSK16").unwrap();
+        let mut iq = iq_burst(rate, 7_000.0, id, 0.001);
+        for (n, s) in iq.iter_mut().enumerate() {
+            let ph = std::f64::consts::TAU * -12_000.0 * n as f64 / rate;
+            *s += Complex::new(3.16 * ph.cos() as f32, 3.16 * ph.sin() as f32);
+        }
+        let ev = run_iq(&mut RsidIqRx::new(rate), &iq);
+        assert_eq!(ev.len(), 1, "{ev:?}");
+        assert_eq!(ev[0].id, id);
+    }
+
     #[test]
     fn iq_band_limits_the_search() {
         let rate = 48_000.0;
@@ -1464,22 +1337,14 @@ mod fldigi_recordings {
         files.sort();
         for p in files.iter().filter(|p| p.extension().is_some_and(|e| e == "wav")) {
             let (rate, audio) = read_wav(p);
-            let mut rx = RsidRx::new(rate);
-            let ev: Vec<_> = audio.chunks(1000).flat_map(|c| rx.process(c)).collect();
-            // The same audio as IQ: real audio has its spectrum on both sides.
+            // The audio as IQ: real audio has its spectrum on both sides.
             // Only the upper side is a valid burst.
             let iq: Vec<_> = audio.iter().map(|&s| Complex::new(s, 0.0)).collect();
-            let mut iq_rx = RsidIqRx::new(rate);
-            let iq_ev: Vec<_> = iq.chunks(4096).flat_map(|c| iq_rx.process(c)).collect();
-            let show = |ev: &[RsidEvent]| {
-                ev.iter().map(|e| format!("{}@{:.1}", e.id.name, e.freq_hz)).collect::<Vec<_>>()
-            };
-            println!(
-                "RESULT {} audio {:?} iq {:?}",
-                p.file_name().unwrap().to_string_lossy(),
-                show(&ev),
-                show(&iq_ev)
-            );
+            let mut rx = RsidIqRx::new(rate);
+            let ev: Vec<_> = iq.chunks(4096).flat_map(|c| rx.process(c)).collect();
+            let show: Vec<_> =
+                ev.iter().map(|e| format!("{}@{:.1}", e.id.name, e.freq_hz)).collect();
+            println!("RESULT {} {show:?}", p.file_name().unwrap().to_string_lossy());
         }
     }
     /// Writes bursts for playing into fldigi. Not run by default: set

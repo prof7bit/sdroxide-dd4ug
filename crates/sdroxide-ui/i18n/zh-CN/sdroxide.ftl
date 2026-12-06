@@ -2194,10 +2194,10 @@ topbar-transmit-audio-how-hard-mode =
 
     按模式保存——FT8、RTTY、PSK 和 MCW 各自保存自己的设置。
 topbar-tx-audio = 发射音频
-topbar-cw-psk-rtty-skimmers-decode = CW / PSK / RTTY skimmer——在整个频段上解码信号，并在瀑布图上标注它们
+topbar-cw-psk-rtty-skimmers-decode = CW / PSK / RTTY / RSID skimmer——在整个频段上解码信号，并在瀑布图上标注它们
 topbar-skimmers = SKIMMER
 topbar-run-skimmer = 运行此 skimmer
-topbar-run-rsid = 在整个可见频段中查找 RSID 脉冲（fldigi 模式标识）。对于只输出音频的电台，在接收机音频中查找。
+topbar-run-rsid = 在整个可见频段中查找 RSID 脉冲（fldigi 模式标识）。
 topbar-minimum-snr-decoded-signal-needs = 解码信号被标注所需的最低信噪比
 topbar-needs-wideband-iq-source = 需要宽带 IQ 信源
 topbar-cw-decoder = CW 解码器

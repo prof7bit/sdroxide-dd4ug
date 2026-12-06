@@ -2227,10 +2227,10 @@ topbar-transmit-audio-how-hard-mode =
 
     Conservato per modo — FT8, RTTY, PSK e MCW ciascuno mantiene il proprio.
 topbar-tx-audio = Audio TX
-topbar-cw-psk-rtty-skimmers-decode = Skimmer CW / PSK / RTTY — decodificano i segnali su tutta la banda e li segnano sulla waterfall
+topbar-cw-psk-rtty-skimmers-decode = Skimmer CW / PSK / RTTY / RSID — decodificano i segnali su tutta la banda e li segnano sulla waterfall
 topbar-skimmers = SKIMMER
 topbar-run-skimmer = Avvia questo skimmer
-topbar-run-rsid = Cerca i burst RSID (identificativi di modo di fldigi) in tutta la banda visibile. Con radio che forniscono solo audio, nell'audio del ricevitore.
+topbar-run-rsid = Cerca i burst RSID (identificativi di modo di fldigi) in tutta la banda visibile.
 topbar-minimum-snr-decoded-signal-needs = SNR minimo che un segnale decodificato deve avere per essere segnalato
 topbar-needs-wideband-iq-source = richiede una sorgente I/Q a banda larga
 topbar-cw-decoder = DECODIFICATORE CW

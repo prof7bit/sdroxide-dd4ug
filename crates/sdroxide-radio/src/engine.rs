@@ -24,7 +24,7 @@ use sdroxide_digi::{
     SstvController, TextModemController, TncController, WefaxController, WsprController,
 };
 use sdroxide_drm::DrmDemod;
-use sdroxide_dsp::rsid::{RsidEvent, RsidId, RsidRx, RsidTx};
+use sdroxide_dsp::rsid::{RsidId, RsidTx};
 use sdroxide_dsp::{
     AdcMeter, Agc, AutoNotch, Binaural, Cessb, CwPeakFilter, DcBlock, Ddc, Decimator, DeepFilterNr,
     Demodulator, Duc, HumFilter, Modulator, MonoResampler, Nco, NeuralNr, NoiseBlanker, Nr2,
@@ -45,8 +45,8 @@ use sdroxide_types::{
     AgcMode, Band, BandStackEntry, Command, DeviceCaps, DigiConfig, Direction, ImageKind,
     MemoryChannel, MemoryFolder, Meters, Mode, NrEngine, NrLevel, PlaybackCommand, RadioEvent,
     RadioState, RecordingFile, RecordingListing, RepeaterState, RigctldConfig, RxId, RxState,
-    ScanKind, ScanResume, SkimmerSpot, SpectrumConfig, SpectrumFrame, TX_VOICE_TEST_MAX_S,
-    TciServerConfig, TxMeters, TxVoiceLive, TxVoiceState, TxVoiceTest, Vfo,
+    ScanKind, ScanResume, SpectrumConfig, SpectrumFrame, TX_VOICE_TEST_MAX_S, TciServerConfig,
+    TxMeters, TxVoiceLive, TxVoiceState, TxVoiceTest, Vfo,
 };
 use sdroxide_vdl2::{Vdl2Action, Vdl2Controller};
 use sdroxide_wxsat::WxsatLane;
@@ -3206,15 +3206,6 @@ struct Engine {
     digi_tx_fifo: Vec<f32>,
     digi_tx_scratch: Vec<f32>,
     digi_tx_done: bool,
-    /// The RSID decoder on the main receiver's audio, and the audio rate it
-    /// was made for. Only for a radio that only delivers audio; otherwise RSID
-    /// runs in the skimmer worker. `None` while it is not needed.
-    rsid_rx: Option<(RsidRx, f64)>,
-    /// RSID bursts found in the last minutes, shown as skimmer spots.
-    rsid_spots: Vec<(Instant, SkimmerSpot)>,
-    /// The last spots from the wideband skimmers. The RSID spots are sent
-    /// together with them, because each message replaces all spots in the UI.
-    skim_spots: Vec<SkimmerSpot>,
     /// The RSID burst still to be sent before the modem's own audio.
     rsid_burst: Option<RsidTx>,
     mic_fifo: Vec<f32>,
@@ -4767,7 +4758,7 @@ fn engine_thread(
     }
     let skim_cfg = sdroxide_config::load_skimmer_config();
     state.skimmer = if audio_mode {
-        skim_cfg.wideband_off() // wideband-only feature; RSID still works
+        sdroxide_types::SkimmerSettings::OFF // wideband-only feature
     } else {
         skim_cfg
     };
@@ -5067,9 +5058,6 @@ fn engine_thread(
         digi_tx_fifo: Vec::new(),
         digi_tx_scratch: Vec::new(),
         digi_tx_done: false,
-        rsid_rx: None,
-        rsid_spots: Vec::new(),
-        skim_spots: Vec::new(),
         rsid_burst: None,
         mic_fifo: Vec::new(),
         // Deliberately not built from the restored state: `apply_tx_voice`
@@ -5675,7 +5663,6 @@ fn engine_thread(
         engine.poll_voili();
         engine.poll_tx_test();
         engine.poll_skimmer();
-        engine.poll_rsid();
         engine.poll_ism();
         engine.poll_adsb();
         engine.poll_vdl2();
@@ -6516,11 +6503,6 @@ impl Engine {
                     digi.on_rx_audio(&main.tap_out);
                 }
             }
-            let rsid_found = match (self.rsid_rx.as_mut(), self.main.as_ref()) {
-                (Some((rx, _)), Some(main)) if main.tap_enabled => rx.process(&main.tap_out),
-                _ => Vec::new(),
-            };
-            self.on_rsid_found(rsid_found);
             // Digital voice: play the decoded speech instead of the demodulated
             // signal. The mode declines while it is out of sync, so the operator
             // still hears the raw audio while tuning — unless they asked for it
@@ -6946,10 +6928,6 @@ impl Engine {
         // always sees the raw signal).
         if let Some(digi) = self.digi.as_mut() {
             digi.on_rx_audio(&self.audio_re);
-        }
-        if let Some((rx, _)) = self.rsid_rx.as_mut() {
-            let found = rx.process(&self.audio_re);
-            self.on_rsid_found(found);
         }
 
         // Auto-notch (constant tones) then spectral noise reduction.
@@ -12507,11 +12485,9 @@ impl Engine {
         // state is corrected so the UI reflects that rather than a request the
         // engine silently ignored.
         if self.audio_mode {
-            self.state.skimmer = self.state.skimmer.wideband_off();
+            self.state.skimmer = sdroxide_types::SkimmerSettings::OFF;
         }
-        // RSID stays on there, but listens to the audio; see `poll_rsid`.
-        let want = !self.audio_mode && self.state.skimmer.any_enabled();
-        match (want, self.skimmer.is_some()) {
+        match (self.state.skimmer.any_enabled(), self.skimmer.is_some()) {
             (true, false) => {
                 let (ddc, center) = self.build_skim_window();
                 let rate = ddc.out_rate();
@@ -12631,93 +12607,17 @@ impl Engine {
                         sdroxide_types::SkimmerKind::Cw => sdroxide_types::is_cw_segment(s.freq_hz),
                         _ => true,
                     });
-                    self.skim_spots = spots;
-                    self.send_skimmer_spots();
+                    let _ = self.event_tx.send(RadioEvent::SkimmerSpots(spots));
                 }
             }
         }
     }
 
-    /// Send the skimmer spots to the UI: the wideband skimmers' spots plus
-    /// the RSID bursts found recently.
-    fn send_skimmer_spots(&self) {
-        let mut spots = self.skim_spots.clone();
-        spots.extend(self.rsid_spots.iter().map(|(_, s)| s.clone()));
-        let _ = self.event_tx.send(RadioEvent::SkimmerSpots(spots));
-    }
-
-    /// The audio rate the RSID decoder gets. The same audio the digital-mode
-    /// decoders get; see [`Engine::sync_digi_mode`].
-    fn rsid_audio_rate(&self) -> f64 {
-        if self.audio_mode {
-            self.radio_fs
-        } else {
-            self.main.as_ref().map(|c| c.audio_rate()).unwrap_or(48_000.0)
-        }
-    }
-
-    /// Start or stop the RSID decoder on the audio, and keep it on the current
-    /// audio rate and sideband. Only for a radio that only delivers audio:
-    /// otherwise RSID runs in the skimmer worker, on the wideband IQ. Runs
-    /// every tick; it is cheap when nothing changes.
-    fn poll_rsid(&mut self) {
-        let want = self.state.skimmer.rsid && self.audio_mode;
-        let rate = self.rsid_audio_rate();
-        let changed = match (want, self.rsid_rx.as_ref()) {
-            (true, Some((_, r))) if (*r - rate).abs() < 0.5 => false,
-            (true, _) => {
-                self.rsid_rx = Some((RsidRx::new(rate), rate));
-                true
-            }
-            (false, Some(_)) => {
-                self.rsid_rx = None;
-                true
-            }
-            (false, None) => false,
-        };
-        if changed {
-            self.sync_audio_tap();
-        }
-        // On LSB the audio is mirrored, so the tones of a burst come in the
-        // other order.
-        if let Some((rx, _)) = self.rsid_rx.as_mut() {
-            rx.set_reverse(matches!(self.state.rx[0].mode, Mode::Lsb | Mode::Digl));
-        }
-        // Old bursts go away after two minutes. When RSID is switched off, all go.
-        // The spots stay `active` until then: the UI fades out an inactive
-        // skimmer box within seconds.
-        let before = self.rsid_spots.len();
-        let now = Instant::now();
-        self.rsid_spots.retain(|(t, _)| {
-            want && now.duration_since(*t) < sdroxide_skimmer::rsid::RSID_SPOT_LIFE
-        });
-        if self.rsid_spots.len() != before {
-            self.send_skimmer_spots();
-        }
-    }
-
-    /// Turn bursts the RSID decoder found in the audio into skimmer spots.
-    fn on_rsid_found(&mut self, found: Vec<RsidEvent>) {
-        if found.is_empty() {
-            return;
-        }
-        let dial = self.state.rx_freq_hz();
-        let lsb = matches!(self.state.rx[0].mode, Mode::Lsb | Mode::Digl);
-        let now = Instant::now();
-        for ev in found {
-            let hz = if lsb { dial - ev.freq_hz } else { dial + ev.freq_hz };
-            if let Some(spot) = sdroxide_skimmer::rsid::rsid_spot(&ev, hz) {
-                info!(mode = ev.id.name, hz, "RSID found");
-                sdroxide_skimmer::rsid::add_rsid_spot(&mut self.rsid_spots, spot, now);
-            }
-        }
-        self.send_skimmer_spots();
-    }
-
-    /// The RSID burst to send at the start of this over, if the operator wants
-    /// one and the mode has a code. Not for TUNE, and not for CW: a keyer
-    /// sends right away, and a burst before every element would be wrong.
-    fn rsid_burst_for_over(&self) -> Option<RsidTx> {
+    /// The RSID burst to send at the start of this transmission, if the
+    /// operator wants one and the mode has a code. Not for TUNE, and not for
+    /// CW: a keyer sends right away, and a burst before every element would
+    /// be wrong.
+    fn rsid_burst_for_transmission(&self) -> Option<RsidTx> {
         if !self.digi_config.rsid_tx || self.state.tx.tune || self.atu_rf_active() {
             return None;
         }
@@ -14171,9 +14071,7 @@ impl Engine {
     /// enable or disable the tap goes through here — two owners writing the
     /// flag directly would silently starve one of them.
     fn sync_audio_tap(&mut self) {
-        let want = self.digi.is_some()
-            || self.rsid_rx.is_some()
-            || self.tci_srv.as_ref().is_some_and(|s| s.wants_audio());
+        let want = self.digi.is_some() || self.tci_srv.as_ref().is_some_and(|s| s.wants_audio());
         if let Some(c) = self.main.as_mut() {
             if c.tap_enabled != want {
                 c.tap_enabled = want;
@@ -19193,7 +19091,7 @@ impl Engine {
             // The scan was walking the old front end's span.
             scan: sdroxide_types::ScanState::default(),
             skimmer: if self.audio_mode {
-                self.skim_cfg.wideband_off() // wideband-only feature; RSID still works
+                sdroxide_types::SkimmerSettings::OFF // wideband-only feature
             } else {
                 self.skim_cfg // the operator's choice survives the swap
             },
@@ -20179,7 +20077,7 @@ impl Engine {
                     let from = self.digi.as_ref().map_or(48_000.0, |d| d.tx_rate());
                     self.digi_tx_fifo.clear();
                     self.digi_tx_done = false;
-                    self.rsid_burst = self.rsid_burst_for_over();
+                    self.rsid_burst = self.rsid_burst_for_transmission();
                     self.digi_tx_rs = if (want - from).abs() < 0.5 {
                         None
                     } else {
@@ -24748,7 +24646,7 @@ mod rsid_tx_tests {
     use super::*;
 
     /// The burst comes first, then the modem. With no modem, the rest is
-    /// silence and the over ends after the burst.
+    /// silence and the transmission ends after the burst.
     #[test]
     fn the_burst_comes_before_the_modem() {
         let id = RsidId::by_name("MFSK16").unwrap();

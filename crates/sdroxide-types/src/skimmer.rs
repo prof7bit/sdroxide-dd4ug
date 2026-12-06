@@ -13,8 +13,7 @@ pub enum SkimmerKind {
     Psk,
     Rtty,
     /// An RSID burst (fldigi's mode ID). Like the others it skims the
-    /// wideband IQ. On a radio that only delivers audio it listens to the main
-    /// receiver's audio instead. The spot's `text` holds fldigi's name of the
+    /// wideband IQ. The spot's `text` holds fldigi's name of the
     /// mode, for example `MFSK16`. Added last, so the encoding of the others
     /// stays the same.
     Rsid,
@@ -132,8 +131,7 @@ pub struct SkimmerSettings {
     /// How many stations the neural decoder reads at once. Ignored by the
     /// timing decoder, which reads every track it is given.
     pub cw_slots: u8,
-    /// Whether the RSID skimmer runs. It skims the wideband IQ, or the main
-    /// receiver's audio on a radio that only delivers audio. Added last:
+    /// Whether the RSID skimmer runs. It skims the wideband IQ. Added last:
     /// postcard numbers fields by position.
     pub rsid: bool,
 }
@@ -181,12 +179,6 @@ impl SkimmerSettings {
         cw_slots: CW_SLOTS_DEFAULT,
         rsid: false,
     };
-
-    /// [`SkimmerSettings::OFF`], but RSID stays as it was. Without wideband
-    /// IQ, RSID listens to the receiver's audio, so it still works.
-    pub fn wideband_off(self) -> Self {
-        SkimmerSettings { rsid: self.rsid, ..SkimmerSettings::OFF }
-    }
 
     pub fn enabled(&self, kind: SkimmerKind) -> bool {
         match kind {

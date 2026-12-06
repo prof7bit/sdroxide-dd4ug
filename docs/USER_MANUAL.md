@@ -8217,14 +8217,14 @@ follows, so a receiver can find the mode and its frequency by itself.
   skimmers it reads the wide IQ window, so it finds bursts anywhere in the
   visible part of the band, in any mode, and also far from where you are
   tuned. It needs little CPU (about 1 % of one core for a 192 kHz window).
-  On a CAT radio that only delivers audio there is no wide window. There it
-  listens to the main receiver's audio and finds bursts in its passband.
+  Like the other skimmers, it needs a wideband IQ source.
 - A burst it finds shows up as a skimmer box marked **RSID**, with fldigi's
   name of the mode (for example `MFSK16` or `OLIVIA_8_500`). The box stays for
   two minutes.
 - **Click the box** to switch to that mode, with its settings (speed, tones,
   bandwidth …), and to tune the signal onto the decoder. If sdroxide does not
-  have the mode (QPSK, for example), the click only tunes there.
+  have the mode (QPSK, for example), the click only tunes there, in DIGU,
+  so an external program such as fldigi can take it.
 - **TXID** in the PSK, RTTY, Olivia, Contestia, THOR, MT63, MFSK, DominoEX
   and Hell panels sends a burst before each of your transmissions, so others
   can find your mode. A setting without an RSID code sends none; the hover

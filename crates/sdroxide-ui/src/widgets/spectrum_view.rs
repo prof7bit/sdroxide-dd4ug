@@ -1700,16 +1700,16 @@ pub struct AudioCursor {
     pub center_on_cursor: bool,
 }
 
+/// Where a click on an RSID spot is left for the app: the mode name and the
+/// frequency, as `(String, f64)` in egui's temporary data.
+pub const RSID_CLICK_ID: &str = "sdroxide-rsid-click";
+
 /// The panadapter: spectrum trace, frequency scale and waterfall, with the
 /// tuning, filter and spot interactions on them.
 ///
 /// `cursor` is the optional audio-offset marker — see [`AudioCursor`]. `skimmer`
 /// are the overlay boxes (CW skimmer spots, or FT8 station callsigns in digital
 /// mode) and `alpha` is a parallel per-box opacity for fade-out.
-/// Where a click on an RSID spot is left for the app: the mode name and the
-/// frequency, as `(String, f64)` in egui's temporary data.
-pub const RSID_CLICK_ID: &str = "sdroxide-rsid-click";
-
 pub fn show_ext(
     ui: &mut Ui,
     view: &mut ViewState,

@@ -2222,10 +2222,10 @@ topbar-transmit-audio-how-hard-mode =
 
     Хранится по режимам — FT8, RTTY, PSK и MCW хранят каждый свой.
 topbar-tx-audio = Звук передачи
-topbar-cw-psk-rtty-skimmers-decode = Скиммеры CW / PSK / RTTY — декодируют сигналы по всему диапазону и отмечают их на водопаде
+topbar-cw-psk-rtty-skimmers-decode = Скиммеры CW / PSK / RTTY / RSID — декодируют сигналы по всему диапазону и отмечают их на водопаде
 topbar-skimmers = СКИММЕРЫ
 topbar-run-skimmer = Запустить этот скиммер
-topbar-run-rsid = Искать пакеты RSID (идентификаторы режима fldigi) во всей видимой полосе. На трансиверах, которые выдают только звук, — в звуке приёмника.
+topbar-run-rsid = Искать пакеты RSID (идентификаторы режима fldigi) во всей видимой полосе.
 topbar-minimum-snr-decoded-signal-needs = Минимальное отношение сигнал/шум, которое нужно декодированному сигналу, чтобы его отметили
 topbar-needs-wideband-iq-source = нужен широкополосный источник IQ
 topbar-cw-decoder = ДЕКОДЕР CW

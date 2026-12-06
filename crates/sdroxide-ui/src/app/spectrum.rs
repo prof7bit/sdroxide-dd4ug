@@ -2297,43 +2297,42 @@ impl SdroxideApp {
     /// with any click on the waterfall. The dial moves only if the signal would
     /// come too close to the edge of the passband, and then only as far as
     /// needed. From any other mode, the dial is tuned so the signal lands where
-    /// the new mode listens.
+    /// the new mode listens. A mode with standard tones (RTTY) is tuned like a
+    /// click on its skimmer box: the dial moves, not the tones.
+    ///
+    /// Before the digital settings are known, the click only switches the
+    /// mode and waits for them; see [`Self::pending_rsid_click`].
     pub(in crate::app) fn rsid_click(&mut self, name: &str, hz: f64, cmds: &mut Vec<Command>) {
         let mut cfg = self.digi_cfg_edit.clone();
-        // A mode sdroxide does not have: at least tune there.
+        // A mode sdroxide does not have: at least tune there, in DIGU, so the
+        // signal is at 1500 Hz for an external program such as fldigi.
         let Some(mode) = sdroxide_types::rsid_apply(name, &mut cfg) else {
             cmds.push(Command::TuneInSpan { vfo: self.state.active_vfo, hz: hz - 1500.0 });
+            if self.state.rx[0].mode != Mode::Digu {
+                cmds.push(Command::SetMode { rx: RxId::Main, mode: Mode::Digu });
+            }
             return;
         };
         let now = self.state.rx[0].mode;
-        let dial = self.state.rx_freq_hz();
-        let lsb = now.is_lower_sideband_at(dial);
-        let in_text_mode = is_text_mode(now) && is_text_mode(mode);
-        let (dial_hz, af) = if in_text_mode {
-            // Fits as it is: only the cursor moves. Too close to an edge: tune
-            // just far enough, to a round 100 Hz.
-            let new_dial = rsid_keep_inside(mode, &cfg, hz, dial, lsb);
-            let d = new_dial.unwrap_or(dial);
-            (new_dial, if lsb { d - hz } else { hz - d })
-        } else {
-            // The burst sits on the centre of the signal that follows. CW
-            // listens at the sidetone pitch and RTTY on its standard tones, so
-            // their dial is exact. The others go about 1500 Hz above a dial on
-            // a round 100 Hz.
-            match mode {
-                Mode::Cw => {
-                    let af = f64::from(cfg.cw_pitch_hz);
-                    (Some(hz - af), af)
-                }
-                m => match m.standard_tone_offset_hz() {
-                    Some(af) => (Some(hz - f64::from(af)), f64::from(af)),
-                    None => {
-                        let d = ((hz - 1500.0) / 100.0).round() * 100.0;
-                        (Some(d), hz - d)
-                    }
-                },
+        if !self.digi_cfg_seeded {
+            // The UI's copy of the digital settings is still the default: the
+            // real ones come with the first status of a digital mode. Sending
+            // the copy now would overwrite the operator's call, levels and
+            // modes. So tune and switch to the mode now, and finish the click
+            // later, when only the cursor is left to set.
+            let dial = self.state.rx_freq_hz();
+            if let (Some(d), _) = rsid_tuning(now, mode, &cfg, hz, dial, None) {
+                cmds.push(Command::TuneInSpan { vfo: self.state.active_vfo, hz: d });
             }
-        };
+            if now != mode {
+                cmds.push(Command::SetMode { rx: RxId::Main, mode });
+            }
+            self.rsid_click_pending = Some((name.to_string(), hz, std::time::Instant::now()));
+            return;
+        }
+        let dial = self.state.rx_freq_hz();
+        let own_af = self.digi_status.as_ref().map(|s| s.audio_hz);
+        let (dial_hz, af) = rsid_tuning(now, mode, &cfg, hz, dial, own_af);
         if cfg != self.digi_cfg_edit {
             self.digi_cfg_edit = cfg.clone();
             cmds.push(Command::SetDigiConfig(cfg));
@@ -2347,6 +2346,63 @@ impl SdroxideApp {
         }
         if mode != Mode::Cw {
             cmds.push(Command::SetDigiAudioFreq(af as f32));
+        }
+    }
+
+    /// An RSID click that waited for the digital settings, once they are
+    /// here. A click older than a few seconds is dropped: the mode it waited
+    /// for never sent its settings, and the operator has moved on.
+    pub(in crate::app) fn pending_rsid_click(&mut self) -> Option<(String, f64)> {
+        if !self.digi_cfg_seeded {
+            return None;
+        }
+        let (name, hz, at) = self.rsid_click_pending.take()?;
+        (at.elapsed() < std::time::Duration::from_secs(5)).then_some((name, hz))
+    }
+}
+
+/// Where an RSID click puts the dial (`None`: it stays) and the audio
+/// offset, for a burst at `hz` naming `mode`, while the radio is in `now` at
+/// `dial`. `own_af` is the operator's audio offset at the moment. See
+/// [`SdroxideApp::rsid_click`].
+fn rsid_tuning(
+    now: Mode,
+    mode: Mode,
+    cfg: &sdroxide_types::DigiConfig,
+    hz: f64,
+    dial: f64,
+    own_af: Option<f32>,
+) -> (Option<f64>, f64) {
+    let lsb = now.is_lower_sideband_at(dial);
+    let in_text_mode = is_text_mode(now) && is_text_mode(mode) && !mode.holds_standard_tones();
+    if in_text_mode {
+        // Fits as it is: only the cursor moves. Too close to an edge: tune
+        // just far enough, to a round 100 Hz.
+        let new_dial = rsid_keep_inside(mode, cfg, hz, dial, lsb);
+        let d = new_dial.unwrap_or(dial);
+        (new_dial, if lsb { d - hz } else { hz - d })
+    } else {
+        // The burst sits on the centre of the signal that follows. CW
+        // listens at the sidetone pitch and RTTY on its standard tones, so
+        // their dial is exact. The others go about 1500 Hz above a dial on
+        // a round 100 Hz.
+        match mode {
+            Mode::Cw => {
+                let af = f64::from(cfg.cw_pitch_hz);
+                (Some(hz - af), af)
+            }
+            m => match m.standard_tone_offset_hz() {
+                Some(standard) => {
+                    // Already in the mode, the operator's own offset
+                    // stays, as with a click on a skimmer box.
+                    let af = f64::from(own_af.filter(|_| now == m).unwrap_or(standard));
+                    (Some(hz - af), af)
+                }
+                None => {
+                    let d = ((hz - 1500.0) / 100.0).round() * 100.0;
+                    (Some(d), hz - d)
+                }
+            },
         }
     }
 }
@@ -2464,5 +2520,32 @@ mod rsid_click_tests {
         let cfg = olivia(32, 2500.0);
         let d = rsid_keep_inside(Mode::Olivia, &cfg, 14_071_000.0, 14_070_000.0, false);
         assert_eq!(d, Some(14_069_500.0));
+    }
+
+    /// From PSK to Olivia only the cursor moves; the dial stays.
+    #[test]
+    fn a_text_mode_moves_only_the_cursor() {
+        let cfg = olivia(8, 250.0);
+        let t = rsid_tuning(Mode::Psk, Mode::Olivia, &cfg, 14_071_000.0, 14_070_000.0, Some(800.0));
+        assert_eq!(t, (None, 1000.0));
+    }
+
+    /// From PSK to RTTY the dial moves, so the signal lands on the standard
+    /// tones, as with a click on an RTTY skimmer box.
+    #[test]
+    fn rtty_from_another_mode_lands_on_the_standard_tones() {
+        let cfg = DigiConfig::default();
+        let af = f64::from(sdroxide_types::RTTY_CENTER_HZ);
+        let t = rsid_tuning(Mode::Psk, Mode::Rtty, &cfg, 14_081_000.0, 14_070_000.0, Some(800.0));
+        assert_eq!(t, (Some(14_081_000.0 - af), af));
+    }
+
+    /// Already in RTTY, the dial moves so the signal lands on the operator's
+    /// own offset, as with a click on an RTTY skimmer box.
+    #[test]
+    fn rtty_in_rtty_keeps_the_own_offset() {
+        let cfg = DigiConfig::default();
+        let t = rsid_tuning(Mode::Rtty, Mode::Rtty, &cfg, 14_081_000.0, 14_070_000.0, Some(1500.0));
+        assert_eq!(t, (Some(14_079_500.0), 1500.0));
     }
 }
