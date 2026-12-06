@@ -2297,8 +2297,8 @@ impl SdroxideApp {
     /// with any click on the waterfall. The dial moves only if the signal would
     /// come too close to the edge of the passband, and then only as far as
     /// needed. From any other mode, the dial is tuned so the signal lands where
-    /// the new mode listens. A mode with standard tones (RTTY) is tuned like a
-    /// click on its skimmer box: the dial moves, not the tones.
+    /// the new mode listens. RTTY counts as a text mode here: as on the
+    /// waterfall, a click moves its tone pair, not the dial.
     ///
     /// Before the digital settings are known, the click only switches the
     /// mode and waits for them; see [`Self::pending_rsid_click`].
@@ -2374,7 +2374,7 @@ fn rsid_tuning(
     own_af: Option<f32>,
 ) -> (Option<f64>, f64) {
     let lsb = now.is_lower_sideband_at(dial);
-    let in_text_mode = is_text_mode(now) && is_text_mode(mode) && !mode.holds_standard_tones();
+    let in_text_mode = is_text_mode(now) && is_text_mode(mode);
     if in_text_mode {
         // Fits as it is: only the cursor moves. Too close to an edge: tune
         // just far enough, to a round 100 Hz.
@@ -2530,22 +2530,22 @@ mod rsid_click_tests {
         assert_eq!(t, (None, 1000.0));
     }
 
-    /// From PSK to RTTY the dial moves, so the signal lands on the standard
-    /// tones, as with a click on an RTTY skimmer box.
+    /// From PSK to RTTY only the cursor moves, as a click on the waterfall
+    /// moves the RTTY tone pair.
     #[test]
-    fn rtty_from_another_mode_lands_on_the_standard_tones() {
+    fn rtty_from_a_text_mode_moves_only_the_cursor() {
         let cfg = DigiConfig::default();
-        let af = f64::from(sdroxide_types::RTTY_CENTER_HZ);
-        let t = rsid_tuning(Mode::Psk, Mode::Rtty, &cfg, 14_081_000.0, 14_070_000.0, Some(800.0));
-        assert_eq!(t, (Some(14_081_000.0 - af), af));
+        let t = rsid_tuning(Mode::Psk, Mode::Rtty, &cfg, 14_071_200.0, 14_070_000.0, Some(800.0));
+        assert_eq!(t, (None, 1200.0));
     }
 
-    /// Already in RTTY, the dial moves so the signal lands on the operator's
-    /// own offset, as with a click on an RTTY skimmer box.
+    /// From SSB to RTTY the dial moves, so the signal lands on the standard
+    /// tones.
     #[test]
-    fn rtty_in_rtty_keeps_the_own_offset() {
+    fn rtty_from_ssb_lands_on_the_standard_tones() {
         let cfg = DigiConfig::default();
-        let t = rsid_tuning(Mode::Rtty, Mode::Rtty, &cfg, 14_081_000.0, 14_070_000.0, Some(1500.0));
-        assert_eq!(t, (Some(14_079_500.0), 1500.0));
+        let af = f64::from(sdroxide_types::RTTY_CENTER_HZ);
+        let t = rsid_tuning(Mode::Usb, Mode::Rtty, &cfg, 14_081_000.0, 14_070_000.0, None);
+        assert_eq!(t, (Some(14_081_000.0 - af), af));
     }
 }
