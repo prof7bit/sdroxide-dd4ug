@@ -8225,9 +8225,10 @@ follows, so a receiver can find the mode and its frequency by itself.
 - **Click the box** to switch to that mode, with its settings (speed, tones,
   bandwidth …), and to tune the signal onto the decoder. If sdroxide does not
   have the mode (QPSK, for example), the click only tunes there.
-- **TXID** in the PSK, RTTY, Olivia, Contestia, THOR, MT63, MFSK and DominoEX
-  panels sends a burst before each of your transmissions, so others can find
-  your mode. A setting without an RSID code sends none; the hover text says so.
+- **TXID** in the PSK, RTTY, Olivia, Contestia, THOR, MT63, MFSK, DominoEX
+  and Hell panels sends a burst before each of your transmissions, so others
+  can find your mode. A setting without an RSID code sends none; the hover
+  text says so.
 
 The bursts are the same as fldigi's, so it works in both directions with
 fldigi. Note that fldigi by default sends no burst in CW, BPSK31 and RTTY.
