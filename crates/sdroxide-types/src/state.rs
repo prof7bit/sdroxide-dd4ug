@@ -176,16 +176,55 @@ pub struct RxState {
     /// steadier. Ignored by DSB, USB and LSB.
     #[serde(default = "sam_mrc_default_tau")]
     pub sam_mrc_tau_s: f32,
-    /// MRC+MEM's strength, 0–1: 0 lets the memory rest (the UI then runs
-    /// MRC+NR itself, without the delay), 1 is full. Kept per mode, like the
-    /// rest of the SAM row.
-    // Why: HDZ 2026-11-27: "ich würde gerne einen regler für noch mehr bumm
-    //      haben, um den effekt kennenzulernen".
-    // Why kept, and 0 to start: HDZ 2026-11-29: "die default einstellungen
-    //      der NR filter sollten sich gemerkt werden und ohne historie auf die
-    //      kleinste einheit zurückfallen".
-    #[serde(default = "sam_mem_default_boost")]
-    pub sam_mem_boost: f32,
+    /// The CW peak filter (APF): a narrow audio peak centred on the CW pitch,
+    /// lifting the signal being copied above the noise and its neighbours.
+    /// CW only, per receiver and per mode like the notch; off until the
+    /// operator switches it on.
+    #[serde(default)]
+    pub cw_peak: CwPeak,
+}
+
+/// The CW peak filter's setting — see [`RxState::cw_peak`].
+///
+/// A peaking bell on the demodulated audio, centred on the middle of the CW
+/// passband, which is the sidetone pitch (the engine keeps the passband there),
+/// so it follows the pitch without a frequency of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CwPeak {
+    pub on: bool,
+    /// The bell's width in Hz (its bandwidth, pitch ÷ Q).
+    pub width_hz: f32,
+    /// How far the bell lifts the pitch, in dB.
+    pub gain_db: f32,
+}
+
+impl Default for CwPeak {
+    fn default() -> Self {
+        CwPeak { on: false, width_hz: 100.0, gain_db: 6.0 }
+    }
+}
+
+impl CwPeak {
+    /// The widths offered, in Hz: narrow enough to pick one signal out of a
+    /// pile-up, wide enough to keep a drifting one.
+    pub const WIDTH_HZ_RANGE: std::ops::RangeInclusive<f32> = 20.0..=200.0;
+    /// The lift offered, in dB. Ahead of the AGC, so a large lift is levelled
+    /// rather than played louder.
+    pub const GAIN_DB_RANGE: std::ops::RangeInclusive<f32> = 1.0..=20.0;
+
+    /// This setting with its width and gain kept inside the ranges offered —
+    /// a client's value is stored in `modeprofiles.json` and laid on the
+    /// filter again at every mode change.
+    pub fn clamped(self) -> Self {
+        let clamp = |v: f32, r: std::ops::RangeInclusive<f32>| {
+            if v.is_finite() { v.clamp(*r.start(), *r.end()) } else { *r.start() }
+        };
+        CwPeak {
+            on: self.on,
+            width_hz: clamp(self.width_hz, Self::WIDTH_HZ_RANGE),
+            gain_db: clamp(self.gain_db, Self::GAIN_DB_RANGE),
+        }
+    }
 }
 
 /// MRC's averaging times on offer, and the one to start with.
@@ -198,14 +237,6 @@ pub const SAM_MRC_DEFAULT_TAU_S: f32 = 0.2;
 
 fn sam_mrc_default_tau() -> f32 {
     SAM_MRC_DEFAULT_TAU_S
-}
-
-/// MRC+MEM's strength to start with, and its range.
-pub const SAM_MEM_DEFAULT_BOOST: f32 = 0.0;
-pub const SAM_MEM_BOOST_RANGE: (f32, f32) = (0.0, 1.0);
-
-fn sam_mem_default_boost() -> f32 {
-    SAM_MEM_DEFAULT_BOOST
 }
 
 /// The offered averaging time nearest to `tau_s` (the start for NaN).
@@ -240,21 +271,19 @@ pub enum SamSideband {
     // Appended, not beside `Mrc`: the wire carries the variant index.
     /// MRC, then a noise filter whose noise is measured per sideband.
     // Why: HDZ 2026-11-27: "rauschen bekämpfen, mach a, repariere mrc".
+    // Why the alias: MRC+MEM (a pattern memory filling double fades) was
+    //      removed, HDZ 2026-12-01: "der mem specher kann weg"; a profile
+    //      saved with it plays MRC+NR, what MEM ran on.
+    #[serde(alias = "MrcMem")]
     MrcNr,
-    /// MRC+NR, then fading notches filled from a pattern memory of the last
-    /// 2.5 s and the next 0.5 s (0.5 s more delay).
-    // Why: HDZ 2026-11-27: "wir bräuchten ein 'musterspeicher' … 0.5 sek
-    //      sind gut vertretbar, entwickle was schönes dazu".
-    MrcMem,
 }
 
 impl SamSideband {
     /// Display order of the picker.
-    pub const ALL: [SamSideband; 6] = [
+    pub const ALL: [SamSideband; 5] = [
         SamSideband::Both,
         SamSideband::Mrc,
         SamSideband::MrcNr,
-        SamSideband::MrcMem,
         SamSideband::Upper,
         SamSideband::Lower,
     ];
@@ -369,7 +398,7 @@ impl RxState {
             fm_decrackle_dip: FM_DECRACKLE_DEFAULT_DIP,
             sam_sideband: SamSideband::Mrc,
             sam_mrc_tau_s: SAM_MRC_DEFAULT_TAU_S,
-            sam_mem_boost: SAM_MEM_DEFAULT_BOOST,
+            cw_peak: CwPeak::default(),
         }
     }
 }

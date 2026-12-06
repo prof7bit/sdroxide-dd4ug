@@ -363,6 +363,8 @@ pub struct SdroxideApp {
     /// here, by the UI tab or the FFT popup; a shared value that differs was
     /// changed in another tab.
     applied_smooth: bool,
+    /// The shared flat-map style this tab last synchronized.
+    applied_map_relief: bool,
     /// Spoken announcements: the state machine that decides what to say, and
     /// the synthesizer that says it. Always present — switched off, it holds a
     /// null sink and costs a comparison per event.
@@ -521,6 +523,23 @@ pub struct SdroxideApp {
     /// How the device list is ordered, and which way round.
     ism_sort: ism::IsmSort,
     ism_sort_desc: bool,
+    /// The receive ledger's book: every source the rtl_433 lane has filed a
+    /// burst under, identified or putative, by id — accumulated from the
+    /// deltas in `IsmStatus` (see [`sdroxide_types::IsmLedger`]).
+    ism_sources: std::collections::BTreeMap<u32, sdroxide_types::IsmSource>,
+    /// Each source's bursts, newest first, capped at [`ism::MSGS_PER_SOURCE`].
+    ism_msgs: std::collections::HashMap<u32, std::collections::VecDeque<sdroxide_types::IsmBurst>>,
+    /// The engine's clear counter for the book this window holds
+    /// ([`sdroxide_types::IsmLedger::epoch`]); `None` before the first status.
+    ism_book_epoch: Option<u32>,
+    /// Putative sources whose keying could not be read are listed too.
+    ism_show_unread: bool,
+    /// Rows unfolded in the device list: `d<id>` for a device-table row, `s<id>`
+    /// for a putative source.
+    ism_open: std::collections::HashSet<String>,
+    /// Waterfall labels for identified devices, and for putative sources.
+    ism_show_known: bool,
+    ism_show_unknown: bool,
     /// The QO-100 beacon decoder's live status — lock state, measured
     /// frequency offset, decoded telemetry — as last reported by the engine.
     /// `None` until the decoder has been enabled at least once this session.
@@ -585,6 +604,8 @@ pub struct SdroxideApp {
     navtex_open: Option<usize>,
     nr_popup_since: Option<f64>,
     rec_popup_since: Option<f64>,
+    /// Fade clock for the CW peak (APF) popup, like `tone_popup_since`.
+    apf_popup_since: Option<f64>,
     /// When the running MP3 recording should stop, Unix UTC seconds, and the
     /// preset in **seconds** that asked for it — armed by the REC popup's
     /// "quick clip" and "stop after" chips. UI-owned: the engine's
@@ -1637,6 +1658,12 @@ pub(in crate::app) fn tx_chrome_ok(tx_capable: bool, mode: sdroxide_types::Mode)
 }
 
 impl SdroxideApp {
+    fn set_map_relief(&mut self, relief: bool) {
+        self.ui_settings.map_relief = relief;
+        self.applied_map_relief = relief;
+        crate::theme::set_map_relief(relief);
+    }
+
     pub fn new(cc: &eframe::CreationContext<'_>, ctrl: Box<dyn RadioController>) -> Self {
         Self::new_tab(&cc.egui_ctx, cc.storage, cc.wgpu_render_state.clone(), ctrl, 0, true)
     }
@@ -1672,6 +1699,7 @@ impl SdroxideApp {
         crate::theme::set_spot_colors(&ui_settings.spot_colors);
         crate::theme::set_bandplan_colors(&ui_settings.bandplan_colors);
         crate::theme::set_map_cities(ui_settings.map_cities);
+        crate::theme::set_map_relief(ui_settings.map_relief);
         crate::theme::set_waterfall_smooth(ui_settings.waterfall_smooth);
         crate::theme::set_ui_zoom(ui_settings.ui_zoom);
         crate::i18n::set_language(ui_settings.language);
@@ -1782,6 +1810,7 @@ impl SdroxideApp {
             applied_ui_font: ui_settings.menu_font_size,
             applied_language: ui_settings.language,
             applied_smooth: ui_settings.waterfall_smooth,
+            applied_map_relief: ui_settings.map_relief,
             speech: speech::SpeechRuntime::new(load_speech_settings(storage)),
             speech_voices: Vec::new(),
             alerts: alerts::AlertRuntime::station(load_alerts_settings(storage)),
@@ -1850,6 +1879,13 @@ impl SdroxideApp {
             ism_status: None,
             ism_sort: ism::IsmSort::default(),
             ism_sort_desc: true,
+            ism_sources: std::collections::BTreeMap::new(),
+            ism_msgs: std::collections::HashMap::new(),
+            ism_book_epoch: None,
+            ism_show_unread: false,
+            ism_open: std::collections::HashSet::new(),
+            ism_show_known: true,
+            ism_show_unknown: true,
             qo100_status: None,
             hfdl_status: None,
             hfdl_map: crate::hfdl_map::HfdlMapState::default(),
@@ -1875,6 +1911,7 @@ impl SdroxideApp {
             navtex_open: None,
             nr_popup_since: None,
             rec_popup_since: None,
+            apf_popup_since: None,
             recording_stop_at: None,
             rec_clip: None,
             rec_gate_s: None,

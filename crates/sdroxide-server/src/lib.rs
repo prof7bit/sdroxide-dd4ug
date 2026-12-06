@@ -17,6 +17,8 @@
 
 mod auth;
 mod probe;
+mod remote_policy;
+mod secrets;
 mod session;
 mod session_cookie;
 mod signin;
@@ -49,6 +51,43 @@ pub enum ServerError {
     /// this is a caller bug rather than something an operator can configure.
     #[error("the server was given no radios to serve")]
     NoRadios,
+    /// The bind address names no address this machine can listen on. Never
+    /// replaced by a default: an operator who wrote `localhost` to keep the
+    /// station private must not end up listening on every interface.
+    #[error(
+        "cannot listen on {0:?}: not an IP address or a resolvable host name \
+         (set server_bind to e.g. 127.0.0.1, ::1 or 0.0.0.0)"
+    )]
+    BadBind(String),
+    /// Listening beyond this machine with nobody asked for a password. The
+    /// port hands out the transmitter and the station's configuration, so a
+    /// station reachable from the network without a password is refused rather
+    /// than started and warned about.
+    #[error(
+        "refusing to listen on {0}: it is reachable from the network and no remote-access \
+         password is set. Set one under [remote_access] in config.toml (or Settings → General), \
+         or set server_bind to 127.0.0.1 to serve this machine only"
+    )]
+    OpenToNetwork(SocketAddr),
+}
+
+/// The socket address to listen on for `bind` and `port`. `bind` is an IPv4
+/// or IPv6 address, bracketed or not (`::1`, `[::1]`), or a host name such as
+/// `localhost`, which takes its first resolved address.
+async fn listen_addr(bind: &str, port: u16) -> Result<SocketAddr, ServerError> {
+    let host = bind.trim();
+    let host = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return Ok(SocketAddr::new(ip, port));
+    }
+    if host.is_empty() {
+        return Err(ServerError::BadBind(bind.to_string()));
+    }
+    tokio::net::lookup_host((host, port))
+        .await
+        .ok()
+        .and_then(|mut addrs| addrs.next())
+        .ok_or_else(|| ServerError::BadBind(bind.to_string()))
 }
 
 /// How the server finds out who may connect.
@@ -60,7 +99,8 @@ pub enum ServerError {
 /// without restarting the server and dropping whoever is on it.
 ///
 /// `None`, or a [`RemoteAccess`](sdroxide_types::RemoteAccess) with both fields
-/// empty, leaves the server open to anyone who can reach the port.
+/// empty, leaves the server open to anyone who can reach the port — which is
+/// only allowed on a loopback address ([`ServerError::OpenToNetwork`]).
 pub type AccessFn = Box<dyn Fn() -> sdroxide_types::RemoteAccess + Send + Sync>;
 
 pub use probe::ProbeFn;
@@ -138,7 +178,8 @@ pub struct ServerParams {
     /// Directory with the built web client; `None` uses embedded assets
     /// (feature `embed-web`) or a plain info page.
     pub web_root: Option<PathBuf>,
-    /// Who may connect. `None` leaves the server open — see [`AccessFn`].
+    /// Who may connect. `None` leaves the server open, on loopback only — see
+    /// [`AccessFn`].
     pub access: Option<AccessFn>,
     /// How this machine answers a remote client's device questions — what is on
     /// its USB bus, which serial ports it has, whether an address answers from
@@ -266,6 +307,13 @@ pub(crate) struct Latest {
     /// only sent again when something in it changes.
     pub freedv_stations: Vec<sdroxide_types::FreeDvStation>,
     pub ism_status: Option<sdroxide_types::IsmStatus>,
+    /// The ISM receive ledger's book as the statuses have built it up, by
+    /// source id, with the clear count it belongs to. A status carries only
+    /// the sources that changed since the one before, so the last status alone
+    /// would show a client that attaches late only what changes after it
+    /// joined; [`Latest::ism_status_replay`] hands it the whole book.
+    pub ism_book: std::collections::BTreeMap<u32, sdroxide_types::IsmSource>,
+    pub ism_book_epoch: u32,
     /// The aircraft the ADS-B decoder is tracking. Replayed on connect for the
     /// same reason the ISM table is: a target that has been overhead for five
     /// minutes is a standing condition, and a client that attaches without it
@@ -286,6 +334,11 @@ pub(crate) struct Latest {
     /// second, but one that has landed or gone out of range sends nothing, and
     /// a client that attached later would never see where it went.
     pub sonde_status: Option<Box<sdroxide_types::SondeStatus>>,
+    /// What the HFDL decoder has heard. Replayed on connect like the vessel
+    /// table: a ground station squitters only every ~32 s and an aircraft may
+    /// say nothing for minutes, so a client that attached without it would show
+    /// DECODING OFF and an empty map in front of a working decoder.
+    pub hfdl_status: Option<Box<sdroxide_types::HfdlStatus>>,
     /// What the DRM decoder has made of the broadcast currently tuned. Replayed
     /// on connect for the same reason as `rds`: a station's label and the
     /// transmission's parameters are standing conditions, and a client that
@@ -301,6 +354,44 @@ pub(crate) struct Latest {
     /// every change, and replayed on connect for the same reason as
     /// `memories`: a client that attaches later would otherwise offer nothing.
     pub profiles: Vec<String>,
+}
+
+/// As many sources as the engine's book keeps; past that it drops the one
+/// heard from longest ago, and so does this copy.
+const ISM_BOOK_MAX: usize = 2000;
+
+impl Latest {
+    /// Fold a status's changed sources into the book, starting it afresh when
+    /// the operator has cleared it.
+    fn note_ism_book(&mut self, st: &sdroxide_types::IsmStatus) {
+        let Some(l) = st.rtl433.as_ref().map(|r| &r.ledger) else { return };
+        if l.epoch != self.ism_book_epoch {
+            self.ism_book.clear();
+            self.ism_book_epoch = l.epoch;
+        }
+        for s in &l.changed {
+            self.ism_book.insert(s.id, s.clone());
+        }
+        while self.ism_book.len() > ISM_BOOK_MAX {
+            let Some(oldest) = self.ism_book.values().min_by_key(|s| s.last_ms).map(|s| s.id)
+            else {
+                break;
+            };
+            self.ism_book.remove(&oldest);
+        }
+    }
+
+    /// The last ISM status with the whole book as its changed sources: what a
+    /// client attaching now needs to draw the book the others already have.
+    pub(crate) fn ism_status_replay(&self) -> Option<sdroxide_types::IsmStatus> {
+        let mut st = self.ism_status.clone()?;
+        if let Some(r) = st.rtl433.as_mut()
+            && r.ledger.epoch == self.ism_book_epoch
+        {
+            r.ledger.changed = self.ism_book.values().cloned().collect();
+        }
+        Some(st)
+    }
 }
 
 /// Everything the routes are served out of: the station's radios and the
@@ -541,6 +632,7 @@ impl Station {
             cmd_tx: r.cmd_tx,
             latest: Mutex::new(Latest::default()),
             session: Mutex::new(None),
+            reliable_drops: Mutex::new(ReliableDrops::default()),
             busy: AtomicBool::new(false),
             mic_tx: Mutex::new(r.mic_tx),
             spectrum_rx,
@@ -594,6 +686,9 @@ pub(crate) struct Shared {
     pub cmd_tx: crossbeam_channel::Sender<Command>,
     pub latest: Mutex<Latest>,
     pub session: Mutex<Option<SessionTx>>,
+    /// What the reliable lane has refused since that was last reported. See
+    /// [`ReliableDrops`].
+    pub reliable_drops: Mutex<ReliableDrops>,
     pub busy: AtomicBool,
     pub mic_tx: Mutex<rtrb::Producer<f32>>,
     pub spectrum_rx: watch::Receiver<Option<SpectrumFrame>>,
@@ -650,6 +745,23 @@ impl Shared {
     }
 }
 
+/// Where to listen, and who may come in — or why the station may not be
+/// started at all. Loopback only, or a password: the one thing refused is a
+/// station anyone on the network can operate without saying who they are.
+async fn admission(
+    bind: &str,
+    port: u16,
+    access: Option<AccessFn>,
+) -> Result<(SocketAddr, auth::AuthGate), ServerError> {
+    let addr = listen_addr(bind, port).await?;
+    let reachable = !addr.ip().is_loopback();
+    let gate = auth::AuthGate::new(access, reachable);
+    if reachable && gate.required().is_none() {
+        return Err(ServerError::OpenToNetwork(addr));
+    }
+    Ok((addr, gate))
+}
+
 /// Build a tokio runtime and serve until the process exits.
 pub fn run_blocking(params: ServerParams) -> Result<(), ServerError> {
     tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve(params))
@@ -659,10 +771,11 @@ pub async fn serve(params: ServerParams) -> Result<(), ServerError> {
     if params.radios.is_empty() {
         return Err(ServerError::NoRadios);
     }
+    let (addr, gate) = admission(&params.bind, params.port, params.access).await?;
     let station = Arc::new(Station {
         radios: std::sync::RwLock::new(Vec::new()),
         solar: Arc::new(solar::SolarHub::default()),
-        auth: Arc::new(auth::AuthGate::new(params.access)),
+        auth: Arc::new(gate),
         probes: Arc::new(probe::ProbeHub::start(params.probe)),
         add: params.add_radio,
         remove: params.remove_radio,
@@ -687,7 +800,7 @@ pub async fn serve(params: ServerParams) -> Result<(), ServerError> {
         Some(a) if a.username.is_empty() => info!("remote clients must give the password"),
         Some(a) => info!("remote clients must sign in as {:?}", a.username),
         None => warn!(
-            "no remote-access credentials configured — anyone who can reach this port can \
+            "no remote-access credentials configured — any program on this machine can \
              operate the radio; set [remote_access] in config.toml, or Settings → General"
         ),
     }
@@ -728,9 +841,6 @@ pub async fn serve(params: ServerParams) -> Result<(), ServerError> {
     // `strip_proxy_prefix`.
     let app = tower::Layer::layer(&axum::middleware::from_fn(strip_prefix_layer), app);
 
-    let addr: SocketAddr = format!("{}:{}", params.bind, params.port)
-        .parse()
-        .unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], params.port)));
     // TCP_NODELAY on every accepted connection. The sockets carry a steady
     // stream of small WebSocket messages (a 20 ms audio packet, meters, a
     // spectrum row), each flushed on its own; with Nagle's algorithm on, a
@@ -997,6 +1107,10 @@ fn pump(
             audio_dropped = 0;
             audio_dropped_at = std::time::Instant::now();
         }
+        let summary = shared.reliable_drops.lock().unwrap().due(std::time::Instant::now());
+        if let Some(summary) = summary {
+            warn!(radio = shared.id, "reliable lane full; dropped {summary}");
+        }
         // Bound the accumulator against pathological stalls.
         if mono.len() > 48_000 {
             let cut = mono.len() - 4_800;
@@ -1179,6 +1293,7 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
                 Some(ServerMsg::IsmReports(r))
             }
             RadioEvent::IsmStatus(st) => {
+                latest.note_ism_book(&st);
                 latest.ism_status = Some(st.clone());
                 Some(ServerMsg::IsmStatus(st))
             }
@@ -1202,9 +1317,11 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
             // own hardware locally, so there is no `ServerMsg` variant for
             // this yet — see `RadioEvent::Qo100Status`'s own doc.
             RadioEvent::Qo100Status(_) => None,
-            // Native-only for the same reason as QO-100 above — the live HFDL
-            // decode log is engine-internal, bridged nowhere yet.
-            RadioEvent::HfdlStatus(_) => None,
+            RadioEvent::HfdlStatus(st) => {
+                let st = Box::new(st);
+                latest.hfdl_status = Some(st.clone());
+                Some(ServerMsg::HfdlStatus(st))
+            }
             // Not kept for replay: each carries only the lines new since the
             // last, so a client that attaches late picks the picture up from
             // the next ones.
@@ -1314,7 +1431,7 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
                 if shared.primary {
                     sat = Some(c.sat.clone());
                 }
-                Some(ServerMsg::StationConfig(c))
+                Some(ServerMsg::StationConfig(secrets::hide_station(c)))
             }
             RadioEvent::TleSubStatus(s) => {
                 latest.tle_subs = s.clone();
@@ -1322,7 +1439,7 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
             }
             RadioEvent::RadioConfig(c) => {
                 latest.radio = Some(c.clone());
-                Some(ServerMsg::RadioConfig(c))
+                Some(ServerMsg::RadioConfig(secrets::hide_radio(c)))
             }
             RadioEvent::SatTrack(t) => {
                 latest.sat_track = t.clone();
@@ -1389,7 +1506,10 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
                 // log there is no way to tell those two apart afterwards
                 // (issue #443).
                 let dropped = e.into_inner();
-                warn!("reliable lane full; dropping {}", msg_kind(&dropped));
+                let kind = msg_kind(&dropped);
+                if shared.reliable_drops.lock().unwrap().count(&kind, std::time::Instant::now()) {
+                    warn!(radio = shared.id, "reliable lane full; dropping {kind}");
+                }
             }
         }
     }
@@ -1398,6 +1518,58 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
     // said what it is has just changed the name it appears under.
     if renamed && let Some(station) = shared.station.upgrade() {
         station.announce_roster();
+    }
+}
+
+/// The reliable lane's drops, counted by kind between reports.
+///
+/// A client that stops draining its socket makes the lane refuse every update
+/// the pump produces, 20-odd a second, nearly all of them meters and skimmer
+/// spots. One warning per message made that tens of lines a second for as
+/// long as the client was stalled. So the first drop of a burst is still
+/// logged at once, naming its kind, and the rest are tallied and reported at
+/// most every [`ReliableDrops::PERIOD`], still by kind, so that a notice or a
+/// spot that exists only once can be told from a meter that comes again
+/// (issue #443).
+#[derive(Default)]
+pub(crate) struct ReliableDrops {
+    counts: std::collections::BTreeMap<String, u32>,
+    /// When the current burst's report period started; `None` between bursts.
+    since: Option<std::time::Instant>,
+}
+
+impl ReliableDrops {
+    pub const PERIOD: Duration = Duration::from_secs(5);
+
+    /// Counts one drop. `true` when it starts a burst and should be logged on
+    /// its own; otherwise it waits for [`Self::due`].
+    fn count(&mut self, kind: &str, now: std::time::Instant) -> bool {
+        if self.since.is_none() {
+            self.since = Some(now);
+            return true;
+        }
+        *self.counts.entry(kind.to_string()).or_default() += 1;
+        false
+    }
+
+    /// The tally, once a period has passed since the burst started or was
+    /// last reported: "N in 5s (Meters 110, Spots 1)". A period with nothing
+    /// to report ends the burst, so the next drop is logged at once again.
+    fn due(&mut self, now: std::time::Instant) -> Option<String> {
+        let since = self.since?;
+        let elapsed = now.duration_since(since);
+        if elapsed < Self::PERIOD {
+            return None;
+        }
+        if self.counts.is_empty() {
+            self.since = None;
+            return None;
+        }
+        let total: u32 = self.counts.values().sum();
+        let kinds: Vec<String> = self.counts.iter().map(|(k, n)| format!("{k} {n}")).collect();
+        self.counts.clear();
+        self.since = Some(now);
+        Some(format!("{total} in {}s ({})", elapsed.as_secs(), kinds.join(", ")))
     }
 }
 
@@ -1613,5 +1785,110 @@ mod asset_name_tests {
         assert_eq!(asset_name("/index.html"), "index.html");
         assert_eq!(asset_name("/audio_bridge.js"), "audio_bridge.js");
         assert_eq!(asset_name("/sdroxide-web-abc_bg.wasm"), "sdroxide-web-abc_bg.wasm");
+    }
+}
+
+#[cfg(test)]
+mod listen_addr_tests {
+    use super::{AccessFn, ServerError, admission, listen_addr};
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+
+    #[tokio::test]
+    async fn ip_addresses_bracketed_or_not_are_taken_as_written() {
+        let v4 = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 4950);
+        let v6 = SocketAddr::new(IpAddr::V6(Ipv6Addr::LOCALHOST), 4950);
+        let any = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 4950);
+        assert_eq!(listen_addr("127.0.0.1", 4950).await.unwrap(), v4);
+        assert_eq!(listen_addr("::1", 4950).await.unwrap(), v6);
+        assert_eq!(listen_addr("[::1]", 4950).await.unwrap(), v6);
+        assert_eq!(listen_addr(" 0.0.0.0 ", 4950).await.unwrap(), any);
+    }
+
+    /// `localhost` used to fail to parse and fall back to every interface.
+    #[tokio::test]
+    async fn localhost_resolves_to_a_loopback_address() {
+        let addr = listen_addr("localhost", 4950).await.unwrap();
+        assert!(addr.ip().is_loopback(), "{addr}");
+        assert_eq!(addr.port(), 4950);
+    }
+
+    /// The station on every interface with no password is not started at all;
+    /// the same station with a password, or on loopback without one, is.
+    #[tokio::test]
+    async fn a_station_open_to_the_network_without_a_password_is_refused() {
+        fn access(password: &str) -> Option<AccessFn> {
+            let password = password.to_string();
+            Some(Box::new(move || sdroxide_types::RemoteAccess {
+                username: String::new(),
+                password: password.clone(),
+            }))
+        }
+        for bind in ["0.0.0.0", "::", "192.0.2.1"] {
+            assert!(
+                matches!(
+                    admission(bind, 4950, access("")).await,
+                    Err(ServerError::OpenToNetwork(_))
+                ),
+                "{bind} with no password"
+            );
+            assert!(admission(bind, 4950, None).await.is_err(), "{bind} with no access fn");
+            assert!(admission(bind, 4950, access("pw")).await.is_ok(), "{bind} with a password");
+        }
+        for bind in ["127.0.0.1", "::1", "localhost"] {
+            assert!(admission(bind, 4950, access("")).await.is_ok(), "{bind} with no password");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unusable_bind_is_an_error_not_every_interface() {
+        for bad in ["", "[]", "no such host.invalid", "1.2.3.4.5"] {
+            assert!(
+                matches!(listen_addr(bad, 4950).await, Err(ServerError::BadBind(_))),
+                "{bad:?}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod reliable_drops_tests {
+    use super::ReliableDrops;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn the_first_drop_is_logged_and_the_rest_tallied() {
+        let t0 = Instant::now();
+        let mut d = ReliableDrops::default();
+        assert!(d.count("Meters", t0), "the first drop of a burst is logged on its own");
+        for _ in 0..110 {
+            assert!(!d.count("Meters", t0));
+        }
+        assert!(!d.count("Spots", t0));
+        assert_eq!(d.due(t0 + Duration::from_secs(4)), None, "not before the period");
+        assert_eq!(
+            d.due(t0 + Duration::from_secs(5)).as_deref(),
+            Some("111 in 5s (Meters 110, Spots 1)")
+        );
+    }
+
+    #[test]
+    fn a_quiet_period_ends_the_burst() {
+        let t0 = Instant::now();
+        let mut d = ReliableDrops::default();
+        assert!(d.count("Meters", t0));
+        assert!(!d.count("Meters", t0));
+        assert!(d.due(t0 + Duration::from_secs(5)).is_some());
+        // Nothing more for a period: nothing to say, and the next drop is
+        // logged at once again.
+        assert_eq!(d.due(t0 + Duration::from_secs(10)), None);
+        assert!(d.count("Notice", t0 + Duration::from_secs(11)));
+    }
+
+    #[test]
+    fn a_single_drop_is_reported_once() {
+        let t0 = Instant::now();
+        let mut d = ReliableDrops::default();
+        assert!(d.count("Notice", t0));
+        assert_eq!(d.due(t0 + Duration::from_secs(5)), None, "already logged; no summary");
     }
 }

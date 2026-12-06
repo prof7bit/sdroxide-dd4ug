@@ -465,9 +465,18 @@ pub const RIFP_CALLING: &[f64] =
 /// Region-independent, because these dial lists are: the WSJT modes ship one
 /// frequency table for the whole world.
 pub fn is_auto_digi(hz: f64) -> bool {
+    is_ft2(hz) || is_auto_digi_but_ft2(hz)
+}
+
+/// True in an FT2 window (dial → +3 kHz).
+fn is_ft2(hz: f64) -> bool {
+    FT2_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
+}
+
+/// [`is_auto_digi`] without FT2. The RTTY skimmer uses this.
+fn is_auto_digi_but_ft2(hz: f64) -> bool {
     FT8_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
         || FT4_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
-        || FT2_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
         || JS8_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
         || WSPR_DIALS.iter().any(|&f| {
             // Dial reference, plus the QRSS + WSPR beacon window above it.

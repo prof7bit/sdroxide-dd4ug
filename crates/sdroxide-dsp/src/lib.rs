@@ -43,7 +43,6 @@ mod notch;
 mod nr;
 mod nr2;
 mod olivia;
-mod pattern_memory;
 mod predistort;
 mod psk;
 mod rds;
@@ -84,7 +83,7 @@ pub use demod::{
 };
 pub use dfnr::DeepFilterNr;
 pub use diversity::{Diversity, DiversityMode};
-pub use eq::ParametricEq;
+pub use eq::{CwPeakFilter, ParametricEq};
 pub use fec::{ConvCode, ConvEncoder, ViterbiStream, viterbi_soft};
 pub use fir::{ComplexFir, RealFir, bandpass_taps};
 pub use fsk441::{

@@ -26,6 +26,9 @@ pub async fn ws_route(
     headers: axum::http::HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
+    if let Some(no) = auth::refuse_foreign_page(&headers, &station.auth) {
+        return no;
+    }
     let shared = station.first();
     let signed = crate::session_cookie::from_headers(&headers, &station.auth);
     upgrade.on_upgrade(move |socket| session(socket, shared, station, signed))
@@ -40,6 +43,9 @@ pub async fn ws_route_for(
     headers: axum::http::HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
+    if let Some(no) = auth::refuse_foreign_page(&headers, &station.auth) {
+        return no;
+    }
     let signed = crate::session_cookie::from_headers(&headers, &station.auth);
     match station.radio(id) {
         Some(shared) => upgrade.on_upgrade(move |socket| session(socket, shared, station, signed)),
@@ -56,6 +62,61 @@ pub async fn ws_route_for(
 
 fn msg(m: &ServerMsg) -> Message {
     Message::Binary(encode(m).expect("encode").into())
+}
+
+/// How long one write to the client may stay blocked before the session is
+/// given up as dead.
+///
+/// A client that keeps its socket open but stops reading it (a browser tab
+/// put to sleep, a laptop lid closed, a phone that dropped off Wi-Fi without
+/// a FIN) still has its kernel acknowledging with a zero window, so the TCP
+/// connection never errors and `send` just waits, forever. Meanwhile the
+/// reliable lane fills to its 256 and the pump drops, and logs, every update
+/// after that: tens of lines a second for as long as the tab sleeps. And the
+/// single-client slot stays taken, so the operator's other device is told
+/// Busy until the server restarts.
+///
+/// This is the allowance for an ordinary message: a meter, a state update, a
+/// 1024-bin spectrum frame. A large one gets more, see [`send_timeout`].
+/// Ending the session costs a client that wakes up little: it redials by
+/// itself and is greeted with the whole cached state.
+pub(crate) const SEND_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The slowest link a large message is still allowed to cross, in bytes a
+/// second: 8 KiB/s, 64 kbit/s. A picture (SSTV, WEFAX, RIFP, the picture
+/// store's files) goes out as one message of up to several megabytes, and on
+/// a slow link whose socket is already full of spectrum and audio, just
+/// handing it to the kernel can take minutes. Without this a session that is
+/// working would be cut off in the middle of a picture, and lose it.
+const SLOWEST_LINK_BPS: u64 = 8 * 1024;
+
+/// How long one message may take to write: [`SEND_TIMEOUT`], plus the time
+/// its size needs at [`SLOWEST_LINK_BPS`].
+fn send_timeout(m: &Message) -> Duration {
+    let len = match m {
+        Message::Binary(b) => b.len(),
+        Message::Text(t) => t.len(),
+        _ => 0,
+    } as u64;
+    SEND_TIMEOUT + Duration::from_secs(len / SLOWEST_LINK_BPS)
+}
+
+/// Writes one message to the client. `false` means the session is over:
+/// either the socket failed, or the client has not taken this message within
+/// [`send_timeout`].
+async fn send_within<S>(ws_tx: &mut S, m: Message, radio: u32) -> bool
+where
+    S: futures_util::Sink<Message> + Unpin,
+{
+    let limit = send_timeout(&m);
+    match tokio::time::timeout(limit, ws_tx.send(m)).await {
+        Ok(Ok(())) => true,
+        Ok(Err(_)) => false,
+        Err(_) => {
+            warn!(radio, "client has not read its socket for {limit:?}; ending the session");
+            false
+        }
+    }
 }
 
 async fn session(
@@ -206,6 +267,7 @@ async fn run_session(
         vdl2_status,
         ais_status,
         sonde_status,
+        hfdl_status,
         drm,
         hd,
         relay,
@@ -231,11 +293,12 @@ async fn run_session(
             latest.ism_reports.clone(),
             latest.tci_spots.clone(),
             latest.freedv_stations.clone(),
-            latest.ism_status.clone(),
+            latest.ism_status_replay(),
             latest.adsb_status.clone(),
             latest.vdl2_status.clone(),
             latest.ais_status.clone(),
             latest.sonde_status.clone(),
+            latest.hfdl_status.clone(),
             latest.drm.clone(),
             latest.hd.clone(),
             latest.relay.clone(),
@@ -322,6 +385,12 @@ async fn run_session(
     if let Some(st) = sonde_status {
         let _ = socket.send(msg(&ServerMsg::SondeStatus(st))).await;
     }
+    // ...and the HFDL decoder's picture: whether it is running, the stations
+    // and the aircraft heard. A squitter comes only every ~32 s, so without it
+    // a client would read the panel as switched off.
+    if let Some(st) = hfdl_status {
+        let _ = socket.send(msg(&ServerMsg::HfdlStatus(st))).await;
+    }
     // And the transmit-image presets, for the same reason. The received
     // galleries are not replayed: a panel lists its store when it opens, which
     // is both authoritative and the only view that can be paged.
@@ -333,7 +402,7 @@ async fn run_session(
     // defaults for every server-side tab — and applying them would write those
     // defaults over the operator's real configuration.
     if let Some(s) = station {
-        let _ = socket.send(msg(&ServerMsg::StationConfig(s))).await;
+        let _ = socket.send(msg(&ServerMsg::StationConfig(crate::secrets::hide_station(s)))).await;
         let _ = socket.send(msg(&ServerMsg::TleSubStatus(tle_subs))).await;
     }
     // And which interface this machine has open, with every backend's settings.
@@ -341,7 +410,7 @@ async fn run_session(
     // come up on defaults, and the first thing touched there would write a
     // default sample rate and an empty device selection over the operator's.
     if let Some(r) = radio {
-        let _ = socket.send(msg(&ServerMsg::RadioConfig(r))).await;
+        let _ = socket.send(msg(&ServerMsg::RadioConfig(crate::secrets::hide_radio(r)))).await;
     }
     // The satellite lock is a condition too: a client attaching mid-pass has
     // to see it immediately, and must not offer to start one that is running.
@@ -397,15 +466,15 @@ async fn run_session(
                         // sitting in the reliable lane, and the client would
                         // never hear why it was let go.
                         while let Ok(m) = rel_rx.try_recv() {
-                            if ws_tx.send(msg(&m)).await.is_err() { break; }
+                            if !send_within(&mut ws_tx, msg(&m), shared.id).await { break; }
                         }
                         break;
                     };
-                    if ws_tx.send(msg(&m)).await.is_err() { break; }
+                    if !send_within(&mut ws_tx, msg(&m), shared.id).await { break; }
                 }
                 m = rel_rx.recv() => {
                     let Some(m) = m else { break };
-                    if ws_tx.send(msg(&m)).await.is_err() { break; }
+                    if !send_within(&mut ws_tx, msg(&m), shared.id).await { break; }
                 }
                 changed = wide_rx.changed() => {
                     if changed.is_err() { break; }
@@ -413,7 +482,7 @@ async fn run_session(
                     if let Some(f) = frame {
                         if f.seq != last_wide_seq {
                             last_wide_seq = f.seq;
-                            if ws_tx.send(msg(&ServerMsg::WideSpectrum(f))).await.is_err() { break; }
+                            if !send_within(&mut ws_tx, msg(&ServerMsg::WideSpectrum(f)), shared.id).await { break; }
                         }
                     }
                 }
@@ -423,7 +492,7 @@ async fn run_session(
                     if let Some(f) = frame {
                         if f.seq != last_spectrum_seq {
                             last_spectrum_seq = f.seq;
-                            if ws_tx.send(msg(&ServerMsg::Spectrum(f))).await.is_err() { break; }
+                            if !send_within(&mut ws_tx, msg(&ServerMsg::Spectrum(f)), shared.id).await { break; }
                         }
                     }
                 }
@@ -444,7 +513,20 @@ async fn run_session(
             };
             match decode::<ClientMsg>(&bytes) {
                 Ok(ClientMsg::Command(cmd)) => {
-                    let _ = shared.cmd_tx.send(cmd);
+                    let (cmd, refused) = {
+                        let latest = shared.latest.lock().unwrap();
+                        crate::remote_policy::admit(cmd, &latest)
+                    };
+                    if let Some(cmd) = cmd {
+                        let _ = shared.cmd_tx.send(cmd);
+                    }
+                    // To this client alone: it is the one that asked.
+                    if let Some(why) = refused {
+                        warn!(radio = shared.id, "remote command limited: {why}");
+                        if let Some(s) = shared.session.lock().unwrap().as_ref() {
+                            let _ = s.reliable.try_send(ServerMsg::Notice(Some(why)));
+                        }
+                    }
                 }
                 Ok(ClientMsg::MicFrame { payload, .. }) => {
                     let n = match tx_codec {
@@ -484,7 +566,13 @@ async fn run_session(
                 // for as long as the hardware takes, and the engine thread is
                 // the one carrying the radio. Its own worker answers, in the
                 // order these arrive — see `crate::probe`.
-                Ok(ClientMsg::Probe(req)) => crate::probe::ask(shared, req),
+                Ok(ClientMsg::Probe(mut req)) => {
+                    {
+                        let latest = shared.latest.lock().unwrap();
+                        crate::secrets::restore_probe(&mut req, latest.radio.as_deref());
+                    }
+                    crate::probe::ask(shared, req)
+                }
                 // The station's roster, not this radio's engine. Answered here
                 // rather than forwarded: a command goes to *a* radio, and how
                 // many radios there are belongs to the station.
@@ -541,5 +629,73 @@ async fn run_session(
     tokio::select! {
         _ = sender => {}
         _ = receiver => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+
+    /// A socket whose peer has stopped reading: the write never completes and
+    /// never fails, which is what a sleeping browser tab looks like from here.
+    struct Stalled;
+
+    impl futures_util::Sink<Message> for Stalled {
+        type Error = ();
+        fn poll_ready(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), ()>> {
+            Poll::Pending
+        }
+        fn start_send(self: Pin<&mut Self>, _: Message) -> Result<(), ()> {
+            Ok(())
+        }
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), ()>> {
+            Poll::Pending
+        }
+        fn poll_close(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), ()>> {
+            Poll::Pending
+        }
+    }
+
+    fn frame() -> Message {
+        Message::Binary(vec![0u8; 16].into())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_that_stops_reading_ends_the_session() {
+        let start = tokio::time::Instant::now();
+        assert!(!send_within(&mut Stalled, frame(), 1).await);
+        assert_eq!(start.elapsed(), SEND_TIMEOUT);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_large_message_gets_time_for_a_slow_link() {
+        // A 2 MB picture: 20 s plus 256 s at 64 kbit/s.
+        let picture = Message::Binary(vec![0u8; 2 * 1024 * 1024].into());
+        assert_eq!(send_timeout(&picture), Duration::from_secs(20 + 256));
+        let start = tokio::time::Instant::now();
+        assert!(!send_within(&mut Stalled, picture, 1).await);
+        assert_eq!(start.elapsed(), Duration::from_secs(276));
+        // ...while anything up to 8 KiB keeps the plain allowance.
+        assert_eq!(send_timeout(&frame()), SEND_TIMEOUT);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_that_reads_keeps_it() {
+        let mut sink = futures_util::sink::drain();
+        let start = tokio::time::Instant::now();
+        for _ in 0..100 {
+            assert!(send_within(&mut sink, frame(), 1).await);
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_write_ends_it_at_once() {
+        let mut sink = futures_util::sink::drain()
+            .sink_map_err(|_| ())
+            .with(|_: Message| futures_util::future::ready(Err::<Message, ()>(())));
+        assert!(!send_within(&mut sink, frame(), 1).await);
     }
 }

@@ -45,6 +45,55 @@ const SIGN_IN_BUDGET: Duration = Duration::from_secs(300);
 /// ever.
 const MAX_ATTEMPTS: usize = 12;
 
+/// Why a server reachable from the network turned a connection away when it
+/// has no password to ask for.
+const NO_PASSWORD_SET: &str =
+    "this station listens on the network and has no remote-access password set";
+
+/// Turn away a browser connection the station cannot tell from a foreign web
+/// page, while it asks for no password. `None` lets it through.
+///
+/// With a password the sign-in is the protection — a page from elsewhere does
+/// not have it, and the station's cookie is `SameSite=Strict` — so nothing is
+/// checked here, and a reverse proxy that rewrites `Host` keeps working. Without
+/// one the station listens on loopback only ([`crate::ServerError::OpenToNetwork`]),
+/// but any page open in a browser on this machine can still dial
+/// `ws://localhost:4950` and would be handed the radio, and the station's
+/// configuration with it. So then the request must name loopback as its host —
+/// a foreign name that resolves here is DNS rebinding — and a browser's `Origin`,
+/// when there is one, must be a page served from loopback too. A native client
+/// sends no `Origin` and is let through.
+pub(crate) fn refuse_foreign_page(
+    headers: &axum::http::HeaderMap,
+    gate: &AuthGate,
+) -> Option<axum::response::Response> {
+    use axum::http::header::{HOST, ORIGIN};
+    use axum::response::IntoResponse;
+    if !gate.open_without_sign_in() {
+        return None;
+    }
+    let text = |name| headers.get(name).map(|v| v.to_str().unwrap_or(""));
+    let host_ok = text(HOST).is_none_or(sdroxide_types::is_loopback_host);
+    let origin_ok = text(ORIGIN).is_none_or(sdroxide_types::is_loopback_origin);
+    if host_ok && origin_ok {
+        return None;
+    }
+    warn!(
+        host = text(HOST).unwrap_or(""),
+        origin = text(ORIGIN).unwrap_or(""),
+        "refused a WebSocket from a page not served by this machine; the station has no \
+         password, so only pages on loopback may connect"
+    );
+    Some(
+        (
+            axum::http::StatusCode::FORBIDDEN,
+            "this station has no remote-access password, so it accepts browser connections \
+             only from pages served by this machine",
+        )
+            .into_response(),
+    )
+}
+
 /// What a check came back with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Verdict {
@@ -64,14 +113,25 @@ pub(crate) struct AuthGate {
     /// changes their password expects the change to hold without restarting
     /// the server and dropping whoever is on it.
     access: Option<AccessFn>,
+    /// Whether the server listens beyond this machine. Such a server was
+    /// refused at startup unless a password was set; this keeps it refusing
+    /// if the password is taken away while it runs, since the credentials are
+    /// re-read for every connection.
+    reachable: bool,
     /// Both the "one at a time" lock and, inside it, the instant before which
     /// nothing may be judged. `None` means the door is open now.
     turnstile: Mutex<Option<Instant>>,
 }
 
 impl AuthGate {
-    pub(crate) fn new(access: Option<AccessFn>) -> Self {
-        AuthGate { access, turnstile: Mutex::new(None) }
+    pub(crate) fn new(access: Option<AccessFn>, reachable: bool) -> Self {
+        AuthGate { access, reachable, turnstile: Mutex::new(None) }
+    }
+
+    /// Whether a connection that has given no credentials may go on: only on a
+    /// server that asks for none and cannot be reached from the network.
+    pub(crate) fn open_without_sign_in(&self) -> bool {
+        self.required().is_none() && !self.reachable
     }
 
     /// What this server demands right now, or `None` if it is open to anyone
@@ -96,7 +156,9 @@ impl AuthGate {
         // Re-read rather than reuse an earlier copy: the wait above may have
         // been three seconds long, and the operator may have spent them
         // changing the password.
-        let Some(want) = self.required() else { return Verdict::Ok };
+        let Some(want) = self.required() else {
+            return if self.reachable { Verdict::Wrong } else { Verdict::Ok };
+        };
         if want.accepts(username, password) {
             *door = None;
             Verdict::Ok
@@ -139,8 +201,19 @@ pub(crate) async fn challenge(
     // card on this connection is then not needed, and asking for it anyway
     // would be the bug the cookie exists to remove: a station of three radios
     // gives an answer here and then asks for the same answer on the next two.
-    if already || gate.required().is_none() {
+    if already || gate.open_without_sign_in() {
         return true;
+    }
+    if gate.required().is_none() {
+        // Reachable from the network, and the password has been removed since
+        // startup. Nothing to sign in with, so nobody gets in.
+        warn!(
+            "{}: refused — this server listens on the network and no remote-access password \
+             is set",
+            frames.what
+        );
+        let _ = socket.send(Message::Binary((frames.rejected)(NO_PASSWORD_SET).into())).await;
+        return false;
     }
     if socket.send(Message::Binary(frames.required.into())).await.is_err() {
         return false;
@@ -204,7 +277,7 @@ mod tests {
 
     fn gate(user: &str, pass: &str) -> AuthGate {
         let want = RemoteAccess { username: user.into(), password: pass.into() };
-        AuthGate::new(Some(Box::new(move || want.clone())))
+        AuthGate::new(Some(Box::new(move || want.clone())), false)
     }
 
     /// A server told nothing, and a server told empty strings, are both open —
@@ -213,6 +286,72 @@ mod tests {
     async fn a_server_with_no_credentials_challenges_nobody() {
         assert!(AuthGate::default().required().is_none());
         assert!(gate("", "").required().is_none());
+    }
+
+    /// Open without a sign-in only where the network cannot reach it: a server
+    /// on every interface whose password was removed while it ran lets nobody
+    /// in, not everybody.
+    #[tokio::test]
+    async fn a_reachable_server_with_no_password_lets_nobody_in() {
+        let local = AuthGate::new(Some(Box::new(RemoteAccess::default)), false);
+        assert!(local.open_without_sign_in());
+        assert_eq!(local.check("", "").await, Verdict::Ok);
+
+        let reachable = AuthGate::new(Some(Box::new(RemoteAccess::default)), true);
+        assert!(!reachable.open_without_sign_in());
+        assert_eq!(reachable.check("", "").await, Verdict::Wrong);
+
+        let protected = AuthGate::new(
+            Some(Box::new(|| RemoteAccess { username: String::new(), password: "pw".into() })),
+            true,
+        );
+        assert!(!protected.open_without_sign_in());
+    }
+
+    /// A station with no password takes browser connections only from pages
+    /// on this machine; one with a password leaves that to the sign-in.
+    #[test]
+    fn a_page_from_elsewhere_is_refused_only_while_there_is_no_password() {
+        use axum::http::{HeaderMap, HeaderValue};
+        fn headers(host: Option<&'static str>, origin: Option<&'static str>) -> HeaderMap {
+            let mut h = HeaderMap::new();
+            if let Some(v) = host {
+                h.insert("host", HeaderValue::from_static(v));
+            }
+            if let Some(v) = origin {
+                h.insert("origin", HeaderValue::from_static(v));
+            }
+            h
+        }
+        let open = AuthGate::new(Some(Box::new(RemoteAccess::default)), false);
+        let protected = gate("", "pw");
+
+        for (host, origin) in [
+            (Some("localhost:4950"), None),
+            (Some("127.0.0.1:4950"), Some("http://127.0.0.1:4950")),
+            (Some("[::1]:4950"), Some("http://localhost:4950")),
+        ] {
+            assert!(
+                refuse_foreign_page(&headers(host, origin), &open).is_none(),
+                "{host:?} {origin:?}"
+            );
+        }
+        for (host, origin) in [
+            // A drive-by: some site's page dialling the station on loopback.
+            (Some("localhost:4950"), Some("https://evil.example")),
+            (Some("127.0.0.1:4950"), Some("null")),
+            // DNS rebinding: the page's own name, pointed at this machine.
+            (Some("evil.example:4950"), Some("http://evil.example:4950")),
+            (Some("evil.example:4950"), None),
+        ] {
+            let no = refuse_foreign_page(&headers(host, origin), &open);
+            assert_eq!(
+                no.map(|r| r.status()),
+                Some(axum::http::StatusCode::FORBIDDEN),
+                "{host:?} {origin:?}"
+            );
+            assert!(refuse_foreign_page(&headers(host, origin), &protected).is_none());
+        }
     }
 
     #[tokio::test]
@@ -275,7 +414,7 @@ mod tests {
             password: "hunter2".into(),
         }));
         let seen = std::sync::Arc::clone(&live);
-        let g = AuthGate::new(Some(Box::new(move || seen.lock().unwrap().clone())));
+        let g = AuthGate::new(Some(Box::new(move || seen.lock().unwrap().clone())), false);
 
         assert_eq!(g.check("oe1test", "hunter2").await, Verdict::Ok);
         live.lock().unwrap().password = "correct-horse".into();

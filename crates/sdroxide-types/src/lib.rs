@@ -91,7 +91,10 @@ mod wsjtx;
 mod wspr;
 mod wxsat;
 
-pub use access::{AUTH_BUSY, AUTH_REFUSED, AuthPhase, RemoteAccess, RemoteServer, is_auth_busy};
+pub use access::{
+    AUTH_BUSY, AUTH_REFUSED, AuthPhase, RemoteAccess, RemoteServer, is_auth_busy, is_loopback_host,
+    is_loopback_origin,
+};
 pub use adsb::{
     ADSB_DROP_LIST_S, ADSB_DROP_MAP_S, ADSB_FREQ_HZ, ADSB_GOOD_RATE_HZ, ADSB_HISTORY_POINTS,
     ADSB_MAX_AIRCRAFT, ADSB_MAX_RATE_HZ, ADSB_MIN_RATE_HZ, ADSB_POSITION_RATE_HZ, ADSB_RX_WINDOW_S,
@@ -195,10 +198,11 @@ pub use input::{
     Tmate2Settings, Tmate2TxReadout, WheelAction, WheelSettings,
 };
 pub use ism::{
-    ISM_MAX_DEVICES_DEFAULT, ISM_THRESHOLD_DB_DEFAULT, IsmBurstClass, IsmChannelStatus, IsmFamily,
-    IsmProtocol, IsmQuantity, IsmReading, IsmReport, IsmSettings, IsmStatus, RTL433_BAND_LABELS,
-    RTL433_BANDS_DEFAULT, RTL433_BANDWIDTH_AUTO, RTL433_BANDWIDTH_MIN_HZ, RTL433_BANDWIDTHS,
-    Rtl433Settings, Rtl433Status,
+    ISM_MAX_DEVICES_DEFAULT, ISM_THRESHOLD_DB_DEFAULT, IsmBurst, IsmBurstClass, IsmCandidate,
+    IsmChannelStatus, IsmFamily, IsmLedger, IsmProtocol, IsmQuantity, IsmReading, IsmReport,
+    IsmSettings, IsmSource, IsmStatus, RTL433_BAND_LABELS, RTL433_BANDS_DEFAULT,
+    RTL433_BANDWIDTH_AUTO, RTL433_BANDWIDTH_MIN_HZ, RTL433_BANDWIDTHS, RTL433_BURST_SNR_DEFAULT_DB,
+    RTL433_BURST_SNR_RANGE_DB, Rtl433Settings, Rtl433Status,
 };
 pub use js8::{
     HB_BAND_HI_HZ, HB_BAND_LO_HZ, HB_SLOT_HZ, JS8_AUTO_REPEAT_MAX, JS8_AUTO_RULES_MAX,
@@ -299,7 +303,10 @@ pub use satcfg::{
 pub use satlock::{
     C_KM_S, SatLockConfig, SatPass, SatTrackStatus, SatUplink, doppler_rx_hz, doppler_tx_hz,
 };
-pub use scanner::{SCAN_STEPS_HZ, ScanKind, ScanResume, ScanState, ScannerConfig};
+pub use scanner::{
+    PANO_FRAMES_DEFAULT, PANO_FRAMES_RANGE, PANO_SETTLE_DEFAULT_MS, PANO_SETTLE_RANGE_MS,
+    SCAN_STEPS_HZ, ScanKind, ScanResume, ScanState, ScannerConfig, pano_floor_spread_db,
+};
 pub use skimmer::{
     CW_SLOT_CHOICES, CW_SLOTS_DEFAULT, CwEngine, SMALL_MACHINE_CORES, SkimmerKind, SkimmerSettings,
     SkimmerSpot,
@@ -319,16 +326,15 @@ pub use speech::{
 pub use spot::{Spot, SpotKind, TCI_SPOT_LIFETIME_SECS};
 pub use sstv::{SstvMode, SstvStatus};
 pub use state::{
-    AtuCommandError, AtuState, AtuStatus, CESSB_MAX_DB, FM_DECRACKLE_DEFAULT_DIP,
+    AtuCommandError, AtuState, AtuStatus, CESSB_MAX_DB, CwPeak, FM_DECRACKLE_DEFAULT_DIP,
     FM_DECRACKLE_DIP_RANGE, MAX_DECIMATION, MAX_MANUAL_GAIN_DB, MIN_DECIMATED_RATE_HZ, OffsetState,
-    RadioState, RxId, RxState, SAM_MEM_BOOST_RANGE, SAM_MEM_DEFAULT_BOOST, SAM_MRC_DEFAULT_TAU_S,
-    SAM_MRC_TAU_CHOICES_S, SK_FILTER_BOOST_RANGE_DB, SK_FILTER_CLOSE_RANGE_S,
-    SK_FILTER_DEFAULT_AFTER_NR, SK_FILTER_DEFAULT_BOOST_DB, SK_FILTER_DEFAULT_CLOSE_S,
-    SK_FILTER_DEFAULT_OPEN_S, SK_FILTER_DEFAULT_TAU_S, SK_FILTER_DEFAULT_WIDTH,
-    SK_FILTER_MAX_WIDTH, SK_FILTER_OPEN_RANGE_S, SK_FILTER_TAU_RANGE_S, SQUELCH_CLOSED_DB,
-    SQUELCH_OPEN_DB, SWR_LIMIT_MAX, SWR_LIMIT_MIN, SWR_TUNE_LIMIT_SCALE, SamSideband, TxState, Vfo,
-    ZOOM_LANE_MARGIN, max_decimation, panadapter_fft_ceiling, sam_mrc_tau_snap, swr_tune_limit,
-    zoom_lane_decimation,
+    RadioState, RxId, RxState, SAM_MRC_DEFAULT_TAU_S, SAM_MRC_TAU_CHOICES_S,
+    SK_FILTER_BOOST_RANGE_DB, SK_FILTER_CLOSE_RANGE_S, SK_FILTER_DEFAULT_AFTER_NR,
+    SK_FILTER_DEFAULT_BOOST_DB, SK_FILTER_DEFAULT_CLOSE_S, SK_FILTER_DEFAULT_OPEN_S,
+    SK_FILTER_DEFAULT_TAU_S, SK_FILTER_DEFAULT_WIDTH, SK_FILTER_MAX_WIDTH, SK_FILTER_OPEN_RANGE_S,
+    SK_FILTER_TAU_RANGE_S, SQUELCH_CLOSED_DB, SQUELCH_OPEN_DB, SWR_LIMIT_MAX, SWR_LIMIT_MIN,
+    SWR_TUNE_LIMIT_SCALE, SamSideband, TxState, Vfo, ZOOM_LANE_MARGIN, max_decimation,
+    panadapter_fft_ceiling, sam_mrc_tau_snap, swr_tune_limit, zoom_lane_decimation,
 };
 pub use station::StationConfig;
 pub use tciserver::TciServerConfig;

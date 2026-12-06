@@ -2078,9 +2078,6 @@ topbar-show-docked-band-selector = De vastgezette bandkiezer tonen
 topbar-dock = VASTZETTEN
 topbar-keep-band-mode-selector-open = De band- en modus-kiezer naast de waterval open houden, in plaats van dit venster elke keer te sluiten
 topbar-band-mode = BAND & MODUS
-topbar-hide-band-chip-brings-back = Verbergen — het bandkaartje haalt hem terug
-topbar-undock = LOSMAKEN
-topbar-return-selector-top-bar-popup = De kiezer terugzetten in het pop-upvenster van de bovenbalk
 topbar-dec-off = DEC uit
 topbar-vol = Vol
 topbar-counted-steps-not-decibels-what =
@@ -3999,8 +3996,8 @@ logbook-no-qsos-yet-run-ft8 = nog geen QSO's — draai FT8/FT4 of voeg een handm
 scanner-scanner = Scanner
 scanner-work-through-stored-memory-channels = De opgeslagen geheugenkanalen doorlopen
 scanner-work-through-slice-band-channel = Een stuk van een band doorlopen op een kanaalraster
-scanner-sweep-range-into-panorama = Een bereik zonder stoppen tot een panorama doorlopen
-scanner-panorama-hint = Doorloopt zonder stoppen; elke volledige sweep is een rij in de volbandstrook (WIDE).
+scanner-sweep-range-into-panorama = Een bereik tot een panorama doorlopen, zonder bij stations te stoppen
+scanner-panorama-hint = Stopt bij geen enkel station; elke volledige sweep, met beide blikken, is een rij in de volbandstrook (WIDE), gevolgd door de ingestelde pauze.
 scanner-stop = STOP
 scanner-start = START
 scanner-band = Band
@@ -4485,10 +4482,6 @@ ism-waiting-decoder = wachten op de decoder…
 ism-where-decoder-actually-listening-follows = Waar de decoder werkelijk luistert. Dit volgt het hardwarecentrum van de ontvanger, niet de VFO — op een breedband-front-end kunnen de twee ver uit elkaar liggen, en het is het venster dat bepaalt welke kanalen bereikbaar zijn.
 ism-transmissions-gate-opened-how-many = Zendingen waarop de poort openging, en hoeveel er een geldig frame opleverden. Veel bursts en geen decoderingen betekent dat de band bezet is met apparaten die sdroxide nog niet kan lezen. Helemaal niets betekent dat niets de drempel bereikt — verlaag hem, of controleer of de dial op de band staat.
 ism-nothing-heard-yet = nog niets gehoord
-ism-click-tune-receiver =
-    {""}
-
-    Klik om de ontvanger erop af te stemmen
 
 ## app (src/app/mod.rs)
 
@@ -4893,7 +4886,6 @@ ais-row-signal = signaal
 ais-row-type = type
 ais-row-position = positie
 ais-row-messages = berichten
-ism-off = UIT
 textmodem-frequency-shifted = frequentieverschoven
 winlink-to-heading = AAN
 
@@ -6191,3 +6183,23 @@ settings-radio-perseus-below-1-5-mhz = Alleen ontvangst. Onder 1,5 MHz wordt het
 settings-radio-dither-hover = Hardware-dithering in de ADC: een beetje ruis erbij zodat de laagste bits lineair blijven. Uit voor een stille band, aan voor een schonere meting.
 
 settings-radio-preamp-hover = De voorversterker van de ADC — de tweede versterkertrap van de ontvanger, ongeveer 10 dB. Uit tenzij een stille band hem nodig heeft: hij tilt de ruisvloer mee met het signaal.
+
+topbar-changed-cw-peak = CW-piek
+
+topbar-caption-cw-peak = CW-piek
+
+topbar-apf-width = breedte
+
+topbar-apf-gain = versterking
+
+topbar-apf-off-hover = CW-piekfilter (APF) — tilt het signaal op de CW-toonhoogte boven de ruis en de buren uit. Klik om te openen
+
+topbar-apf-on-hover = CW-piekfilter: { $width } Hz breed, tilt de toonhoogte { $gain } dB op. Klik voor de instellingen
+
+topbar-apf-hint = Gecentreerd op de CW-toonhoogte en volgt die. Vóór de AGC; de decoders horen het signaal nog zoals het binnenkwam.
+
+topbar-apf-rig-audio-hover = CW-piekfilter — niet op deze radio: wat u hoort is de eigen audio van het toestel, en het filter werkt op hier gedemoduleerde audio
+
+topbar-apf-on = aan
+
+topbar-apf-remembered = Onthouden voor { $mode } — elke modus houdt zijn eigen instelling.

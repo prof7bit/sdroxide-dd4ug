@@ -390,7 +390,9 @@ popup with three sections:
   own `6M 4M 2M 1.25M 70CM 33CM 23CM 13CM 9CM 6CM GEN`, every button the same
   width. Each
   band remembers your last frequency, mode, and filter — up to three of them,
-  a stack. Pressing the button of the band you are already on stores where you
+  a stack — and the repeater setup (shift, tone, burst) that went with each, so
+  a 2 m repeater place brings its tone back and the SSB place beside it sends
+  none. Pressing the button of the band you are already on stores where you
   are into the entry you are on and steps to the next one, so a few presses go
   round the stack and come back to exactly where you left. While the stack has
   fewer than three, the place you tuned away from stays as well, so tuning about
@@ -420,13 +422,47 @@ popup with three sections:
 
   | Tab | Modes |
   |---|---|
-  | **Voice** | LSB, USB, CW, AM, SAM, NFM, DSB, ISB, RADE |
+  | **Voice** | LSB, USB, CW, AM, SAM, SAM-MRC, NFM, DSB, ISB, RADE |
   | **Broadcast** | WFM, DRM, HD RADIO, SPEC |
   | **Keyboard** | PSK, RTTY, RTTY-FM, OLIVIA, CONTESTIA, THOR, DOMINOEX, MFSK, MT63, FSQ, JTTY, HELL, ATCHAT |
   | **Weak signal** | FT8, FT4, FT2, JS8, WSPR, PI4, FST4, Q65, JT65, JT9, MSK144, FSK441 |
   | **Image** | SSTV, SSTV-FM, RIFP, RFPAINT |
   | **Data** | DIGU, DIGL, PACKET, PACKET-HF, APRS, MERCURY, DATA2G |
   | **Utility** | *Aviation* (ADS-B, VDL2, ACARS, HFDL), *Sea* (AIS, NAVTEX, WEFAX) and *Probes* (ISM, RADIOSONDES, SAT, WEATHER SATELLITES, QO-100), whose chips open their windows directly |
+
+  **SAM-MRC**, the chip behind **SAM** on the **Voice** tab, is SAM with
+  MRC on. MRC stands for maximal-ratio combining, a diversity
+  combiner from the literature: Kahn (1954) weighted each receiving branch
+  by its signal-to-noise ratio, and Brennan (1959) gave the method its
+  name and compared it with the other linear combiners. SAM-MRC takes an
+  AM signal's two sidebands as the two branches and combines them
+  frequency by frequency, measures the noise of each sideband separately
+  and takes that noise out again behind the combination.
+  (L. R. Kahn, "Ratio squarer", *Proc. IRE* 42, 1704, 1954.
+  D. G. Brennan, "Linear diversity combining techniques", *Proc. IRE* 47,
+  1075–1102, 1959.) Classic SAM weighs
+  both sidebands equally. MRC works against the
+  fading of a skywave AM station.
+  Two paths a millisecond apart turn the channel into a comb of notches
+  that drifts across the signal: a notch on the carrier makes plain AM
+  distort, and a notch on one sideband takes out that audio frequency on
+  that side only. MRC combines the upper and lower sideband frequency by
+  frequency, each in proportion to how well it came through
+  (maximal-ratio combining, averaged over 0.2 s), so where one sideband is
+  in a notch the other carries that frequency; on a channel without
+  fading it sounds like classic SAM. It measures the noise of each
+  sideband separately, and keeps it right while a fade moves through, so
+  a neighbour that splashes into one side is
+  weighted out instead of steering the combination (for the first three
+  seconds after switching it assumes both sides equally noisy), and takes
+  that noise out of the combined sidebands. Because the noise is measured
+  rather than guessed from pauses, this works on music, which has none.
+  The carrier loop steers in proportion to the carrier's level, so it
+  stays on frequency while the carrier is faded. MRC delays the audio by
+  about 27 ms.
+  **SAM** is classic SAM and **SAM-MRC** SAM with MRC; the band/mode chip
+  reads `SAM-MRC` while it runs. Both share SAM's passband, AGC and band
+  stack.
 
   On a radio that can transmit, a bar down the left edge of each mode chip says
   whether that mode does: a solid **red** bar for a mode that transmits, three
@@ -439,9 +475,11 @@ popup with three sections:
 
 On a desktop or tablet layout the popup carries a **DOCK** chip. It moves the
 selector into a resizable column beside the waterfall so it stays open while you
-tune, instead of closing after every choice. **UNDOCK** in the column's header
-returns it to the popup, and **×** hides the column — the Band / Mode button then
-shows and hides it. The column is 180 to 320 points wide and always leaves the
+tune, instead of closing after every choice. The column's header has two
+buttons: **↗** takes the selector out to a window of its own, and **×** closes
+the column — the Band / Mode button then opens the popup again, whose **DOCK**
+brings the column back. A narrow column shortens its title rather than run it
+under the buttons. The column is 180 to 320 points wide and always leaves the
 waterfall at least 600, so docking needs a window of about 780 points or more,
 and never happens on a phone layout. In a narrower window the column is hidden
 and the Band / Mode button opens the popup again; widen the window and the
@@ -740,9 +778,19 @@ menu. Ordinary dragging and keyboard adjustment still work.
   **SAM**, **WFM** or **DRM**: on broadcast audio the sustained notes of the
   programme are exactly what it cancels, so it took the station away with the
   whistle (issue #434).
+- **APF** (CW only) — the CW peak filter: a narrow peak centred on the CW
+  pitch, which lifts the signal you are copying above the noise and the stations
+  beside it. It follows the pitch, so moving the pitch moves the peak. Click the
+  chip for its switch, its **width** (20–200 Hz) and its **lift** (1–20 dB); it
+  sits ahead of the AGC, so a large lift is levelled rather than played louder,
+  and the decoders still hear the signal as it arrived. Remembered for CW like
+  the other per-mode settings. To take it out of the audio, untick it — nothing
+  else changes. Greyed on a radio whose own audio you hear (a rig on a sound
+  card, or a transceiver beside a panadapter receiver): the filter works on the
+  audio demodulated here, so there it could not act.
 - **NR** — noise reduction on the audio, with six selectable engines. The button
   always reads just `NR` and lights when anything in its picker works on the
-  audio — an engine, **HUM** or **SK**, **DECRACKLE** in NFM, **MRC** in SAM — that
+  audio — an engine, **HUM** or **SK**, **DECRACKLE** in NFM — that
   is all it tells you, and it never changes width under the buttons beside it.
   Click it for a picker with an **Engine** row and a **Strength** row, which is
   where you both read back what is running and change it, so any setting is two
@@ -849,34 +897,6 @@ menu. Ordinary dragging and keyboard adjustment still work.
     slider is the **sensitivity**, 0.1 to 0.6: how deep the magnitude must dip,
     as a share of its mean, for a jump to count as a slip; 0.2 is the start,
     higher repairs more. All three are remembered for NFM.
-  - **SAM** (SAM only, greyed out in other modes) — a row of its own with
-    one switch, **MRC**, and one rail, **Grad**. With MRC off the detector
-    is classic SAM, both sidebands with equal weight. MRC works against the
-    fading of a skywave AM station.
-    Two paths a millisecond apart turn the channel into a comb of notches
-    that drifts across the signal: a notch on the carrier makes plain AM
-    distort, and a notch on one sideband takes out that audio frequency on
-    that side only. MRC combines the upper and lower sideband frequency by
-    frequency, each in proportion to how well it came through
-    (maximal-ratio combining, averaged over 0.2 s), so where one sideband is
-    in a notch the other carries that frequency; on a channel without
-    fading it sounds like classic SAM. It measures the noise of each
-    sideband separately, so a neighbour that splashes into one side is
-    weighted out instead of steering the combination (for the first three
-    seconds after switching it assumes both sides equally noisy), and takes
-    that noise out of the combined sidebands. Because the noise is measured
-    rather than guessed from pauses, this works on music, which has none.
-    The carrier loop steers in proportion to the carrier's level, so it
-    stays on frequency while the carrier is faded. MRC delays the audio by
-    about 27 ms.
-    **Grad** (0–1) adds a pattern memory for music: where both sidebands
-    fade at once, the gap is filled from moments of the last few seconds
-    that sounded alike, or with what followed a similar moment a beat or so
-    earlier. A fill dies away like a reverberation and never holds more
-    energy than the sound before the gap. At 0 the memory is off and MRC
-    runs without it; above 0 it adds half a second of delay. Speech has no
-    repetitions to draw on and is spared on its own. MRC is remembered for
-    SAM; Grad is not.
 
 - **BIN** (CW and SSB) — **binaural** audio: the receive passband spread across
   the two ears, so that a signal's *pitch* becomes a *direction*. Whatever sits
@@ -1117,6 +1137,15 @@ socket, no receive aerial and no remote power never sees it.
   *changing your mind*, and the band memory is what saves you from having to.
   It appears only where there is a choice of sockets: an IC-7300MK2 has one,
   and shows **RX ANT** alone.
+  Whenever an HL2IOBoard is detected on a Hermes-Lite 2, a fixed-width chip
+  cycles through
+  **ANT** (the radio's own input), **AuxRF** (the IO board input), and **AuxRF+PS**
+  (J9 with PureSignal on transmit). Hover for the full input names.
+- **PA** — the Hermes-Lite 2's onboard power amplifier: click to toggle,
+  blue while enabled and unlit while disabled. The choice is remembered per band.
+  On the desktop strip, the antenna and PA controls stay beside RX where space
+  permits; TX may appear earlier in the strip to keep their position steady
+  across modes without adding a row.
 - **RX ANT** — the radio's separate *receiving* antenna, switched into the
   receive path or out of it, lit while it is in. Not a choice of socket: it is
   an extra input — a loop, a beverage, a preamplifier — and the aerial on the
@@ -1158,8 +1187,8 @@ The settings in this box are a matter of taste, but not the same taste in every
 mode: a little noise reduction helps a weak SSB voice and only gets in the way
 of an FT8 decoder, and a slow AGC is kinder to a signal sitting in the noise
 than the fast one that sounds right on a strong local. So each mode carries a
-set of starting values for **AGC**, **Man**, **SQL**, **NR**, **ANC**, **BIN**
-and WFM's **ST**, and for the NR menu's filters (**HUM**, the **SK** post-filter
+set of starting values for **AGC**, **Man**, **SQL**, **NR**, **ANC**, **BIN**,
+CW's **APF** and WFM's **ST**, and for the NR menu's filters (**HUM**, the **SK** post-filter
 with its τ, width and place, NFM's **FM-DECRACKLE**, SAM's sidebands), and selecting a mode — here, or on a CAT rig's own controls —
 lays its own on the receiver.
 
@@ -1256,9 +1285,8 @@ them all at once.
   - **LABELS** — the master switch for every label on the waterfall (lit
     while on). Off, there are none at all — the spot labels (broadcast, DX
     cluster, POTA, SOTA, PSK Reporter, FreeDV) and the decoded calls — and the
-    switches that refine them grey out: **BY S/N**, **WITH PEAKS** and
-    **IGNORE FLANKS** beside it in the same row, **S/N MIN** and **DECODE
-    LABELS** under it. Which kinds are shown is still chosen in the **SPOTS**
+    switches that refine them grey out: **BY S/N** beside it in the same row,
+    **S/N MIN** and **DECODE LABELS** under it. Which kinds are shown is still chosen in the **SPOTS**
     window, and that choice is kept; the spot lists and the maps are not
     touched.
   - **BY S/N** (LABELS BY S/N) — on its own switch (the S/N mean runs for it whether
@@ -1275,27 +1303,27 @@ them all at once.
     fax, DRM and the rest the broadcast list leaves out, from the season file
     the schedule download keeps) and, once imported, Aoki's list — each
     transmission on the air now with no other candidate within 3 kHz. Only
-    those that come in get a label; catalogue candidates of AM and CW stations
-    always have to pass the **WITH PEAKS** test, whether it is on or not, since
-    a listed transmission is a guess until a peak of its own shows it is
-    there. Greyed while S/N is off.
+    those that come in get a label. Two more tests always apply while BY S/N
+    is on:
+    - **Peak** — the label of an AM or CW station also needs a peak of its
+      own, its S/N at least 2 dB over the median of the band 0.6 to 2 kHz
+      either side of it. Height over the floor alone lets a broad hump
+      through — strong interference over part of the band, a station's
+      sideband — and with it every station listed there; a carrier of its own
+      stands out of its surroundings. SSB, DRM, FAX and the digital modes
+      spread over their channel and have no peak, so they are left to the
+      height test.
+    - **Flanks** — a station 15 dB or more over the noise keeps every other
+      label off ±10 kHz around it, its sidebands and splatter, unless that
+      label's own S/N is within 6 dB of the strong one — a station of its own.
+      The strong station keeps its label.
+
+    Greyed while S/N is off.
   - **S/N MIN** — the rail in the row under LABELS BY S/N: how far over the noise a
     frequency must stand on the S/N line for a label or a candidate, 0 to 6 dB,
     2 dB to start with. 2 dB is where a weak steady station such as the
     Shannon VOLMET stands once the line has averaged it; 0 dB shows whatever
     the line has not ruled out. Live while S/N is on.
-  - **WITH PEAKS** — beside LABELS BY S/N: the label of an AM or CW station also
-    needs a peak of its own, its S/N at least 3 dB over the median of the band
-    0.6 to 2 kHz either side of it. Height over the floor alone lets a broad
-    hump through — strong interference over part of the band, a station's
-    sideband — and with it every station listed there; a carrier of its own
-    stands out of its surroundings. SSB, DRM, FAX and the digital modes spread
-    over their channel and have no peak, so WITH PEAKS leaves them to the height
-    test. Off to start with.
-  - **IGNORE FLANKS** — beside WITH PEAKS: a station 15 dB or more over the noise keeps
-    every other label off ±10 kHz around it, its sidebands and splatter,
-    unless that label's own S/N is within 6 dB of the strong one — a station
-    of its own. Off to start with. The strong station keeps its label.
   - In the SPOTS window, **S/N** beside **IN VIEW** narrows what IN VIEW shows
     to the spots the S/N line sees a signal at: S/N MIN or more within 2 kHz
     of the spot's frequency. It works with IN VIEW only, because the line
@@ -1747,10 +1775,11 @@ Clicking the meter cycles its faces:
 - **S/N** — only in the cycle while the S/N guide has a mean to read (the **S/N** line on): the receive passband's power
   over the guide's noise floor, in dB — (S+N)/N, the same measure as the S/N
   line, averaged over the cells between the filter edges (the width of the
-  cursor on the panadapter). A bar from 0 to 40 dB, with the marker at the
+  cursor on the panadapter). A row of green LEDs from 0 to 40 dB, one per
+  dB where the meter is wide enough, with a lit line as the marker at the
   strongest cell in the middle of the passband (within a tenth of its width
   either side): a signal tuned into the centre of the filter puts the marker
-  up, one at the filter's edge raises only the bar. The chip reads both, the
+  up, one at the filter's edge lights only more LEDs. The chip reads both, the
   mean first and the marker's value after it (`S/N 26.5 · 31.0 dB`); the
   header names the middle value, the filter width and the frames behind the
   mean. Unlike the other
@@ -2294,8 +2323,8 @@ is transmitting. Three kinds:
 - **RANGE** — a slice of a band on a channel grid. Pick a **Band** from the
   list — every amateur band of your region plus the broadcast, CB and AM
   allocations — or give it a **From** and a **to** in MHz, a **Step** (5 / 6.25 / 8.33 / 10 / 12.5 / 25 kHz) and a mode.
-- **BUILD PANO** (PANO for short below) — a panorama: a range swept without
-  stopping. The chip says what it does, as the others say what they scan. Pick a **Band** or
+- **BUILD PANO** (PANO for short below) — a panorama: a range swept holding
+  on no station. The chip says what it does, as the others say what they scan. Pick a **Band** or
   give it a **From** and a **to** in MHz; nothing else applies, because it
   stops nowhere. A new range starts the panorama afresh; **CLR** does the same
   on the range it has, throwing the picture away. Its status line names the
@@ -2306,10 +2335,14 @@ is transmitting. Three kinds:
   range. Each finished sweep is one row of the **full-band strip** (**WIDE**),
   so a receiver that only sees a couple of megahertz at a time, an RTL-SDR for
   one, gets the same band-wide waterfall a direct-sampling receiver has.
-  The two times stand on top, since together they set how far apart the
+  The times stand on top, since together they set how far apart the
   strip's rows are. **Settles for** is how long each slice waits after
-  retuning before it is read: longer is a steadier picture and a slower
-  sweep. **Pause after each line** is how long the panorama waits after each
+  retuning, 300 ms by default; nothing of it is counted. **Frames per slice**
+  is how many transforms are then summed, each the same weight, 20 by
+  default: the floor's spread is shown beside it (about 4.3 dB / √n, ±1 dB at
+  20, ±0.5 dB at 64), and it no longer depends on the spectrum speed. A
+  slice takes the settle time plus its frames (20 frames of 16384 points at
+  6 Msps are 55 ms). **Pause after each line** is how long the panorama waits after each
   full sweep before it starts the next, 0 s by default: for a recording over
   hours, rows at a steady spacing you choose rather than as fast as the front
   end sweeps. The status line shows the sweep time and the pause beside it.
@@ -2330,17 +2363,19 @@ is transmitting. Three kinds:
   RTL-SDR needs direct sampling (its settings, *Auto* does it); a slice the
   front end cannot reach is drawn from its neighbours.
 
-  **Doppelblick: real stations, not the receiver's own.** Every other sweep
-  takes its slices from half a stride further on, so each frequency is seen
-  from two distances to the centre. A station stays at its frequency; what the
-  receiver makes of its own centre — DC residue, LO leakage, the mirror image
-  of a strong station, spurs — moves with the centre. After each pair of
-  sweeps every bin's odds of being real are updated (a Bayes log-odds, older
-  pairs counting less), and a peak taken for the receiver's own is lowered to
-  the noise floor around it before the strip, its S/N line and a recording
-  get the row. A signal that keyed up between the two looks counts for
-  neither. The first sweep is shown as it is; the cleaning starts with the
-  second. A range one slice covers has no second look.
+  **Doppelblick: real stations, not the receiver's own.** Every sweep takes
+  two looks: the plain slices and their twins from half a stride further on,
+  walked in one order, alternating, so each frequency is seen from two
+  distances to the centre a slice or two apart. A station stays at its
+  frequency; what the receiver makes of its own centre — DC residue, LO
+  leakage, the mirror image of a strong station, spurs — moves with the
+  centre. After each sweep every bin's odds of being real are updated (a
+  Bayes log-odds, older sweeps counting less); the row is the mean power of
+  the two looks, and a peak taken for the receiver's own is lowered to the
+  noise floor around it before the strip, its S/N line and a recording get
+  the row. A signal that keyed up between the two looks counts for neither.
+  A sweep has twice the slices of one look, and each row is a finished pair.
+  A range one slice covers has no second look.
 
   ![PANO on an RTL-SDR in direct sampling: 1–16 MHz as one strip, S/N line on](images/pano-rtlsdr-hf.jpg)
 
@@ -4631,6 +4666,8 @@ On the ground it draws:
 - **coastlines**, from a 1/23° land map — about five kilometres. The shore is
   placed *inside* a cell rather than snapped to the grid, so it stays a clean
   curve rather than a staircase however far you zoom in;
+- **shaded relief**, optional terrain shading from Natural Earth, brings out
+  mountain ranges while retaining the map's theme colours;
 - **international borders**, which is usually the fastest way to read where a
   station is — a prefix and a country outline answer the same question;
 - **rivers**, drawn brighter the bigger Natural Earth ranks each one, so the
@@ -7036,9 +7073,11 @@ sits next to distress traffic; an amateur transmitting on it would be putting
 out safety information nobody may act on. There is no transmit half of this
 panel and no callsign to set.
 
-**The channels.** The band buttons are the three services: **518 kHz**
-(international, always English), **490 kHz** (national language, so whatever
-your nearest coast station broadcasts in) and **4209.5 kHz** (tropical). What
+**The channels.** A row of chips under the message list's header picks the
+channel: **518 kHz** (international, always English), **490 kHz** (national
+language, so whatever your nearest coast station broadcasts in), **4209.5 kHz**
+(tropical), and the national channels **486 kHz** and **424 kHz** some
+administrations use. The chip of the channel the dial is on is lit. What
 they tune is 1.7 kHz *below* the channel, because the quoted frequency is the
 assigned one — the centre of the two tones — and a receiver in upper sideband
 has to sit below it to put them at 1615 and 1785 Hz. That arithmetic is done
@@ -8207,7 +8246,7 @@ with its readings in real units.
 That button turns green while the decoder is *running*, not while the window is
 open — like SAT and SCAN, because it is spending a receiver on your behalf
 whether or not you are watching. Closing the window therefore leaves it lit. The
-switch is **DECODING** inside the window itself.
+switch is **DECODE** inside the window itself.
 
 There are two sets of decoders behind that window. SDRoxide's own read a handful
 of protocols on the European 868 MHz channels, in detail and with every checksum
@@ -8215,9 +8254,25 @@ verified — those are what the rest of this section describes first. The
 **rtl_433** decoders ([§5.4](#54-the-rtl_433-decoders)) add several hundred more
 across 315, 345, 433, 868 and 915 MHz. Most people will want both switched on.
 
-- **DECODING / OFF** switches the decoder on. It costs four downconverters and a
-  burst detector while it runs, so the ISM button stays lit — like SCAN and SAT —
-  whenever it is decoding, whether or not the window is open.
+The window reads top to bottom in the order the questions come:
+
+- **DECODE** switches the decoder on (lit while it runs). It costs four
+  downconverters and a burst detector while it runs, so the ISM button stays
+  lit — like SCAN and SAT — whenever it is decoding, whether or not the window
+  is open. **EVERY BURST** beside it, with its **min S/N**, finds every burst in
+  the window and files it under the device that sent it, read or not
+  ([§5.4](#54-the-rtl_433-decoders), *Every burst, and the book*).
+- The band buttons choose where the radio listens.
+- The book's line says since when it has been listening and what it has heard,
+  with **CLEAR BOOK**.
+- **decoders: families, channels, rtl_433** is folded away: the decoders'
+  own workings, which the list below does not need to be read. It holds the
+  family buttons and **sql** for SDRoxide's own decoders, their channel lamps,
+  and rtl_433's line with **RELOAD rtl433_flex.conf**.
+- Under it, **show** (KNOWN · PUTATIVE · UNREADABLE) and the device list.
+
+Inside the folded section:
+
 - **sql** is how far above the channel's own noise floor a transmission has to
   stand before it is decoded. The default `12 dB` is well below where these
   protocols stop working, so it is not what limits sensitivity: it is what stops
@@ -8482,6 +8537,12 @@ almost everywhere, and none of SDRoxide's own decoders reach it.
 
 #### Bandwidth
 
+With **EVERY BURST** on there is nothing to choose: each burst is cut to its own
+width before it is decoded, so a wider window costs no sensitivity, and the
+window opens as far as the receiver allows. The line under the band buttons
+says how wide it came out (`window 2000 kHz, chosen to fit`). The rest of this
+section is about **EVERY BURST** off.
+
 **bw** is how wide a window rtl_433 gets around the band centre.
 
 **AUTO** gives each band the width it normally needs: a quarter of a megahertz
@@ -8499,7 +8560,9 @@ Choose a width by hand for the two cases it is not:
   or **500k** and it will.
 - **The device you want is further off centre than AUTO reaches.** Widening to
   **1024k** or **2048k** covers more of the band at once, at the cost of more
-  work per second and a slightly higher noise floor per device.
+  work per second and — with EVERY BURST off — a higher noise floor per device.
+  With EVERY BURST on (below), AUTO already opens the window as wide as the
+  receiver allows.
 
 Narrowing has the opposite catch: **250k** on 868 MHz watches 868.525 to 868.775
 MHz and so hears neither of the two busy European sub-bands. The band row and
@@ -8512,6 +8575,160 @@ whole 2025 because half of it would be too little. It is never *narrower* than
 what you asked for — a lane given less than the band it was chosen for would be
 deaf at the band's edges, and rtl_433's own wireless M-Bus decoder wants at
 least 1.2 Msps whatever the band asks for.
+
+#### Every burst, and the book
+
+**EVERY BURST** (on by default) changes how rtl_433 is fed. Without it, rtl_433
+reads the whole window as one stream, as the command-line tool does, and judges
+every burst against the noise of the *whole* window: it wants 9 dB above it. A
+narrow sensor drowns there. One that is 5 kHz wide and 10 dB above the floor in
+its own few kilohertz sits about 7 dB *below* the noise of a 250 kHz window and
+is never decoded, however plainly it shows on the waterfall.
+
+With EVERY BURST on, a burst finder reads the window as a spectrogram (about
+1 kHz by 1 ms per cell) and measures every burst against the noise in its own
+bins. Each burst it finds is cut out at its own width and handed to rtl_433
+alone. Two things follow:
+
+- **Weak narrow sensors decode.** On three minutes of 433.92 MHz the decodes
+  went from 12 to 16; the new ones were a Nexus-TH thermometer and a Schrader
+  tyre sensor, both narrow, both 19–23 dB above the noise in their own bins.
+- **The window can be wide.** Width no longer costs sensitivity, so **AUTO**
+  opens it as far as the receiver allows, up to 2 MHz — the 433 MHz band alone is
+  1.74 MHz across, and a sensor 600 kHz off its centre is just as much there.
+
+**min S/N** is how far a burst must stand above the noise in its own bins before
+it is decoded (default 10 dB). Finding bursts costs the same at any setting;
+decoding them is what this limits. Raise it if the load figure climbs or the
+line says bursts were **not decoded: over the time budget**.
+
+The book's line says when the book was opened (its first burst), how many
+bursts the finder has seen, how many decoded, how many **sources** they came
+from and how many of those a decoder has named, and the load. **The book is
+kept** across retuning, changing band and switching **DECODE** off and on —
+only **CLEAR BOOK** empties it, together with the device list.
+
+**Sources.** Every burst is filed under the transmitter it came from. A burst
+that decodes names its source itself — model and ID out of its own frame. One
+that does not is filed by what stays the same from one transmission of a sender
+to the next:
+
+- frequency, within 5 kHz;
+- level, within 10 dB of the S/N range heard from that source so far — a 12 dB
+  burst is not the 42 dB weather station beside it;
+- occupied width, within a factor of 2.5;
+- keying, where it can be read (below): line code, and short and long pulse
+  within 15 %. A burst too weak for its keying to be read goes by the first
+  three alone. Frequency and level decide first: the same sender's keying is
+  read differently from one burst to the next often enough, so two keyings
+  inside 1.5 kHz and 4 dB of each other are one sender read two ways.
+
+**Weak bursts.** A cell of the spectrogram has to clear **min S/N** to start a
+burst. A burst none of whose cells does is still found when it is large and
+dense: at least 30 connected cells over 10 ms, filling at least a third of the
+bins it touched for its length, with every cell at least 5 dB under the
+threshold (never under 4 dB). Noise does not make such patches — five seconds
+of it at the lowest setting give none — and a sensor a few dB too weak for any
+one cell is found by its extent. Such bursts say *(weak: found by its extent)*
+in the list. On the 433.92 MHz capture this added 56 bursts at 10 dB, most of
+them repeats of sources already in the book.
+
+**Cadence.** Bursts of one source less than 3 s apart are one transmission (a
+sensor repeating its frame); the time between transmissions is its cadence,
+shown as soon as three intervals agree (`every 57 s`). A gap of two to four
+periods counts as a missed transmission, not as a new rhythm. The cadence is on
+the row, in the unfolded block, and on the waterfall label — named devices and
+putative ones alike.
+
+**One device, several sources.** Sources whose transmissions fall together
+again and again — at least three times, and for 70 % of the rarer one's
+transmissions — are one device: a sender keying two frequencies, a sensor with
+two frame types, the two tones of a wide FSK burst the finder split. The list
+shows them as one row (`putative P3 +1`), the others listed inside it.
+
+Bursts that fit no source open a **putative device**, `P1`, `P2` … in the order
+first heard. A putative device that later decodes keeps its number and becomes
+a named one; a named device keeps the bursts of its own that failed to decode
+(a repeat masked by a stronger one) instead of leaving them to open a putative
+device of their own. Sources are kept until the book is cleared, not aged out
+— a remote pressed once an hour is one source, not twenty-four.
+
+**The device list** shows the named devices first, as before, and then the
+putative ones: age, frequency, `putative P7`, its keying, its strongest S/N,
+how often it was heard, and the best guess at what it is. Which of these the
+list (and the waterfall) shows is the **show** row above it: **KNOWN**,
+**PUTATIVE** (a readable keying) and **UNREADABLE** (bursts too weak for a
+keying to be read — only a frequency and a level; off by default), each with
+how many devices it holds. A group of linked sources counts as one device. Click the **readings · fit**
+heading to sort the putative devices by how well a published decoder fits them,
+closest first. **Click a row** to unfold what that sender said:
+
+- where and how wide it sends, the spread of its frequency (a drifting sensor)
+  and of its level, how many bursts and how many decoded, and when it was first
+  heard;
+- its keying, read off its pulses: `OOK_PWM`, `OOK_PPM`, `OOK_PCM`,
+  `OOK_MC_ZEROBIT` for Manchester, or the `FSK_` equivalents, with the short and
+  long timing and how many rows of how many bits — `OOK_PWM 452/929 µs, 1×74
+  bits`. Bursts too weak to slice cleanly say `no clear pulses` instead of
+  guessing;
+- its **bits**, row by row in rtl_433's notation (`{24}38055f`: 24 bits, as
+  hex), read with rtl_433's conventions — PWM short pulse = 1, PPM long gap = 1,
+  PCM pulse = 1; a Manchester burst is shown as its raw half-bits;
+- **timing fits:** the published decoders whose modulation and pulse widths
+  fit, closest first, with how far off they are. They come from rtl_433's own
+  decoders (all of them, including the ones it ships switched off — marked so),
+  the community flex decoders rtl_433 ships in its `conf/` directory, Flipper
+  Zero's sub-GHz protocols and those Flipper-ARF adds (car keys, a few gate
+  and blind remotes), and the encoder-chip table of rc-switch (PT2262,
+  EV1527, HT6P20B, HT12E …). This is a hint, not an identification: every
+  EV1527 remote keys the same way, and many thermometers share a timing. It
+  narrows the search; a decoder is what names a device;
+- **Tune**, which puts it under the cursor;
+- its last bursts, newest first: age, frequency, S/N, length, and the decode or
+  its first bit row. Hover one for its width and for the rise of the noise
+  across the whole window while it was on: a strong transmitter nearby lifts it
+  everywhere (by splatter or by overloading the receiver), and for those seconds
+  the small bursts under it are masked.
+
+For a putative device whose keying could be read there is also **Make a decoder
+from this**: an rtl_433 **flex spec** read off its bursts is added to the end of
+`rtl433_flex.conf` (§5.5), with a comment saying where it came from, and the
+decoders reload. From then on the sender appears under its `P` name in the
+device list, with its bits. It is a guess read off one burst — right for the
+simple fixed-timing remotes and sensors this band is full of, worth checking
+against a few more bursts for anything else. **Copy the flex spec** puts it on
+the clipboard instead, to edit first.
+
+On the waterfall the same three chips decide the labels: the named devices as
+before, the putative ones in grey, one label per device with how often it was
+heard, its keying and its cadence, while heard in the last ten minutes.
+
+On three minutes of 433.92 MHz (180 s, 1 MS/s): 142 bursts, 16 decoded, filed
+under 28 sources of which 6 named — three Bresser 3CH thermometers, a LaCrosse,
+a Nexus-TH, and a Schrader tyre sensor under which 15 more bursts that did not
+decode were filed. Among the putative ones, an `OOK_PPM 1072/2052 µs` sender at
+433.860 MHz sending 13 rows of 36 bits fits the Nexus family's timing within
+7 %; an `OOK_PWM 452/929 µs` one with 74-bit rows fits both rc-switch protocol
+6 (HT6P20B) and a Govee water-leak sensor within 2 % — which is why the list
+is a hint.
+
+**Misreadings.** rtl_433 runs every decoder on every burst, and a decoder that
+checks nothing can read another device's burst as its own — its Nexus decoder
+"reads" every Bresser 3CH burst, with the Bresser's own ID and temperature.
+Where one decoder that verified an integrity check (CRC, checksum, parity) read
+a burst, the unchecked readings of the same burst are dropped from the device
+list and shown beside it: *(also read as Nexus-TH, unchecked: dropped)*.
+
+**868 MHz.** Wireless M-Bus (modes C and T at 868.95 MHz, 100 kchip/s FSK) is
+cut at 1.25 MS/s, which rtl_433's decoder for it asks for, and its keying is
+read down to 10 µs a chip. Its clear header names the maker and what the device
+is, so a meter whose readings are encrypted is still an identified device:
+`Wireless-MBus FAC Smoke detector #373899`. Three minutes at 868.95 MHz
+(2 MS/s) gave 425 bursts, 59 decoded, from 31 identified devices — all of them
+radio smoke detectors. Resampled to 1 MS/s the same capture decoded as well.
+Where several named devices share one channel and level, an undecoded burst
+there is not filed under any of them (it could be any) but among the putative
+ones.
 
 #### What it adds
 
@@ -8613,7 +8830,7 @@ in the list. Any other name still appears, just as plain text.
 
 #### Loading changes
 
-Press **RELOAD DECODERS** in the ISM window after editing the file. The devices
+Press **RELOAD rtl433_flex.conf** in the ISM window after editing the file. The devices
 already in the list stay there, and the notice bar says how many decoders loaded
 and how many were refused.
 
@@ -9342,7 +9559,8 @@ does not choose the receive port: that is remembered **per band** already, so
 selecting the transverter's antenna once on the band leaves it there
 ([6.2](#62-radio-choosing-and-configuring-the-rig)). On a Hermes-Lite 2 with an
 HL2IOBoard that means its **IO board RX input** — offered on the ANT control
-once the setting is moved off *Radio's own input* ([6.2.3](#623-hpsdr-network-radios)).
+whenever the board is detected, including when *Radio's own input* is selected
+([6.2.3](#623-hpsdr-network-radios)).
 
 The one exception is an **ELAD FDM-DUO**, whose 0 dBm RF OUT port is made for a
 transverter: there the table has an extra **RF OUT** column, and a ticked row
@@ -10559,8 +10777,8 @@ involved:
   throws, the PTT line closes and any accessory board follows — but the antenna
   jack makes no power at all, and the relay is deliberately held in receive so
   the antenna connector stays on the receiver. Ignored on boards other than a
-  Hermes Lite. This is the setting a band starts with: an **Onboard PA ON/OFF**
-  row in the top bar's RIG box switches the PA while running, and the choice is
+  Hermes Lite. This is the setting a band starts with: a **PA** toggle
+  in the top bar's RIG box switches the PA while running, and the choice is
   remembered per band and put back whenever the dial crosses into that band.
 - **Invert spectrum (Swap I/Q)** — mirrors the board's spectrum about the tuned
   frequency, on transmit as well as receive. **On by default**, because a
@@ -10786,11 +11004,12 @@ going out.
   you have wired the IO board's own SMA jacks: J9 can replace the radio's receive
   input, and J10 is a PureSignal (transmit sample) input. Selecting **IO board
   J9** with nothing connected to it leaves the receiver deaf. Takes effect on
-  *Apply / reconnect*. Once it is set to one of the J9 choices, the three inputs
-  also appear on the receiver's **ANT** control and are remembered **per band**
+  *Apply / reconnect*. Whenever the IO board is detected, the three inputs
+  appear on the receiver's **ANT** control and are remembered **per band**
   like any other receiving antenna — so a transverter band can listen on J9
-  while HF stays on the radio's own jack. Left at *Radio's own input*, no ANT
-  control is shown, because an HL2 that has never used J9 has nothing there.
+  while HF stays on the radio's own jack. The selector remains visible with
+  *Radio's own input* selected; no prior J9 selection in Settings is needed.
+  No selector is shown if the IO board is not detected.
 
 > **Help wanted — the HPSDR backend is not fully tested yet.** 
 > If you own an HPSDR board, you can help by running with diagnostic logging 
@@ -14040,6 +14259,10 @@ spoken announcements below them under `[speech]`:
   points to lay out in, so a small window may drop to the tablet control strip
   ([9.5](#95-phones-and-tablets)) — force **Layout: Desktop** above if you would
   rather keep the full strip.
+- **Flat map style** — choose shaded relief or the original flat-colour land
+  on all flat maps. ADS-B, AIS, APRS and FT8/FT4/FT2 Setup offer the same
+  switch. The original style is the default; the selection is remembered and
+  does not affect the 3D globe.
 - **Cities on maps** — draw the world's cities on the flat maps: FT8/WSPR
   ([3.2](#32-ft8-ft4-and-ft2)), APRS, ADS-B and AIS. A dot per place, sized by
   population, with its name beside it where there is room.
@@ -14993,7 +15216,8 @@ fails on 4532, the usual cause is a real `rigctld` already running.
 
 Supported: frequency, mode and passband, PTT, VFO A/B and split (including split
 frequency and mode), RIT and XIT, the `RFPOWER` / `AF` / `MICGAIN` / `STRENGTH`
-/ `RF` / `SQL` / `AGC` / `NR` levels, the `NB` / `NR` / `ANF` / `MUTE` functions,
+/ `RF` / `SQL` / `AGC` / `NR` / `APF` levels, the `NB` / `NR` / `ANF` / `MUTE` /
+`APF` functions,
 the `XCHG` / `CPY` /
 `TOGGLE` / `BAND_UP` / `BAND_DOWN` / `TUNE` VFO operations, and the voice keyer
 (`send_voice_mem 1`…`10`, `stop_voice_mem` — see
@@ -15008,7 +15232,11 @@ it ignores the slider. `SQL` is the squelch threshold, 0 open to 1 closed; on
 a radio whose own squelch sdroxide drives, it is that squelch. `AGC` is
 Hamlib's `RIG_AGC_*` number: 0 off, 2 fast, 5 medium, 3 slow. The `NR` level
 is the strength (a third, two thirds, 1 for low, medium, high) of the engine
-chosen in the NR panel, which it leaves alone.
+chosen in the NR panel, which it leaves alone. `APF` is the **APF** chip's CW
+peak filter: the function is its switch, and the level its width — 0 the widest
+bell (200 Hz), 1 the narrowest (20 Hz), linear between; the lift stays the one
+set in the popup. Both are refused outside CW, and a rig that hands over its own
+demodulated audio has neither.
 
 Setting up clients:
 
@@ -15091,6 +15319,11 @@ A few things worth knowing:
   there.
 - **No authentication.** TCI has none, which is why the default is localhost. On
   `0.0.0.0`, anyone who can reach the port can tune and key your transmitter.
+- **Web pages are turned away.** A page open in a web browser could otherwise
+  dial the server on localhost and key the transmitter, so a connection that
+  carries a browser's `Origin` is refused unless the page itself was served
+  from this machine (`localhost`, `127.0.0.1`, `::1`). Native programs —
+  WSJT-X, JTDX, MSHV, loggers — send no `Origin` and are not affected.
 - **The transmitter has one owner.** A second program asking to transmit while
   another is mid-over is refused, and keying up yourself (PTT, TUNE, or a
   digital-mode burst) always takes the transmitter back from a client.
@@ -15467,9 +15700,11 @@ Each row in the **Contacts** table is one switched contact:
 - **Name** — yours. It appears in the status line and the log, so "IC-7300
   antenna" beats "channel 1".
 - **Job** — grounding the SDR antenna, keying an amplifier or T/R relay,
-  auxiliary, or a band decoder ([6.11.7](#6117-band-decoder-outputs)). For the
-  first three it only chooses the default timings and what the log calls it; a
-  band decoder follows the band table as well as the over.
+  auxiliary, or a band decoder ([6.11.7](#6117-bandcontact-routing)). The job
+  chooses the default timings and how the contact behaves.
+- **Bands** — **All** sequences an on-air contact on every band, as before.
+  **Table** enables its role only on transmit bands selected in the shared
+  routing table below. Band-decoder contacts always use **Table**.
 - **TX closes** — whether *transmitting* energises the coil. This is a wiring
   decision, not a preference; see [6.11.4](#6114-wire-it-so-that-a-dead-relay-is-the-safe-one).
 - **Lead** — how long before RF the contact closes.
@@ -15601,47 +15836,59 @@ J16 open-collector outputs; see [6.2.3](#623-hpsdr-network-radios).
   the switch was told and what it answered. On these boards there is no other
   record of anything, anywhere.
 
-#### 6.11.7 Band decoder outputs
+#### 6.11.7 Band/contact routing
 
-A contact's **Job** can be **Band decoder (filter / transverter)** instead of
-grounding the antenna or keying an amplifier — for a station with per-band
-external hardware in front of the radio: a bank of band-pass filters on
-receive, low-pass filters on transmit, or a transverter selector, on a
-PlutoSDR, a LibreSDR, or anything else that has no band-aware output of its
-own (issue #442). The same idea as an HPSDR board's open-collector band code
-([6.2.3](#623-hpsdr-network-radios)), generalised to whatever this relay
-hardware actually is — a USB relay board (serial or HID), a GPIO header, or the
-two RTS/DTR lines. Not a CM108 pin or an external command: each of those is a
-single on/off for every contact, so a band's RX word would key it for as long
-as you were receiving there, and the settings refuse the combination.
+The shared **Band/contact routing** table selects *where* each contact's role
+is enabled. It does not replace the role, polarity, **Lead**, or **Hold**.
+There is no second table for amplifier PTT or T/R relays.
 
-A retune moves a band-decoder contact the instant the band changes. Keying
-is different: going from a band's RX word to its TX word is an on-air edge
-like any other, so a band-decoder contact has a **Lead** and a **Hold** of
-its own and is sequenced exactly like the antenna relay and the amplifier —
-a transmit-only low-pass filter is in circuit its lead before RF, and out
-only its hold after. Its lead counts toward how long transmit waits. That is
-true even of a contact whose RX and TX bits agree, because a split across
-bands changes every one of them at key-down. It shares the same board as any
-ordinary on-air-driven contact without disturbing them.
+- **All** leaves an antenna-protection, amplifier/T-R, or auxiliary contact
+  on its existing all-band sequencing. Existing saved contacts default to
+  this scope, even when their bits occur in an old band table.
+- **Table** opts an on-air contact into band routing. Its **TX** bit enables
+  its role on that transmit band; its **RX** bit is ignored and can never
+  key it while receiving. With no row or no TX bit, it stays in its configured
+  receive state, including its polarity.
+- **Band decoder (filter / transverter)** always uses the table. Both RX and
+  TX bits set its output state, for a band-pass/low-pass filter bank,
+  transverter selector, or receive preamp bypass (issue #442). A receive retune
+  changes these outputs immediately; key-down and key-up still follow the
+  contact's lead and hold.
 
-Once at least one contact has the role, a **Band decoder outputs** table
-appears below the sequencer. One row per band, two control words each — RX
-and TX — read the same way the HPSDR OC table is: bit 0 is contact 1, bit 1
-contact 2, and so on up to contact 32. Give RX and TX the same value for a
-filter that does not care which way the RF is going; give them different ones
-for a receive-only preamp bypass or a transmit-only LPF bank that must not be
-in circuit on receive. A band left at `0x00` asserts nothing. The **Outputs
-asserted** column names the contacts a word actually closes, so you never have
-to work the bit pattern out by hand.
+The table appears when at least one contact uses **Table**, including a
+legacy band-decoder contact. One row per band has **RX** and **TX** masks:
+bit 0 is contact 1, bit 1 is contact 2, up to contact 32. The **Selected
+contacts** column shows which named contacts those bits actually select for
+each direction; it excludes unused contacts and those on **All**.
 
-The RX word is the receive dial's band, on the primary radio — the bank
-belongs to the station. The TX word is the transmit dial's band of whichever
-radio keyed, so on a multi-radio station the filters follow the radio that is
-actually transmitting, and a split operator's follow where the RF is going.
-Retuning the transmitter *during* an over does not move a filter that is
-carrying RF: the new band is taken after that over's hold, or at the next
-key-down. Behind a
+For example, leave contact 1's SDR protection on **All**, and assign contacts
+2 and 3 the amplifier/T-R job with **Bands: Table**:
+
+| Band | RX | TX | Routed contact |
+|---|---|---|---|
+| 20 m | `0x00` | `0x02` | Contact 2, HF amplifier PTT |
+| 6 m | `0x00` | `0x04` | Contact 3, 6 m amplifier or T/R relay |
+
+Contact 1 still protects the SDR on every transmission without being in these
+masks. Contacts 2 and 3 retain their own lead/hold and polarity. Press
+**APPLY** to save and reopen the switch; changes made on the air wait until
+the over finishes.
+
+**Routing is not a transmit interlock.** An unselected amplifier contact does
+not prevent the radio transmitting. Leave antenna protection on **All**
+unless band-specific protection is intentional and the safe wiring and table
+have been checked.
+
+Band-decoder outputs require independently switched contacts: a serial or
+HID relay board, GPIO lines, or RTS/DTR. CM108 and external-command links
+remain unsuitable for RX-driven decoder outputs, but their ordinary on-air
+roles can use TX-only band routing.
+
+Both bands belong to the radio that owns this switch: RX follows its receive
+dial and TX its transmit dial, including cross-band split. Retuning TX during
+an over does not switch routed contacts under RF: the new band waits until
+the routed contacts' holds finish, or the next engine-driven key-down whose
+lead covers the change. Behind a
 [transverter table](#62-radio-choosing-and-configuring-the-rig) that is the
 true dial, the same one the HPSDR OC decoder follows: the filters, relays
 and transverter this switches belong to the band on the air, not to the
@@ -16465,11 +16712,26 @@ sdroxide --server --port 4950
 
 The server opens the configured radio, streams spectrum and audio, and accepts a
 WebSocket control connection. The default port is **4950** and the default bind
-address is **all interfaces** (`0.0.0.0`).
+address is **this machine only** (`127.0.0.1`).
 
-Set a username and password first — see
-[§ 7.3](#83-sign-in-who-may-operate-the-station). Without one the server is open
-to anyone who can reach the port, and says so in its log at startup.
+Without a password, the browser connections the server takes are from pages
+on this machine only: a WebSocket from a page served by any other site — or by
+a foreign name that resolves to this machine — is refused, so a web page open
+in your browser cannot reach the radio through `localhost`. Native clients are
+not affected. With a password the sign-in is the protection, and a reverse
+proxy ([9.4](#94-behind-a-reverse-proxy-on-a-subpath)) works whatever it does
+to the `Host` header.
+
+To serve other machines, set a password first — see
+[§ 8.3](#83-sign-in-who-may-operate-the-station) — and then `server_bind` in
+`config.toml` to `0.0.0.0` (every interface), `::` or one of this machine's
+addresses. **A server reachable from the network will not start without a
+password**: it stops with an error naming the setting instead. The port hands
+out the transmitter and the station's whole configuration, so "anyone on the
+network" is not offered as an option. Without a password the server serves this
+machine only, and says so in its log at startup; if the password is removed
+while a network-facing server is running, it turns every new connection away
+until one is set again.
 
 **A station with more than one radio** ([2.17](#217-running-more-than-one-radio))
 serves all of them from the one port. Every radio in the roster is opened —
@@ -16606,8 +16868,10 @@ password = "a long passphrase"
 ```
 
 Leave `username` empty to be asked only for the password. Leave **both** empty —
-which is the default, and what every version before this one did — and the
-server is open to anyone who can reach it.
+which is the default — and nobody is asked anything, which the server allows
+only while it listens on this machine alone (`server_bind = "127.0.0.1"`, the
+default). On any other address it refuses to start without a password
+([8.1](#81-start-the-server)).
 
 Nothing crosses before the sign-in is accepted, and — the part that matters most
 — an unauthenticated connection does **not** take the single-client slot. A
@@ -16692,6 +16956,24 @@ typed and said no.
 
   The buttons grey out briefly while an earlier question is still out; the far
   end answers one at a time, so a bus scan cannot interrupt the radio.
+- **Passwords and keys stay on the station.** The logbook and callbook logins,
+  the LoTW and Winlink passwords, the Club Log, QRZ logbook, World Radio League
+  and Wavelog keys, the picture-upload FTP password and an Icom's or KiwiSDR's
+  password are never sent to a remote client. A field that has one shows a
+  row of dots; leave it alone and the station keeps its own, type a new one to
+  replace it, or empty it to clear it.
+- **A few settings belong to the computer, not the radio, and stay there.**
+  A remote client can see them but not change them; a change is refused with a
+  notice saying so, and the rest of the settings it came with are applied:
+  - the T/R switch's **external command** lines (they run programs on that
+    machine — the command *link* can still be chosen, and runs the commands
+    the station already has);
+  - the **picture folders** where received SSTV and weather-fax pictures are
+    saved;
+  - the RX-888's **firmware file**;
+  - AtCHAT's **send file**, which reads the file on the radio's machine — a
+    remote client's file picker shows its own disk, so the button is disabled
+    there.
 - **One client at a time.** A second connection is refused with a "server busy"
   message.
 - **If the link drops**, the client dials again by itself. It shows what went
@@ -17809,7 +18091,7 @@ and not the station's.
 | `radio.json` | JSON | Which radio interface is selected and everything that configures it — the CAT/HPSDR/TCI/SmartSDR/RTL-SDR/rtl_tcp/SpyServer/RX-888/Airspy HF+/SDRplay/PlutoSDR sections, the converter offset and stated tuning ranges, and the radio's sound-card device names. |
 | `digi.json` | JSON | Digital-mode operator settings: your callsign and grid, FT8/FT4/FT2 TX period, auto-sequence and message templates, the transmit-frequency hold (`hold_tx_freq`) and the per-band transmit offsets it pins (`tx_audio_hz`), the per-mode transmit-audio levels (`tx_audio_levels`, with `tx_audio_level_fm` / `tx_audio_level_ssb` as the level a mode with no entry of its own inherits), and the WSPR beacon's duty cycle, power and band-hop list. |
 | `memories.json` | JSON | Saved memory channels. |
-| `bandstacks.json` | JSON | Per-band memory of your last frequency/mode/filter (up to three per band, plus the last place in each digital mode). |
+| `bandstacks.json` | JSON | Per-band memory of your last frequency/mode/filter and repeater setup (up to three per band, plus the last place in each digital mode). |
 | `profiles.json` | JSON | The saved station setups from Settings → Profiles ([6.12](#612-profiles-saved-station-setups)): each one's name, the remembered radio state (the same fields as `session.json`), the digital-mode settings and the band stacks. Shared by every radio of the station. |
 | `bandplan.json` | JSON | The band plan itself, per IARU region: band edges, the CW/data/phone/beacon/all-modes sub-segments, and the PSK and RTTY skimmer windows — all in MHz. Written from the built-in IARU tables on first start and meant to be edited; narrow a band here and the transmit lockout narrows with it. Which region applies is `region` in `config.toml`. **RELOAD BAND PLAN** on the General tab applies an edit without a restart, and deleting the file restores the defaults. See [§6.1](#61-general-station-audio-and-remote-access). |
 | `digi_presets.json` | JSON | The frequencies you have added to the digital modes' own lists yourself, as `mode` / `dial_hz` / `note` — written by the **＋ Save** button in the **⇵** picker ([§3.1](#31-general-considerations)) and readable and editable by hand, which is where a `note` comes from. Belongs to the station, so every radio and every remote client offers the same list. Absent until you save one. |
@@ -17835,7 +18117,7 @@ and not the station's.
 | `wxsat.json` | JSON | Weather-satellite decoder ([§2.16.2](#2162-weather-satellites-noaa-apt-and-meteor-lrpt)): whether it runs, which signal (APT or LRPT) and which channel. Restored at startup; a receiver that only hands over audio forces it off without disturbing what you picked. |
 | `sonde.json` | JSON | Radiosonde decoder ([§5.8](#58-radiosondes-400406-mhz)): whether it runs, the channel it listens on, and whether it scans the window instead. Restored at startup; a receiver that only hands over audio forces it off without disturbing what you picked. |
 | `ism.json` | JSON | ISM decoder: whether it runs, which device families it listens for, the burst threshold in dB, and whether the rtl_433 decoders are on, which band they watch and how wide a window they get. Restored at startup, and — like `skimmer.json` — a narrowband (audio-mode) radio forces it off without disturbing what you picked. |
-| `rtl433_flex.conf` | text | Your own ISM decoders, in rtl_433's "flex" syntax ([§5.5](#55-adding-your-own-decoders-flex-specs)). Written with a commented example the first time the ISM decoder runs, and never rewritten afterwards — like `bandplan.json`, it is yours to edit. A specification that does not pass its check is listed in the ISM window and skipped; the rest still load. **RELOAD DECODERS** in the ISM window applies an edit without a restart. |
+| `rtl433_flex.conf` | text | Your own ISM decoders, in rtl_433's "flex" syntax ([§5.5](#55-adding-your-own-decoders-flex-specs)). Written with a commented example the first time the ISM decoder runs, and never rewritten afterwards — like `bandplan.json`, it is yours to edit. A specification that does not pass its check is listed in the ISM window and skipped; the rest still load. **RELOAD rtl433_flex.conf** in the ISM window applies an edit without a restart. |
 | `input.json` | JSON | Control inputs: keyboard bindings, panadapter mouse behaviour, mouse-button bindings, and the MIDI controller mapping. Belongs to the machine running the user interface, not the engine. |
 | `remote_login.json` | JSON | A sign-in to *somebody else's* server that you asked this client to remember ([§8.3](#83-sign-in-who-may-operate-the-station)). Written only when the **Remember on this device** box is ticked, holds the password in plaintext, and deleted when you untick it or the server refuses it. Belongs to the user interface, like `input.json`; the browser client keeps the same thing in local storage instead. |
 | `satellites.json` | JSON | Satellite additions for the 3D tracker: subscribed element-set listings, element sets pasted in by hand, and frequency entries that override the built-in table. Belongs to the engine, like `net.json`: the listings are fetched and cached where the radio is, so remote and browser clients track the same satellites. |
@@ -18491,16 +18773,12 @@ the full detail.
   audio-band panadapter
   ([§6.2.2](#622-cat-radios-serial-control--usb-audio)). A wrong address is
   silent — frequency stops working along with everything else.
-- **Over the network** (stock firmware 1.1.7 or later, its wfview server on):
-  pick [Icom LAN](#6210-icom-lan-network-radios) with the radio's address and
-  the server's user name and password. It introduces itself as an IC-705.
-  The radio's server stops sending receive audio after anything from a moment
-  to about 40 seconds, and nothing short of a new connection brings it back —
-  its audio capture does not recover from the first overrun on the radio's
-  CPU (issue #904). sdroxide notices two seconds without audio, says
-  *Radio disconnected — reconnecting…* and connects again, so the waterfall
-  and decoders keep going with a gap of a few seconds each time; expect the
-  odd FT8 period to be lost. Over USB the X6100 has none of this.
+- **Over the network:** the stock firmware's built-in wfview server stops
+  sending receive audio after anything from a moment to about 40 seconds, and
+  only a new connection brings it back (issue #904). sdroxide does not work
+  around it; use USB, or
+  [TCI](#624-tci-network-expertsdr3-and-thetis) on OpenX6X00 firmware, which
+  runs the radio on its receive audio.
 
 ### 15.3 Icom over USB (IC-7300 and family)
 

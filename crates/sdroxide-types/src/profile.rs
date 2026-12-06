@@ -25,7 +25,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use crate::{AgcMode, Mode, NrLevel};
+use crate::{AgcMode, CwPeak, Mode, NrLevel};
 
 /// The values a mode starts with, and what the operator has changed them to.
 ///
@@ -58,8 +58,6 @@ pub struct ModeProfile {
     pub sam_sideband: Option<crate::SamSideband>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sam_mrc_tau_s: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sam_mem_boost: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wfm_stereo: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,6 +87,9 @@ pub struct ModeProfile {
     pub sk_filter_after_nr: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sk_filter_boost_db: Option<f32>,
+    /// The CW peak filter — see [`crate::RxState::cw_peak`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cw_peak: Option<CwPeak>,
 }
 
 /// Float equality by representation, for [`ModeProfile::trim_against`].
@@ -111,7 +112,6 @@ impl ModeProfile {
             && self.auto_notch.is_none()
             && self.sam_sideband.is_none()
             && self.sam_mrc_tau_s.is_none()
-            && self.sam_mem_boost.is_none()
             && self.wfm_stereo.is_none()
             && self.fm_decrackle.is_none()
             && self.fm_deemph.is_none()
@@ -125,6 +125,7 @@ impl ModeProfile {
             && self.sk_filter_width.is_none()
             && self.sk_filter_after_nr.is_none()
             && self.sk_filter_boost_db.is_none()
+            && self.cw_peak.is_none()
     }
 
     /// This profile with `base` filling in every field it does not speak to.
@@ -138,7 +139,6 @@ impl ModeProfile {
             auto_notch: self.auto_notch.or(base.auto_notch),
             sam_sideband: self.sam_sideband.or(base.sam_sideband),
             sam_mrc_tau_s: self.sam_mrc_tau_s.or(base.sam_mrc_tau_s),
-            sam_mem_boost: self.sam_mem_boost.or(base.sam_mem_boost),
             wfm_stereo: self.wfm_stereo.or(base.wfm_stereo),
             fm_decrackle: self.fm_decrackle.or(base.fm_decrackle),
             fm_deemph: self.fm_deemph.or(base.fm_deemph),
@@ -152,6 +152,7 @@ impl ModeProfile {
             sk_filter_width: self.sk_filter_width.or(base.sk_filter_width),
             sk_filter_after_nr: self.sk_filter_after_nr.or(base.sk_filter_after_nr),
             sk_filter_boost_db: self.sk_filter_boost_db.or(base.sk_filter_boost_db),
+            cw_peak: self.cw_peak.or(base.cw_peak),
         }
     }
 
@@ -184,9 +185,6 @@ impl ModeProfile {
         }
         if self.sam_mrc_tau_s == default.sam_mrc_tau_s {
             self.sam_mrc_tau_s = None;
-        }
-        if self.sam_mem_boost == default.sam_mem_boost {
-            self.sam_mem_boost = None;
         }
         if self.wfm_stereo == default.wfm_stereo {
             self.wfm_stereo = None;
@@ -228,6 +226,9 @@ impl ModeProfile {
         {
             self.sk_filter_boost_db = None;
         }
+        if self.cw_peak == default.cw_peak {
+            self.cw_peak = None;
+        }
     }
 
     /// Whether the live settings of `rx` all match this profile.
@@ -243,7 +244,6 @@ impl ModeProfile {
             && self.auto_notch.is_none_or(|v| v == rx.auto_notch)
             && self.sam_sideband.is_none_or(|v| v == rx.sam_sideband)
             && self.sam_mrc_tau_s.is_none_or(|v| v == rx.sam_mrc_tau_s)
-            && self.sam_mem_boost.is_none_or(|v| v == rx.sam_mem_boost)
             && self.wfm_stereo.is_none_or(|v| v == rx.wfm_stereo)
             && self.fm_decrackle.is_none_or(|v| v == rx.fm_decrackle)
             && self.fm_deemph.is_none_or(|v| v == rx.fm_deemph)
@@ -257,6 +257,7 @@ impl ModeProfile {
             && self.sk_filter_width.is_none_or(|v| v == rx.sk_filter_width)
             && self.sk_filter_after_nr.is_none_or(|v| v == rx.sk_filter_after_nr)
             && self.sk_filter_boost_db.is_none_or(|v| same(v, rx.sk_filter_boost_db))
+            && self.cw_peak.is_none_or(|v| v == rx.cw_peak)
     }
 
     /// Write every field this profile has an opinion about into `rx`.
@@ -288,10 +289,6 @@ impl ModeProfile {
         }
         if let Some(v) = self.sam_mrc_tau_s {
             rx.sam_mrc_tau_s = crate::sam_mrc_tau_snap(v);
-        }
-        if let Some(v) = self.sam_mem_boost {
-            let (lo, hi) = crate::SAM_MEM_BOOST_RANGE;
-            rx.sam_mem_boost = v.clamp(lo, hi);
         }
         if let Some(v) = self.wfm_stereo {
             rx.wfm_stereo = v;
@@ -331,6 +328,9 @@ impl ModeProfile {
         }
         if let Some(v) = self.sk_filter_boost_db {
             rx.sk_filter_boost_db = v;
+        }
+        if let Some(v) = self.cw_peak {
+            rx.cw_peak = v.clamped();
         }
     }
 }
@@ -500,6 +500,21 @@ mod tests {
         assert_eq!(again, p);
     }
 
+    /// A profile saved while MRC+MEM existed plays MRC+NR, what the memory ran
+    /// on, and its Grad is kept as a value this build does not read.
+    #[test]
+    fn a_saved_pattern_memory_reads_as_mrc_nr() {
+        let p: ModeProfiles = serde_json::from_str(
+            r#"{"modes": {"Sam": {"sam_sideband": "MrcMem", "sam_mem_boost": 0.5}}}"#,
+        )
+        .unwrap();
+        let sam = p.overrides(Mode::Sam).unwrap();
+        assert_eq!(sam.sam_sideband, Some(crate::SamSideband::MrcNr));
+        let back = serde_json::to_value(&p).unwrap();
+        assert_eq!(back["modes"]["Sam"]["sam_sideband"], "MrcNr");
+        assert_eq!(back["modes"]["Sam"]["sam_mem_boost"], 0.5);
+    }
+
     /// A value this build sets replaces the foreign one of the same field on
     /// save, rather than both being written.
     #[test]
@@ -572,6 +587,30 @@ mod tests {
         assert_eq!(json, r#"{"modes":{"Usb":{"auto_notch":true}}}"#);
         let back: ModeProfiles = serde_json::from_str(&json).unwrap();
         assert_eq!(back, profiles);
+    }
+
+    /// The CW peak filter is remembered for CW like the notch: stored only
+    /// once it differs from the mode's own, read back from the file, and
+    /// forgotten when it is put back.
+    #[test]
+    fn the_cw_peak_is_a_per_mode_setting() {
+        let default = Mode::Cw.default_profile();
+        let peak = crate::CwPeak { on: true, width_hz: 50.0, gain_db: 10.0 };
+        let mut over = ModeProfile { cw_peak: Some(peak), ..Default::default() };
+        over.trim_against(&default);
+        assert_eq!(over.cw_peak, Some(peak));
+        let mut profiles = ModeProfiles::default();
+        profiles.set(Mode::Cw, over);
+        let json = serde_json::to_string(&profiles).unwrap();
+        let back: ModeProfiles = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.effective(Mode::Cw).cw_peak, Some(peak));
+        let mut rx = crate::RxState::with_mode(Mode::Cw);
+        back.effective(Mode::Cw).apply_to(&mut rx);
+        assert_eq!(rx.cw_peak, peak);
+        let mut gone = over;
+        gone.cw_peak = default.cw_peak;
+        gone.trim_against(&default);
+        assert!(gone.is_empty());
     }
 
     #[test]

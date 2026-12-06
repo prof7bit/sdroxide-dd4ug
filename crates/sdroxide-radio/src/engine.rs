@@ -26,10 +26,10 @@ use sdroxide_digi::{
 use sdroxide_drm::DrmDemod;
 use sdroxide_dsp::rsid::{RsidEvent, RsidId, RsidRx, RsidTx};
 use sdroxide_dsp::{
-    AdcMeter, Agc, AutoNotch, Binaural, Cessb, DcBlock, Ddc, Decimator, DeepFilterNr, Demodulator,
-    Duc, HumFilter, Modulator, MonoResampler, Nco, NeuralNr, NoiseBlanker, Nr2, SkFilter,
-    SpecBleachNr, SpectralNr, SpectrumAnalyzer, StereoResampler, SubToneGen, ToneBurst, VoiceChain,
-    channel_target_at, hd_radio_is_am, make_demod, make_modulator,
+    AdcMeter, Agc, AutoNotch, Binaural, Cessb, CwPeakFilter, DcBlock, Ddc, Decimator, DeepFilterNr,
+    Demodulator, Duc, HumFilter, Modulator, MonoResampler, Nco, NeuralNr, NoiseBlanker, Nr2,
+    SkFilter, SpecBleachNr, SpectralNr, SpectrumAnalyzer, StereoResampler, SubToneGen, ToneBurst,
+    VoiceChain, channel_target_at, hd_radio_is_am, make_demod, make_modulator,
 };
 use sdroxide_hfdl::HfdlController;
 use sdroxide_hfdl::controller::LaneChannel;
@@ -1052,6 +1052,10 @@ struct RxChain {
     /// Adaptive auto-notch (constant-tone canceller) on the listener audio.
     notch: AutoNotch,
     notch_on: bool,
+    /// The CW peak filter on the listener audio, ahead of the AGC — see
+    /// [`sdroxide_types::RxState::cw_peak`].
+    peak: CwPeakFilter,
+    peak_on: bool,
     /// The NR menu's hum filter, built for the audio rate in force when it was
     /// switched on; `None` while off.
     hum: Option<HumFilter>,
@@ -1141,6 +1145,8 @@ impl RxChain {
             tap_gain: 1.0,
             notch: AutoNotch::default(),
             notch_on: false,
+            peak: CwPeakFilter::new(),
+            peak_on: false,
             hum: None,
             sk: None,
             nr: SpectralNr::new(),
@@ -1221,7 +1227,6 @@ impl RxChain {
             d.set_stereo_enabled(stereo_allowed(rx));
             d.set_fm_decrackle(rx.fm_decrackle, rx.fm_deemph, rx.fm_decrackle_dip);
             d.set_sam_sideband(rx.sam_sideband, rx.sam_mrc_tau_s);
-            d.set_sam_mem_boost(rx.sam_mem_boost);
         }
         let audio_rate =
             self.demod.as_ref().map(|d| d.audio_rate()).unwrap_or_else(|| self.ddc.out_rate());
@@ -1269,7 +1274,6 @@ impl RxChain {
         demod.set_stereo_enabled(stereo_allowed(rx));
         demod.set_fm_decrackle(rx.fm_decrackle, rx.fm_deemph, rx.fm_decrackle_dip);
         demod.set_sam_sideband(rx.sam_sideband, rx.sam_mrc_tau_s);
-        demod.set_sam_mem_boost(rx.sam_mem_boost);
         let stereo = demod.take_side(&mut self.side_buf);
         // The decoder's tap, taken *before* the AGC.
         //
@@ -1316,6 +1320,29 @@ impl RxChain {
                 *h = Some(f);
             }
             (false, h) => *h = None,
+        }
+
+        // The CW peak filter: a narrow bell on the pitch, CW only. After the
+        // decoder's tap, so the decoders hear what arrived rather than the
+        // operator's filter, and AHEAD of the AGC, so a large lift is levelled
+        // rather than played louder. Centred on the middle of the passband,
+        // which is the sidetone pitch (`sync_cw_filter` keeps it there), so it
+        // follows the pitch. Retuned only when a number changes — see
+        // `CwPeakFilter::configure`.
+        let peak = rx.cw_peak;
+        let peak_on = peak.on && self.mode == Mode::Cw;
+        if peak_on != self.peak_on {
+            if peak_on {
+                self.peak.reset();
+            }
+            self.peak_on = peak_on;
+        }
+        if peak_on {
+            let centre = ((rx.filter_lo + rx.filter_hi) / 2.0).abs();
+            if centre > 0.0 {
+                self.peak.configure(centre, peak.width_hz, peak.gain_db, audio_rate);
+                self.peak.process(&mut self.audio_buf);
+            }
         }
 
         // FM skips the AGC entirely — a true unity bypass, not AgcMode::Off's
@@ -1661,7 +1688,9 @@ impl RxChain {
 struct Pano {
     lo: f64,
     hi: f64,
-    bins: Vec<f32>,
+    /// One spectrum per look of the Doppelblick (plain, shifted), stitched
+    /// from the places of the sweep under way that belong to it.
+    bins: [Vec<f32>; 2],
     /// When the sweep under way began.
     sweep_at: Instant,
     /// Sweeps finished into this panorama: the first had no pause before it.
@@ -1669,11 +1698,9 @@ struct Pano {
     /// The receiver's passband shape, learned from this panorama's slices
     /// ([`crate::scanner::PassbandShape`]).
     shape: crate::scanner::PassbandShape,
-    /// Doppelblick ([`crate::scanner::doppelblick`]): the centre each bin of
-    /// the sweep under way was seen from; the last plain and shifted sweeps
-    /// with theirs; each bin's log-odds of being real.
-    centers: Vec<f64>,
-    looks: [Option<(Vec<f32>, Vec<f64>)>; 2],
+    /// Doppelblick ([`crate::scanner::doppelblick`]): per look, the centre
+    /// each bin was seen from; each bin's log-odds of being real.
+    centers: [Vec<f64>; 2],
     odds: Vec<f32>,
 }
 
@@ -1686,8 +1713,9 @@ struct Scan {
     /// Hardware centres a range sweep works through, and which one is up.
     slices: Vec<f64>,
     slice: usize,
-    /// A panorama's sweep under way is the shifted twin (Doppelblick).
-    shifted: bool,
+    /// A panorama's looks per slice (bit 0 plain, bit 1 shifted; see
+    /// [`crate::scanner::slice_centers_doppel`]); empty on a range scan.
+    slice_looks: Vec<u8>,
     /// Channels a stepped range scan walks, and how far along it is.
     stepped: Vec<f64>,
     step_at: usize,
@@ -1709,6 +1737,11 @@ enum ScanPhase {
     /// The front end has just moved; neither the FFT nor the meter means
     /// anything yet.
     Settling(Instant),
+    /// A panorama place has settled and its frames are being summed until
+    /// [`sdroxide_types::ScannerConfig::pano_frames`] are in, or until the
+    /// instant given (a stream that has stopped delivering), whichever comes
+    /// first.
+    Collecting(Instant),
     /// Parked on a candidate, listening long enough to be sure.
     Probing(Instant),
     /// Stopped on something. `last_busy` is the last moment the signal was
@@ -3472,6 +3505,10 @@ struct Engine {
     /// 1.5 MHz placed on 868.9 MHz.
     ism_ddc: Option<Ddc>,
     ism: Option<IsmController>,
+    /// The ISM receive ledger's book while no controller holds it: handed in
+    /// when one starts, handed back when it stops, so switching the decoder
+    /// off and on — or a front-end rate change — keeps every source.
+    ism_book: sdroxide_ism::Book,
     ism_buf: Vec<Complex32>,
     /// Where the ISM window is currently centred, so a retune can tell whether it
     /// has to move.
@@ -5151,6 +5188,7 @@ fn engine_thread(
         skim_cfg,
         ism_ddc: None,
         ism: None,
+        ism_book: sdroxide_ism::Book::default(),
         ism_buf: Vec::new(),
         ism_center_hz: 0.0,
         ism_in_rate: 0.0,
@@ -6186,6 +6224,8 @@ struct RigDigest {
     can_decimate: bool,
     /// The front-end gain's setting and range, by bit pattern.
     rf_gain: Option<(u64, u64, u64)>,
+    /// The CW peak filter: on, width and gain by bit pattern — `APF`.
+    cw_peak: Option<(bool, u32, u32)>,
     ranges: (usize, usize),
 }
 
@@ -6224,6 +6264,7 @@ impl RigDigest {
                 .rf_gain
                 .as_ref()
                 .map(|g| (g.value.to_bits(), g.min.to_bits(), g.max.to_bits())),
+            cw_peak: s.cw_peak.map(|p| (p.on, p.width_hz.to_bits(), p.gain_db.to_bits())),
             ranges: (s.rx_ranges.len(), s.tx_ranges.len()),
         }
     }
@@ -9524,6 +9565,7 @@ impl Engine {
                             mode: rx.mode,
                             filter_lo: rx.filter_lo,
                             filter_hi: rx.filter_hi,
+                            repeater: Some(self.state.repeater),
                         },
                     )
                 });
@@ -9835,6 +9877,21 @@ impl Engine {
                 self.state.rx[rx.index()].auto_notch = on;
                 self.remember_mode_setting(rx, |p| p.auto_notch = Some(on));
             }
+            // Clamped on the way in: it is stored in `modeprofiles.json` and
+            // laid on the filter again at every mode change.
+            // Only the parts the command names change; the rest stay as they
+            // are here, which is the one copy that is never stale.
+            SetCwPeak { rx, on, width_hz, gain_db } => {
+                let cur = self.state.rx[rx.index()].cw_peak;
+                let peak = sdroxide_types::CwPeak {
+                    on: on.unwrap_or(cur.on),
+                    width_hz: width_hz.unwrap_or(cur.width_hz),
+                    gain_db: gain_db.unwrap_or(cur.gain_db),
+                }
+                .clamped();
+                self.state.rx[rx.index()].cw_peak = peak;
+                self.remember_mode_setting(rx, |p| p.cw_peak = Some(peak));
+            }
             SetFmDecrackle { rx, on, deemph, dip } => {
                 let (lo, hi) = sdroxide_types::FM_DECRACKLE_DIP_RANGE;
                 let dip = dip.clamp(lo, hi);
@@ -9857,16 +9914,6 @@ impl Engine {
                     p.sam_sideband = Some(sideband);
                     p.sam_mrc_tau_s = Some(tau_s);
                 });
-            }
-            SetSamMemBoost { rx, boost } => {
-                let (lo, hi) = sdroxide_types::SAM_MEM_BOOST_RANGE;
-                let boost = if boost.is_finite() {
-                    boost.clamp(lo, hi)
-                } else {
-                    sdroxide_types::SAM_MEM_DEFAULT_BOOST
-                };
-                self.state.rx[rx.index()].sam_mem_boost = boost;
-                self.remember_mode_setting(rx, |p| p.sam_mem_boost = Some(boost));
             }
             SetHumFilter { rx, on } => {
                 self.state.rx[rx.index()].hum_filter = on;
@@ -10482,6 +10529,7 @@ impl Engine {
                         mode: m.mode,
                         filter_lo: m.filter_lo,
                         filter_hi: m.filter_hi,
+                        repeater: None,
                     });
                     // After the dial, not before it: a memory stored with AUTO
                     // on resolves its shift against the frequency it is being
@@ -11166,6 +11214,53 @@ impl Engine {
                 self.sync_wxsat();
             }
 
+            ClearIsmBook => {
+                // The book outlives the controller, so it is emptied in
+                // whichever of the two holds it right now.
+                match self.ism.as_ref() {
+                    Some(d) => d.clear_book(),
+                    None => self.ism_book.clear(),
+                }
+            }
+            AddIsmFlexDecoder(spec) => {
+                // Only a spec the decoder would accept goes into the file: one
+                // it refuses would sit there as a line the operator has to find
+                // and delete.
+                // One line, one decoder: a spec carrying a line break would
+                // add lines of its own to the operator's file.
+                if spec.contains(['\n', '\r']) {
+                    let _ = self.event_tx.send(RadioEvent::Notice(Some(
+                        "flex decoder not added — a spec is one line".into(),
+                    )));
+                    return;
+                }
+                if sdroxide_config::load_rtl433_flex()
+                    .lines()
+                    .any(|l| l.trim() == format!("decoder {}", spec.trim()))
+                {
+                    let _ = self.event_tx.send(RadioEvent::Notice(Some(
+                        "flex decoder already in rtl433_flex.conf".into(),
+                    )));
+                    return;
+                }
+                let (ok, problems) = ism_flex_parse(&format!("decoder {spec}"));
+                if ok.len() != 1 || !problems.is_empty() {
+                    let _ = self.event_tx.send(RadioEvent::Notice(Some(format!(
+                        "flex decoder not added — {}",
+                        problems.join("; ")
+                    ))));
+                    return;
+                }
+                let note = "added from the ISM receive ledger — a guess read off one burst; \
+                            check the timings against more of them";
+                if let Err(e) = sdroxide_config::append_rtl433_flex(&spec, note) {
+                    let _ = self.event_tx.send(RadioEvent::Notice(Some(format!(
+                        "could not write rtl433_flex.conf: {e}"
+                    ))));
+                    return;
+                }
+                return self.apply(Command::ReloadIsmDecoders);
+            }
             ReloadIsmDecoders => {
                 // Seeded here as well as at startup, so deleting the file to get
                 // the commented example back works without a restart.
@@ -12708,13 +12803,16 @@ impl Engine {
                 // Read from disk here rather than on the worker: the operator's
                 // decoder file is config, and config loading lives on this side.
                 let flex = sdroxide_config::load_rtl433_flex();
-                self.ism = Some(IsmController::new(center, out_rate, self.state.ism, flex));
+                let book = std::mem::take(&mut self.ism_book);
+                self.ism = Some(IsmController::new(center, out_rate, self.state.ism, flex, book));
                 self.ism_ddc = Some(ddc);
                 self.ism_center_hz = center;
                 info!(rate = out_rate, center, "ISM decoder started");
             }
             (false, true) => {
-                self.ism = None;
+                if let Some(c) = self.ism.take() {
+                    self.ism_book = c.stop();
+                }
                 self.ism_ddc = None;
                 self.ism_buf.clear();
                 info!("ISM decoder stopped");
@@ -14248,6 +14346,7 @@ impl Engine {
                 step: g.step_db,
                 value,
             }),
+            cw_peak: self.rigctld_cw_peak(),
             can_tx: self.caps.is_transmit_capable(),
             rx_ranges: self.caps.freq_ranges_rx.clone(),
             tx_ranges: self.caps.freq_ranges_tx.clone(),
@@ -14319,8 +14418,19 @@ impl Engine {
             rf_gain: self
                 .rigctld_rf_gain()
                 .map(|(g, value)| (value.to_bits(), g.min_db.to_bits(), g.max_db.to_bits())),
+            cw_peak: self
+                .rigctld_cw_peak()
+                .map(|p| (p.on, p.width_hz.to_bits(), p.gain_db.to_bits())),
             ranges: (self.caps.freq_ranges_rx.len(), self.caps.freq_ranges_tx.len()),
         }
+    }
+
+    /// The main receiver's CW peak filter, as rigctl's `APF` reports it — or
+    /// `None` where what is heard is the rig's own audio
+    /// ([`Self::filters_at_the_rig`]), which the filter never touches, so
+    /// `APF` is not offered at all.
+    fn rigctld_cw_peak(&self) -> Option<sdroxide_types::CwPeak> {
+        (!self.filters_at_the_rig()).then_some(self.state.rx[0].cw_peak)
     }
 
     /// The RX gain stage rigctl's `RF` level drives, and where it is set: the
@@ -16443,6 +16553,7 @@ impl Engine {
             mode: rx.mode,
             filter_lo: rx.filter_lo,
             filter_hi: rx.filter_hi,
+            repeater: Some(self.state.repeater),
         };
 
         // A band button brings the operator to a band, the way tuning out of
@@ -16486,11 +16597,21 @@ impl Engine {
             .unwrap_or_else(|| {
                 let (freq_hz, mode) = band.default_entry();
                 let (filter_lo, filter_hi) = mode.default_filter_at(freq_hz);
-                BandStackEntry { freq_hz, mode, filter_lo, filter_hi }
+                BandStackEntry { freq_hz, mode, filter_lo, filter_hi, repeater: None }
             });
 
         self.state.band = band;
         self.apply_entry(entry);
+        // After the dial, as a memory recall does: AUTO resolves its shift
+        // against where the entry is. An entry with no setup of its own (from
+        // before entries kept one) keeps the operator's but sends no tone and
+        // no shift, so an SSB entry never inherits a repeater's tone (#1002).
+        let r = entry.repeater.unwrap_or(RepeaterState {
+            shift: sdroxide_types::Shift::Simplex,
+            tone: sdroxide_types::ToneMode::Off,
+            ..self.state.repeater
+        });
+        self.set_repeater(r.clamped());
         if let Err(e) = sdroxide_config::save_bandstacks(&self.stacks) {
             warn!("saving band stacks: {e}");
         }
@@ -16710,7 +16831,7 @@ impl Engine {
             queue: std::collections::VecDeque::new(),
             slices: Vec::new(),
             slice: usize::MAX, // rolls over to 0 on the first refill
-            shifted: false,
+            slice_looks: Vec::new(),
             stepped: Vec::new(),
             step_at: usize::MAX, // as `slice` above: the first step lands on 0
             mem_slices: Vec::new(),
@@ -16875,6 +16996,26 @@ impl Engine {
         match phase {
             ScanPhase::Settling(until) => {
                 if now >= until {
+                    if self.scan_cfg.kind == ScanKind::Panorama {
+                        // Settled: from here every frame counts, each the same.
+                        self.analyzer.start_sum();
+                        if let Some(sc) = self.scan.as_mut() {
+                            sc.phase = ScanPhase::Collecting(now + PANO_COLLECT_LIMIT);
+                        }
+                    } else {
+                        self.scan_read_slice(now);
+                    }
+                }
+            }
+            ScanPhase::Collecting(limit) => {
+                // A zoom on a client rebuilds or resets the analyzer, which
+                // ends the sum: start it again rather than wait out the limit
+                // and read the running average instead.
+                if !self.analyzer.is_summing() {
+                    self.analyzer.start_sum();
+                }
+                let want = self.scan_cfg.pano_frames.max(1);
+                if self.analyzer.summed() >= want || now >= limit {
                     self.scan_read_slice(now);
                 }
             }
@@ -16890,7 +17031,11 @@ impl Engine {
     /// The front end has settled on a sweep slice: read the whole span at once
     /// and queue everything busy in it.
     fn scan_read_slice(&mut self, now: Instant) {
-        self.analyzer.spectrum_db(&mut self.scan_db);
+        if self.scan_cfg.kind == ScanKind::Panorama {
+            self.analyzer.sum_db(&mut self.scan_db);
+        } else {
+            self.analyzer.spectrum_db(&mut self.scan_db);
+        }
         if self.scan_cfg.kind == ScanKind::Memories {
             return self.scan_read_mem_slice(now);
         }
@@ -16923,9 +17068,10 @@ impl Engine {
         self.scan_advance(now);
     }
 
-    /// The front end has settled on a panorama slice: write what it sees into
-    /// the panorama, and hand the full-band strip a row once the last slice of
-    /// a sweep is in. Never stops anywhere — on to the next slice.
+    /// The front end has settled on a panorama slice and its frames are in:
+    /// write what it sees into the look (or looks) the slice belongs to, and
+    /// hand the full-band strip a row once the last slice of a sweep is in.
+    /// Never stops anywhere — on to the next slice.
     fn scan_read_pano_slice(&mut self, now: Instant) {
         let (lo, hi) = self.scan_cfg.range();
         let pano_pause = self.scan_pano_pause();
@@ -16940,12 +17086,11 @@ impl Engine {
             self.pano = Some(Pano {
                 lo,
                 hi,
-                bins: vec![f32::NAN; n],
+                bins: [vec![f32::NAN; n], vec![f32::NAN; n]],
                 sweep_at: now,
                 rows: 0,
                 shape: crate::scanner::PassbandShape::default(),
-                centers: vec![f64::NAN; n],
-                looks: [None, None],
+                centers: [vec![f64::NAN; n], vec![f64::NAN; n]],
                 odds: vec![0.0; n],
             });
         }
@@ -16954,13 +17099,27 @@ impl Engine {
         // A panorama of one slice sees each station in the same bin every
         // time round, where the shape estimate cannot tell it from the
         // passband; one slice also has no seams to scallop.
-        let flatten =
-            self.scan_cfg.pano_flatten && self.scan.as_ref().is_some_and(|sc| sc.slices.len() >= 2);
-        let shifted = self.scan.as_ref().is_some_and(|sc| sc.shifted);
-        // The slice before this one in the sweep, whose overlap levels this one.
-        let prev = self.scan.as_ref().and_then(|sc| {
-            let i = sc.slice.checked_sub(1)?;
-            sc.slices.get(i).copied()
+        // `slices` holds both looks of a double sweep, so count one look's.
+        let flatten = self.scan_cfg.pano_flatten
+            && self.scan.as_ref().is_some_and(|sc| {
+                let per_look = if sc.slice_looks.is_empty() {
+                    sc.slices.len()
+                } else {
+                    sc.slice_looks.iter().filter(|m| *m & 1 != 0).count()
+                };
+                per_look >= 2
+            });
+        // The looks this slice belongs to, and for each the slice before it in
+        // the sweep that belongs to the same look, whose overlap levels it.
+        let (mask, prevs) = self.scan.as_ref().map_or((1u8, [None, None]), |sc| {
+            let mask = sc.slice_looks.get(sc.slice).copied().unwrap_or(1);
+            let prev = |bit: u8| {
+                (0..sc.slice)
+                    .rev()
+                    .find(|&i| sc.slice_looks.get(i).copied().unwrap_or(1) & bit != 0)
+                    .and_then(|i| sc.slices.get(i).copied())
+            };
+            (mask, [prev(1), prev(2)])
         });
         if last {
             self.emit_state();
@@ -16975,50 +17134,63 @@ impl Engine {
             if flatten {
                 p.shape.flatten(&mut self.scan_db);
             }
-            // A gain step of a decibel or more between neighbours is the front
-            // end's, not the band's: match this slice to the one before it.
-            // Smaller differences are left alone, so a front end on a fixed
-            // gain does not wander from slice to slice.
-            let offset = prev
-                .and_then(|pc| {
-                    let win = (center - span * uh, pc + span * uh);
-                    crate::scanner::level_offset_db(
-                        &p.bins,
-                        lo,
-                        hi,
-                        &self.scan_db,
-                        center,
-                        span,
-                        uh,
-                        win,
-                    )
-                })
-                .filter(|o| o.abs() >= 1.0)
-                .unwrap_or(0.0);
-            crate::scanner::stitch_slice(
-                &mut p.bins,
-                lo,
-                hi,
-                &self.scan_db,
-                center,
-                span,
-                uh,
-                offset,
-            );
-            crate::scanner::mark_centers(&mut p.centers, lo, hi, center, span, uh);
+            for look in 0..2 {
+                if mask & (1 << look) == 0 {
+                    continue;
+                }
+                // A gain step of a decibel or more between neighbours is the
+                // front end's, not the band's: match this slice to the one
+                // before it in the same look. Smaller differences are left
+                // alone, so a front end on a fixed gain does not wander.
+                let offset = prevs[look]
+                    .and_then(|pc| {
+                        let win = (center - span * uh, pc + span * uh);
+                        crate::scanner::level_offset_db(
+                            &p.bins[look],
+                            lo,
+                            hi,
+                            &self.scan_db,
+                            center,
+                            span,
+                            uh,
+                            win,
+                        )
+                    })
+                    .filter(|o| o.abs() >= 1.0)
+                    .unwrap_or(0.0);
+                crate::scanner::stitch_slice(
+                    &mut p.bins[look],
+                    lo,
+                    hi,
+                    &self.scan_db,
+                    center,
+                    span,
+                    uh,
+                    offset,
+                );
+                crate::scanner::mark_centers(&mut p.centers[look], lo, hi, center, span, uh);
+            }
             if last {
-                let mut row = p.bins.clone();
-                crate::scanner::fill_panorama_gaps(&mut row);
-                // Doppelblick: this sweep is one look; with the other one in,
-                // weigh the pair, then lower what reads as the receiver's own
-                // before the strip and its S/N line see the row.
-                p.looks[usize::from(shifted)] = Some((row.clone(), p.centers.clone()));
-                if let [Some((a, ca)), Some((b, cb))] = &p.looks {
-                    crate::scanner::doppelblick([a, b], [ca, cb], lo, hi, &mut p.odds);
-                    let dropped = crate::scanner::drop_artifacts(&mut row, &p.odds);
-                    if dropped > 0 {
-                        tracing::debug!("panorama doppelblick: {dropped} artifact bins lowered");
-                    }
+                // Doppelblick: both looks were taken in this sweep, a place or
+                // two apart. Weigh the pair, show the mean of the two (each
+                // bin seen twice, its spread down by √2), then lower what
+                // reads as the receiver's own before the strip and its S/N
+                // line see the row.
+                let mut a = p.bins[0].clone();
+                let mut b = p.bins[1].clone();
+                crate::scanner::fill_panorama_gaps(&mut a);
+                crate::scanner::fill_panorama_gaps(&mut b);
+                crate::scanner::doppelblick(
+                    [&a, &b],
+                    [&p.centers[0], &p.centers[1]],
+                    lo,
+                    hi,
+                    &mut p.odds,
+                );
+                let mut row = crate::scanner::mean_of_looks(&a, &b);
+                let dropped = crate::scanner::drop_artifacts(&mut row, &p.odds);
+                if dropped > 0 {
+                    tracing::debug!("panorama doppelblick: {dropped} artifact bins lowered");
                 }
                 // Row to row, the pause included: what paces the strip's scale.
                 let took = now.duration_since(p.sweep_at);
@@ -17143,15 +17315,24 @@ impl Engine {
         let pano_usable = self.scan_cfg.pano_usable;
         let pano_pause = self.scan_pano_pause();
         let span = self.state.sample_rate;
-        let settle = self.scan_settle();
+        // A panorama's own settle time: frames are summed after it.
+        let settle = if pano {
+            Duration::from_millis(self.scan_cfg.pano_settle_ms.max(40) as u64)
+        } else {
+            self.scan_settle()
+        };
         let Some(sc) = self.scan.as_mut() else { return Refill::Stopped };
         if sc.slices.is_empty() {
-            sc.slices = if pano {
+            if pano {
+                // Both looks of the Doppelblick in one walk, alternating.
                 let (uh, stride) = crate::scanner::panorama_geometry(pano_usable);
-                crate::scanner::slice_centers_with(lo, hi, span, uh, stride)
+                let walk = crate::scanner::slice_centers_doppel(lo, hi, span, uh, stride);
+                sc.slices = walk.iter().map(|&(c, _)| c).collect();
+                sc.slice_looks = walk.iter().map(|&(_, m)| m).collect();
             } else {
-                crate::scanner::slice_centers(lo, hi, span)
-            };
+                sc.slices = crate::scanner::slice_centers(lo, hi, span);
+                sc.slice_looks.clear();
+            }
             if sc.slices.is_empty() {
                 self.stop_scan(Some("scan stopped: the range is not a usable one"));
                 return Refill::Stopped;
@@ -17160,15 +17341,6 @@ impl Engine {
         // Round again at either end: a scanner runs until it is stopped.
         let before = sc.slice;
         sc.slice = crate::scanner::step_index(sc.slice, sc.slices.len(), sc.back);
-        // A panorama takes every other sweep from half a stride further on.
-        if pano && before != usize::MAX && sc.slice == 0 {
-            sc.shifted = !sc.shifted;
-            let (uh, stride) = crate::scanner::panorama_geometry(pano_usable);
-            let next = crate::scanner::slice_centers_shifted(lo, hi, span, uh, stride, sc.shifted);
-            if !next.is_empty() {
-                sc.slices = next;
-            }
-        }
         let center = sc.slices[sc.slice];
         // A panorama that has just finished a sweep waits out its pause on the
         // first slice of the next one; the very first sweep starts at once.
@@ -17381,6 +17553,7 @@ impl Engine {
                     mode: m.mode,
                     filter_lo: m.filter_lo,
                     filter_hi: m.filter_hi,
+                    repeater: None,
                 };
                 // The setup the channel was stored with, read exactly as
                 // `RecallMemory` reads it — an absent one as plain simplex with
@@ -18247,7 +18420,13 @@ impl Engine {
             .and_then(|st| st.first())
             .map(|e| (e.filter_lo, e.filter_hi))
             .unwrap_or_else(|| mode.default_filter_at(active_hz));
-        self.apply_entry(BandStackEntry { freq_hz: active_hz, mode, filter_lo, filter_hi });
+        self.apply_entry(BandStackEntry {
+            freq_hz: active_hz,
+            mode,
+            filter_lo,
+            filter_hi,
+            repeater: None,
+        });
 
         // The inactive VFO has no dial of its own to retune; it is placed
         // exactly as it was left — the other dial, the mode and the socket
@@ -18691,7 +18870,9 @@ impl Engine {
         // over the last few minutes is worth more than the rebuild costs, so
         // `sync_ism` is what puts it back rather than a teardown here.
         self.ism_ddc = None;
-        self.ism = None;
+        if let Some(c) = self.ism.take() {
+            self.ism_book = c.stop();
+        }
         self.ism_buf.clear();
         // The ADS-B lane goes the same way and for the same reason, except that
         // decimating the front end is the one thing most likely to take it below
@@ -23798,6 +23979,10 @@ mod wide_frame_tests {
 /// makes the display flicker every time a signal keys up.
 /// How far above the median a panorama's ceiling sits at the least.
 const PANO_HEADROOM_DB: f32 = 30.0;
+
+/// The longest a panorama place waits for its frames once settled: a stream
+/// that has stopped delivering must not stop the sweep with it.
+const PANO_COLLECT_LIMIT: Duration = Duration::from_secs(5);
 
 fn auto_levels(db: &[f32], prev: Option<(f32, f32)>) -> (f32, f32) {
     auto_levels_paced(db, prev, 1.0, false)

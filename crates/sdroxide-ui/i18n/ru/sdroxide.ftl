@@ -2083,9 +2083,6 @@ topbar-show-docked-band-selector = Показать закреплённый в�
 topbar-dock = ЗАКРЕПИТЬ
 topbar-keep-band-mode-selector-open = Держать выбор диапазона и режима открытым рядом с водопадом, вместо того чтобы закрывать это всплывающее окно каждый раз
 topbar-band-mode = ДИАПАЗОН И РЕЖИМ
-topbar-hide-band-chip-brings-back = Скрыть — чип диапазона вернёт его
-topbar-undock = ОТКРЕПИТЬ
-topbar-return-selector-top-bar-popup = Вернуть выбор во всплывающее окно верхней панели
 topbar-dec-off = DEC выкл.
 topbar-vol = Гром.
 topbar-counted-steps-not-decibels-what =
@@ -4006,8 +4003,8 @@ logbook-no-qsos-yet-run-ft8 = QSO пока нет — проведите FT8/FT4
 scanner-scanner = Сканер
 scanner-work-through-stored-memory-channels = Пройтись по сохранённым ячейкам памяти
 scanner-work-through-slice-band-channel = Пройтись по участку диапазона по сетке каналов
-scanner-sweep-range-into-panorama = Пройти диапазон без остановок и собрать панораму
-scanner-panorama-hint = Проходит без остановок; каждый полный проход — строка полосы всего диапазона (WIDE).
+scanner-sweep-range-into-panorama = Пройти диапазон и собрать панораму, не останавливаясь на станциях
+scanner-panorama-hint = Не останавливается ни на одной станции; каждый полный проход с обоими взглядами — строка полосы всего диапазона (WIDE), затем заданная пауза.
 scanner-stop = СТОП
 scanner-start = СТАРТ
 scanner-band = Диапазон
@@ -4492,10 +4489,6 @@ ism-waiting-decoder = ожидание декодера…
 ism-where-decoder-actually-listening-follows = Где декодер реально слушает. Это следует за аппаратным центром приёмника, а не VFO — на широком фронтенде они могут быть далеко друг от друга, и именно окно решает, какие каналы достижимы.
 ism-transmissions-gate-opened-how-many = Передачи, на которых открылся затвор, и сколько из них дали верный кадр. Много пачек и ни одного декодирования означает, что диапазон занят устройствами, которые sdroxide пока не может прочитать. Совсем ничего — значит, ничто не достигает порога: снизьте его или проверьте, что шкала на диапазоне.
 ism-nothing-heard-yet = пока ничего не слышно
-ism-click-tune-receiver =
-    {""}
-
-    Нажмите, чтобы настроить на него приёмник
 
 ## Приложение (src/app/mod.rs)
 
@@ -4872,7 +4865,6 @@ ais-row-signal = сигнал
 ais-row-type = тип
 ais-row-position = позиция
 ais-row-messages = сообщения
-ism-off = ВЫКЛ.
 textmodem-frequency-shifted = частотная манипуляция
 winlink-to-heading = КОМУ
 
@@ -6191,3 +6183,23 @@ settings-radio-perseus-below-1-5-mhz = Только приём. Ниже 1,5 М�
 settings-radio-dither-hover = Аппаратный дизеринг АЦП: немного шума, чтобы младшие разряды оставались линейными. Выключен для тихого диапазона, включён для более чистого измерения.
 
 settings-radio-preamp-hover = Предусилитель АЦП — вторая ступень усиления приёмника, около 10 дБ. Выключен, если тихому диапазону он не нужен: он поднимает шумовой порог вместе с сигналом.
+
+topbar-changed-cw-peak = CW-пик
+
+topbar-caption-cw-peak = CW-пик
+
+topbar-apf-width = ширина
+
+topbar-apf-gain = подъём
+
+topbar-apf-off-hover = Пиковый CW-фильтр (APF) — поднимает сигнал на тоне CW над шумом и соседями. Нажмите, чтобы открыть
+
+topbar-apf-on-hover = Пиковый CW-фильтр: ширина { $width } Гц, подъём тона на { $gain } дБ. Нажмите для настроек
+
+topbar-apf-hint = Центрирован на тоне CW и следует за ним. Стоит перед АРУ; декодеры по-прежнему слышат сигнал таким, каким он пришёл.
+
+topbar-apf-rig-audio-hover = Пиковый CW-фильтр — недоступен для этой радиостанции: вы слышите собственный звук трансивера, а фильтр работает со звуком, демодулированным здесь
+
+topbar-apf-on = вкл.
+
+topbar-apf-remembered = Запомнено для { $mode } — у каждого режима своё.

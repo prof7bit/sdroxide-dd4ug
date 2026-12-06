@@ -119,6 +119,9 @@ settings-ui-cities = Städte auf Karten
 
         Sie zeigen vor allem, *wo* ein Punkt auf einer Weltkarte liegt, und sie sind zugleich das Unruhigste darauf. Schalten Sie sie aus, wenn die Namen die Stationen stören, die Sie lesen. Der 3D-Globus ist nicht betroffen — seine Städte sind Lichter auf der Nachtseite und keine Markierungen, und dort wird nichts über einen Kontakt geschrieben.
 settings-ui-cities-show = Städte und ihre Namen anzeigen
+settings-ui-map-relief = Stil der flachen Karten
+    .hint = Schattiertes Gelände auf allen flachen Karten anzeigen. Ausgeschaltet erscheint die ursprüngliche einfarbige Grundkarte. Der 3D-Globus ist nicht betroffen.
+settings-ui-map-relief-show = Schattiertes Gelände anzeigen
 settings-ui-warnings = Warnungen
 settings-ui-quiet-off-radios = Warnungen ausgeschalteter Radios unterdrücken
     .hint = Ein ausgeschaltetes Radio zeigt keinen Hinweisbalken mehr; die Ringe auf seinem Tab zeigen das schon. Alle anderen Warnungen bleiben: ein Gerät, das sich nicht öffnen lässt, eine fehlende Soundkarte, eine gescheiterte Aufnahme.
@@ -2118,9 +2121,7 @@ topbar-show-docked-band-selector = Den angedockten Bandwähler anzeigen
 topbar-dock = ANDOCKEN
 topbar-keep-band-mode-selector-open = Den Band- und Betriebsartwähler neben dem Wasserfall geöffnet halten, statt dieses Popup jedes Mal zu schließen
 topbar-band-mode = BAND & BETRIEBSART
-topbar-hide-band-chip-brings-back = Ausblenden — der Band-Chip holt ihn zurück
-topbar-undock = ABDOCKEN
-topbar-return-selector-top-bar-popup = Den Wähler zurück in das Popup der oberen Leiste legen
+topbar-close-band-dock = Schließen; Band-Chip öffnet Auswahl als Popup, dort ANDOCKEN
 topbar-dec-off = DEC aus
 topbar-vol = Lautst.
 topbar-counted-steps-not-decibels-what =
@@ -2222,11 +2223,8 @@ topbar-fm-decrackle-hint = NFM: Phasenschlüpfe (Knistern bei schwachem Signal) 
 topbar-fm-deemph = DE-EMPH
 topbar-fm-deemph-hint = De-Emphasis 6 dB/Oktave ab 300 Hz; aus bei Sendern ohne Pre-Emphasis
 topbar-fm-decrackle-sens-hint = Empfindlichkeit: Betragseinbruch unter diesen Anteil des Mittels; 0,2 Grundwert, höher greift öfter
-topbar-sam-sideband = SAM
-topbar-sam-mrc-hint = MRC: Seitenbänder nach Güte kombiniert, Rauschen je Seitenband gemessen und entfernt; gegen Fading, auch für Musik. Aus: klassisches SAM
-topbar-sam-mem-boost-hint = Musterspeicher: 0 = nur MRC+NR, ohne Verzögerung; bis 1 füllt Fading-Kerben aus den letzten 3 s, 0,5 s Verzögerung
-topbar-sam-mrc-chip = MRC
-topbar-sam-mem-boost = Grad
+topbar-sam-mrc-hint = Erweitertes SAM: Maximal-Ratio-Combining (MRC) beider Seitenbänder, für deutlich besseren Klang (Kahn 1954; Brennan 1959)
+topbar-sam-mrc-chip = SAM-MRC
 topbar-nr-filters = FILTER
 topbar-sk-filter-hint = SK-Nachfilter verfeinert neuronale oder andere Rauschentfernung: bestraft Restrauschen. Festes Rezept: τ 0,10 s, auf 0,010 s, zu 0,11 s, Breite ±3, nach NR, +6 dB.
 topbar-hum-filter-hint = Hochpass 300 Hz: Netzbrumm 50/60 Hz und Oberwellen
@@ -2325,10 +2323,7 @@ topbar-spot-labels = Hauptschalter: aus, gar keine Labels (Spots und decodierte 
 topbar-caption-tempo = Tempo
 topbar-snr-label-filter = NACH S/N
 topbar-snr-label-filter-tip = Spot-Labels nur bei S/N ≥ S/N MIN (±2 kHz), alle 2 s, mit Einblenden
-topbar-snr-label-peak = MIT SPITZEN
-topbar-snr-label-peak-tip = Labels von AM- und CW-Sendern nur an einer Spitze 3 dB über der Umgebung (0,6–2 kHz): keine auf Störern oder Seitenbändern
-topbar-snr-label-flanks = IGNORIERE FLANKEN
-topbar-snr-label-flanks-tip = Keine Labels ±10 kHz um einen Sender 15 dB über Rauschboden; sein eigenes Label bleibt
+    AM/CW nur auf Spitze 2 dB über Umgebung; keine ±10 kHz neben Sender 15 dB darüber
 topbar-trace-highest-level-each-column = Den höchsten Pegel, den jede Spalte erreicht hat, über der Live-Linie nachzeichnen, der dann wieder abklingt — was das Band getan hat, während Sie woanders hingesehen haben
 topbar-draw-spectrum-receding-surface-instead = Das Spektrum als zurückweichende Fläche statt als flache Linie zeichnen: das neueste Spektrum vorn, die davor fließen von Ihnen weg. Die letzten zwei Sekunden des Bandes als Landschaft — ein Träger, der kommt und geht, ist ein Grat statt einer zuckenden Linie. Das Raster und der Spitzenwert-Halt gehören zur flachen Linie und werden darauf nicht gezeichnet.
 topbar-how-quickly-spectrum-line-follows = Wie schnell die Spektrumlinie dem Band folgt. Langsamer mittelt mehr Bilder ineinander: eine ruhigere Linie und ein schwacher Träger, der still genug steht, um ihn abzulesen. Der Wasserfall wird davon nicht berührt — diese Zeilen bekommen ohnehin jedes Bild.
@@ -4166,8 +4161,8 @@ logbook-no-qsos-yet-run-ft8 = noch keine QSOs — FT8/FT4 betreiben oder einen m
 scanner-scanner = Scanner
 scanner-work-through-stored-memory-channels = Die gespeicherten Speicherkanäle durchgehen
 scanner-work-through-slice-band-channel = Einen Ausschnitt eines Bandes auf einem Kanalraster durchgehen
-scanner-sweep-range-into-panorama = Bereich ohne Halt zu einem Panorama abfahren
-scanner-panorama-hint = Fährt ohne Halt ab; jeder volle Durchlauf ist eine Zeile im Breitbandstreifen (WIDE).
+scanner-sweep-range-into-panorama = Bereich zu einem Panorama abfahren, ohne an Sendern zu halten
+scanner-panorama-hint = Hält auf keinem Sender; jeder volle Durchlauf mit beiden Blicken ist eine Zeile im Breitbandstreifen (WIDE), danach folgt die eingestellte Pause.
 scanner-stop = STOPP
 scanner-start = START
 scanner-band = Band
@@ -4198,7 +4193,7 @@ scanner-squelch-off-scan-will-stop = Rauschsperre ist aus — der Suchlauf hält
 scanner-channel-power-signal-has-reach = Kanalleistung, die ein Signal erreichen muss, um den Suchlauf zu stoppen
 scanner-listens = Hört hinein für
 scanner-settles = Wartet je Abschnitt
-scanner-settles-hint = Wartezeit nach dem Umstimmen, bevor das Spektrum gelesen wird. Länger: ruhigeres Bild, langsamerer Durchlauf.
+scanner-settles-hint = Wartezeit je Abschnitt nach dem Umstimmen; zählt nicht mit, danach werden die Rahmen summiert. Länger: frei vom Umstimmen, langsamerer Durchlauf.
 scanner-pano-width = Abschnittsbreite
 scanner-pano-width-hint = Anteil der Empfängerbreite je Abschnitt. Weniger: frei vom Randabfall; mehr: schnellerer Durchlauf. Abschnitte überlappen 10 %.
 scanner-pano-level = Pegel
@@ -4210,6 +4205,9 @@ scanner-pano-flat-hint = Durchlasskurve über Abschnitte gelernt, je Abschnitt a
     Glättet Hängematten im Rauschboden; Träger bleiben.
 scanner-pano-pause = Pause nach jeder Zeile
 scanner-pano-pause-hint = Wartezeit nach jedem vollen Durchlauf, bevor der nächste beginnt. 0: ohne Pause.
+scanner-pano-frames = Rahmen je Abschnitt
+scanner-pano-frames-hint = Rahmen je Abschnitt nach dem Einschwingen summiert, jeder gleich gewichtet. Mehr: ruhigerer Boden, langsamerer Durchlauf.
+scanner-pano-frames-spread = Boden ±{ $db } dB
 scanner-pano-now = Jetzt
 scanner-pano-now-at = bei { $mhz } MHz ({ $pct } %) · Durchlauf { $n }
 scanner-pano-strip = Streifen
@@ -4881,22 +4879,21 @@ spots-nothing-matches-search = nichts passt zur Suche
 ## ism (src/app/ism.rs)
 
 ism-ism-devices = ISM-GERÄTE
-ism-decoding = DEKODIERT
+ism-decoding = DEKODIEREN
 ism-needs-wideband-iq-source-cat = Braucht eine Breitband-IQ-Quelle; ein CAT-Gerät sendet nur Audio
 ism-how-far-burst-must-stand = Wie weit ein Burst über dem eigenen Rauschboden des Kanals stehen muss, bevor er dekodiert wird
 ism-give-each-band-width-normally = Jedem Band die Breite geben, die es normalerweise braucht — ein Viertel Megahertz für die OOK-Bänder bei 315, 345 und 433 MHz, eine volle für 868 und 915.
 ism-several-hundred-more-device-decoders = Mehrere hundert weitere Gerätedecoder aus dem Projekt rtl_433, eingebaut. Liest die OOK-Geräte bei 433 MHz, die die eigenen Decoder von sdroxide gar nicht erreichen. Wo beide ein Gerät lesen können, kennt rtl_433 weit mehr Varianten und übernimmt.
 ism-t-1-your-own = 1 eigener
 ism-device-decoders-registered-how-many = Registrierte Gerätedecoder, wie viele aus Ihrer rtl433_flex.conf stammen, und wie viele Übertragungen seit dem Start dekodiert wurden.
-ism-reload-decoders = DECODER NEU LADEN
-ism-re-read-rtl433-flex-conf = rtl433_flex.conf nach dem Bearbeiten erneut einlesen. Die bereits gehörten Geräte bleiben in der Liste.
+ism-reload-decoders = rtl433_flex.conf NEU LADEN
+ism-re-read-rtl433-flex-conf = Eigene Dekoder aus rtl433_flex.conf im Einstellungsordner neu einlesen, nach dem Bearbeiten. „Dekoder daraus machen“ schreibt ebenfalls dorthin. Buch und Geräte bleiben.
 ism-rtl-433-knows-more-variants = rtl_433 kennt mehr Varianten dieser Geräte, als die eigenen Decoder von sdroxide, daher liest es sie, während hier gehört wird. Ein anderes Band wählen, und die eigenen Decoder von sdroxide übernehmen wieder.
-ism-decoder-your-rtl433-flex-conf = Ein Decoder in Ihrer rtl433_flex.conf wurde abgelehnt. Die übrigen wurden geladen. Die Zeile korrigieren, dann DECODER NEU LADEN drücken.
+ism-decoder-your-rtl433-flex-conf = Ein Decoder in Ihrer rtl433_flex.conf wurde abgelehnt. Die übrigen wurden geladen. Die Zeile korrigieren, dann rtl433_flex.conf NEU LADEN drücken.
 ism-waiting-decoder = warte auf den Decoder…
 ism-where-decoder-actually-listening-follows = Wo der Decoder tatsächlich hört. Das folgt der Hardware-Mitte des Empfängers, nicht dem VFO — bei einer breiten Frontstufe können beide weit auseinanderliegen, und das Fenster entscheidet, welche Kanäle erreichbar sind.
 ism-transmissions-gate-opened-how-many = Übertragungen, bei denen das Gate öffnete, und wie viele einen gültigen Rahmen ergaben. Viele Bursts und keine Dekodierungen heißt, dass das Band mit Geräten belegt ist, die sdroxide noch nicht lesen kann. Gar keine heißt, dass nichts die Schwelle erreicht — sie senken oder prüfen, ob die Skala auf dem Band steht.
 ism-nothing-heard-yet = noch nichts gehört
-ism-click-tune-receiver = Klicken, um den Empfänger darauf abzustimmen
 
 ## app (src/app/mod.rs)
 
@@ -5327,7 +5324,6 @@ ais-row-signal = Signal
 ais-row-type = Typ
 ais-row-position = Position
 ais-row-messages = Meldungen
-ism-off = AUS
 textmodem-frequency-shifted = frequenzverschoben
 winlink-to-heading = AN
 
@@ -6718,3 +6714,84 @@ dx-hint = Die Station, mit der Sie arbeiten. Die Nachrichtentasten senden das Ru
 dx-clear = DX-Rufzeichen und Namen vergessen
 dx-take-as-dx = Als DX übernehmen: { $word }
 dx-take-as-name = Als Namen übernehmen: { $word }
+
+## Empfangsbuch (rtl_433 je Burst)
+ism-per-burst = ALLE BURSTS
+ism-per-burst-hover = Jeden Burst im Fenster finden und dem Gerät zuordnen, das ihn gesendet hat, gelesen oder nicht. Jeder Burst wird auf seine eigene Breite zugeschnitten dekodiert, das Fenster darf so breit sein, wie der Empfänger liefert.
+ism-min-snr = min S/N
+ism-min-snr-hover = Wie weit ein Burst in seinen eigenen Bins über dem Rauschen stehen muss, bevor er dekodiert wird. Höher kostet weniger Rechenzeit und lässt die schwächsten Bursts weg.
+ism-ledger-counts = Buch seit { $since } · { $seen } Bursts · { $decoded } dekodiert · { $sources } Quellen, { $identified } identifiziert · Last { $load } %
+ism-ledger-counts-hover = Seit dem Start der Spur. Jeder Burst kommt zu einer Quelle: einem Gerät, das ein Dekoder benannt hat, oder einem vermuteten — Bursts gleicher Frequenz, Stärke und Breite mit derselben Tastung. Last ist der Anteil der letzten Sekunde, den das Empfangsbuch gerechnet hat.
+ism-labels = zeigen
+ism-labels-known = BEKANNT { $n }
+ism-labels-known-hover = Geräte, die ein Dekoder benannt hat: in der Liste und im Wasserfall beschriftet.
+ism-show-unknown = VERMUTET { $n }
+ism-show-unknown-hover = Vermutete Geräte mit lesbarer Tastung: in der Liste und im Wasserfall grau beschriftet, solange in den letzten zehn Minuten gehört. Verknüpfte Quellen zählen als ein Gerät.
+ism-putative-heading = vermutete Geräte
+ism-putative-heading-hover = Bursts, die kein Dekoder lesen konnte, gruppiert nach dem, was von einer Sendung eines Senders zur nächsten gleich bleibt: Frequenz, Stärke, Breite und Tastung.
+ism-putative = vermutet { $name }
+ism-keying-unread = Tastung nicht lesbar
+ism-could-be-short = könnte sein { $more ->
+        [0] { $name }
+       *[other] { $name } +{ $more }
+    }
+ism-source-row-hover = Klick klappt auf: wo und wie er tastet, seine Bits, was er sein könnte, seine letzten Bursts
+ism-click-unfold =
+    {""}
+
+    Klick klappt seine Bursts auf
+ism-src-where = { $mhz } MHz ({ $lo }/{ $hi } kHz) · { $khz } kHz breit · S/N { $snr_lo }–{ $snr_hi } dB · { $n } Bursts, { $decoded } dekodiert · zuerst vor { $first }
+ism-src-keying = Tastung { $keying }
+ism-src-more-rows = … { $n } weitere Zeilen
+ism-src-could-be = Timing passt zu:
+ism-src-could-be-hover = Veröffentlichte Dekoder, deren Modulation und Pulsbreiten zu diesem Sender passen. Ein Hinweis, keine Erkennung: viele Geräte teilen ein Timing.
+ism-src-off-by-default = in rtl_433 standardmäßig aus
+ism-src-tune = Abstimmen
+ism-src-messages = letzte { $n } Bursts
+ism-msg-not-decoded = nicht dekodiert
+ism-ledger-row-hover = { $id } · { $mhz } MHz · { $khz } kHz breit · { $ms } ms · S/N { $snr } dB · Rauschen im Fenster +{ $rise } dB
+ism-unknown-label = { $name } ×{ $n }
+ism-unknown-label-keyed = { $name } ×{ $n } · { $keying }
+ism-ledger-flex-hover = Ein Dekoder, aus seinen Bursts gelesen (Vorschlag), für rtl433_flex.conf:
+ism-window-auto = Fenster { $khz } kHz, selbst gewählt
+ism-window-auto-hover = Jeder Burst wird auf seine eigene Breite zugeschnitten, ein breiteres Fenster kostet keine Empfindlichkeit: es öffnet so weit, wie der Empfänger liefert.
+ism-book-empty = Buch leer — noch nichts gehört
+ism-book-clear = BUCH LEEREN
+ism-book-clear-hover = Buch und Geräteliste leeren. Sonst leert sie nichts: Umstimmen, Bandwechsel oder Dekodieren aus und an behalten sie.
+ism-decoders-section = Dekoder: Familien, Kanäle, rtl_433
+ism-show-unread = UNLESBAR { $n }
+ism-show-unread-hover = Vermutete Geräte, deren Bursts zu schwach für eine Tastung waren — nur Frequenz und Pegel: in der Liste und im Wasserfall.
+ism-cadence = alle { $t }
+ism-src-transmissions = { $n } Sendungen
+ism-src-cadence-agree = { $cadence } ({ $n } Abstände passen)
+ism-src-no-cadence = noch kein fester Takt
+ism-src-cadence-hover = Bursts weniger als 3 s auseinander sind eine Sendung (ein Sensor wiederholt sein Telegramm). Der Takt braucht mindestens drei passende Abstände; eine Lücke von zwei bis vier Perioden zählt als verpasste Sendung.
+ism-src-linked = mit { $name }: { $mhz } MHz · { $khz } kHz · { $snr } dB · { $keying } · ×{ $n }
+ism-src-linked-hover = Sendet immer wieder im selben Moment wie dieser (mindestens 3-mal und bei 70 % der Sendungen des selteneren): ein Gerät, auf zwei Frequenzen oder mit zwei Telegrammarten gesehen.
+ism-msg-weak = (schwach: an seiner Ausdehnung gefunden)
+ism-msg-also = (auch gelesen als { $models }, ungeprüft: verworfen)
+ism-book-not-listening = hört nicht: { $why }
+ism-ledger-skipped = { $skipped } nicht dekodiert: Zeitbudget überschritten — min S/N anheben
+ism-ledger-truncated = (nur Anfang)
+ism-ledger-make-decoder = Dekoder daraus machen
+ism-ledger-copy-flex = Flex-Spec kopieren
+
+topbar-changed-cw-peak = CW-Peak
+
+topbar-caption-cw-peak = CW-Peak
+
+topbar-apf-width = Breite
+
+topbar-apf-gain = Anhebung
+
+topbar-apf-off-hover = CW-Peakfilter (APF) — hebt das Signal auf der CW-Tonhöhe über das Rauschen und die Nachbarn. Zum Öffnen klicken
+
+topbar-apf-on-hover = CW-Peakfilter: { $width } Hz breit, hebt die Tonhöhe um { $gain } dB an. Für die Einstellungen klicken
+
+topbar-apf-hint = Auf der CW-Tonhöhe zentriert und folgt ihr. Vor der AGC; die Decoder hören das Signal weiterhin so, wie es ankam.
+
+topbar-apf-rig-audio-hover = CW-Peakfilter — nicht bei diesem Funkgerät: Sie hören das Audio des Geräts selbst, und der Filter arbeitet auf dem hier demodulierten Audio
+
+topbar-apf-on = an
+
+topbar-apf-remembered = Gemerkt für { $mode } — jeder Modus behält seinen eigenen.

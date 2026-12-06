@@ -2055,9 +2055,6 @@ topbar-show-docked-band-selector = 显示已停靠的频段选择器
 topbar-dock = 停靠
 topbar-keep-band-mode-selector-open = 将频段和模式选择器保持在瀑布图旁边打开，而不是每次都关闭此弹出窗口
 topbar-band-mode = 频段与模式
-topbar-hide-band-chip-brings-back = 隐藏——频段标签可将其重新带回
-topbar-undock = 取消停靠
-topbar-return-selector-top-bar-popup = 将选择器返回顶部栏弹出窗口
 topbar-dec-off = DEC 关
 topbar-vol = 音量
 topbar-counted-steps-not-decibels-what =
@@ -3970,8 +3967,8 @@ logbook-no-qsos-yet-run-ft8 = 尚无通联——请运行 FT8/FT4，或添加手
 scanner-scanner = 扫描器
 scanner-work-through-stored-memory-channels = 依次扫描已存储的记忆信道
 scanner-work-through-slice-band-channel = 按信道网格依次扫描频段的一个片段
-scanner-sweep-range-into-panorama = 不停顿地扫描一个范围，拼成全景图
-scanner-panorama-hint = 不停顿扫描；每完成一次扫描即为全频段条带（WIDE）中的一行。
+scanner-sweep-range-into-panorama = 扫描一个范围拼成全景图，不在电台处停留
+scanner-panorama-hint = 不在任何电台停留；每次包含两个视角的完整扫描为全频段条带（WIDE）中的一行，随后是设定的暂停。
 scanner-stop = 停止
 scanner-start = 开始
 scanner-band = 频段
@@ -4456,10 +4453,6 @@ ism-waiting-decoder = 正在等待解码器……
 ism-where-decoder-actually-listening-follows = 解码器实际在收听的位置。它跟随接收机的硬件中心，而不是 VFO——在宽幅前端上，两者可能相距甚远，而决定哪些信道可以到达的正是这个窗口。
 ism-transmissions-gate-opened-how-many = 闸门打开过的发射次数，以及其中产生有效帧的次数。突发很多而解码很少，说明频段上充斥着 sdroxide 尚无法读取的设备。完全没有，则说明没有任何东西达到阈值——请调低阈值，或检查表盘是否在该频段上。
 ism-nothing-heard-yet = 尚未听到任何内容
-ism-click-tune-receiver =
-    {""}
-
-    点击即可将接收机调谐到它
 
 ## 应用（src/app/mod.rs）
 
@@ -4848,7 +4841,6 @@ ais-row-signal = 信号
 ais-row-type = 类型
 ais-row-position = 位置
 ais-row-messages = 消息
-ism-off = 关
 textmodem-frequency-shifted = 频移
 winlink-to-heading = 收件人
 
@@ -6124,3 +6116,23 @@ settings-radio-perseus-below-1-5-mhz = 仅接收。1.5 MHz 以下预选器会自
 settings-radio-dither-hover = ADC 的硬件抖动：加入一点噪声，使最低位保持线性。安静的波段关闭，更干净的测量开启。
 
 settings-radio-preamp-hover = ADC 的前置放大器——接收机的第二级增益，约 10 dB。除非安静的波段需要，否则关闭：它会随信号一起抬高噪声底。
+
+topbar-changed-cw-peak = CW 峰值
+
+topbar-caption-cw-peak = CW 峰值
+
+topbar-apf-width = 宽度
+
+topbar-apf-gain = 提升
+
+topbar-apf-off-hover = CW 峰值滤波器（APF）：把 CW 音调上的信号提升到噪声和邻近信号之上。点击展开
+
+topbar-apf-on-hover = CW 峰值滤波器：宽 { $width } Hz，将音调提升 { $gain } dB。点击查看设置
+
+topbar-apf-hint = 以 CW 音调为中心并跟随它。位于 AGC 之前；解码器仍然听到原始信号。
+
+topbar-apf-rig-audio-hover = CW 峰值滤波器 — 此电台不可用：您听到的是电台自身的音频，而滤波器作用于这里解调的音频
+
+topbar-apf-on = 开
+
+topbar-apf-remembered = 已为 { $mode } 记住：每种模式各自保存。

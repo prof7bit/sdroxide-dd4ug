@@ -2082,9 +2082,6 @@ topbar-show-docked-band-selector = Afficher le sélecteur de bande accroché
 topbar-dock = ACCROCHER
 topbar-keep-band-mode-selector-open = Garder le sélecteur de bande et de mode ouvert à côté de la cascade, au lieu de fermer cette fenêtre à chaque fois
 topbar-band-mode = BANDE ET MODE
-topbar-hide-band-chip-brings-back = Masquer — la puce de bande le fait revenir
-topbar-undock = DÉTACHER
-topbar-return-selector-top-bar-popup = Remettre le sélecteur dans la fenêtre de la barre supérieure
 topbar-dec-off = DEC off
 topbar-vol = Vol
 topbar-counted-steps-not-decibels-what =
@@ -4006,8 +4003,8 @@ logbook-no-qsos-yet-run-ft8 = aucun QSO pour l'instant — lancez FT8/FT4 ou ajo
 scanner-scanner = Scanner
 scanner-work-through-stored-memory-channels = Parcourir les canaux mémoire enregistrés
 scanner-work-through-slice-band-channel = Parcourir une portion de bande sur une grille de canaux
-scanner-sweep-range-into-panorama = Balayer une plage sans arrêt pour former un panorama
-scanner-panorama-hint = Balaye sans arrêt ; chaque balayage complet est une ligne de la bande large (WIDE).
+scanner-sweep-range-into-panorama = Balayer une plage pour former un panorama, sans s'arrêter sur les stations
+scanner-panorama-hint = Ne s'arrête sur aucune station ; chaque balayage complet, avec les deux regards, est une ligne de la bande large (WIDE), suivie de la pause réglée.
 scanner-stop = ARRÊT
 scanner-start = DÉMARRER
 scanner-band = Bande
@@ -4492,10 +4489,6 @@ ism-waiting-decoder = en attente du décodeur…
 ism-where-decoder-actually-listening-follows = L'endroit où le décodeur écoute réellement. Ceci suit le centre matériel du récepteur, non le VFO — sur un étage d'entrée large, les deux peuvent être très éloignés, et c'est la fenêtre qui décide des canaux qui sont atteignables.
 ism-transmissions-gate-opened-how-many = Les transmissions sur lesquelles la porte s'est ouverte, et combien ont produit une trame valide. Beaucoup de rafales et aucun décodage signifie que la bande est occupée par des appareils que sdroxide ne sait pas encore lire. Aucune du tout signifie que rien n'atteint le seuil — baissez-le, ou vérifiez que le cadran est sur la bande.
 ism-nothing-heard-yet = rien d'entendu pour l'instant
-ism-click-tune-receiver =
-    {""}
-
-    Cliquez pour accorder le récepteur dessus
 
 ## app (src/app/mod.rs)
 
@@ -4900,7 +4893,6 @@ ais-row-signal = signal
 ais-row-type = type
 ais-row-position = position
 ais-row-messages = messages
-ism-off = ARRÊT
 textmodem-frequency-shifted = décalée en fréquence
 winlink-to-heading = À
 
@@ -6198,3 +6190,23 @@ settings-radio-perseus-below-1-5-mhz = Réception seule. En dessous de 1,5 MHz, 
 settings-radio-dither-hover = Dithering matériel dans le CAN : un peu de bruit ajouté pour que ses bits de poids faible restent linéaires. Arrêté pour une bande silencieuse, activé pour une mesure plus propre.
 
 settings-radio-preamp-hover = Le préamplificateur du CAN — le second étage de gain du récepteur, environ 10 dB. Arrêté sauf si une bande silencieuse l'exige : il monte le plancher de bruit avec le signal.
+
+topbar-changed-cw-peak = pic CW
+
+topbar-caption-cw-peak = Pic CW
+
+topbar-apf-width = largeur
+
+topbar-apf-gain = gain
+
+topbar-apf-off-hover = Filtre de pic CW (APF) — fait ressortir le signal à la tonalité CW au-dessus du bruit et des stations voisines. Cliquez pour ouvrir
+
+topbar-apf-on-hover = Filtre de pic CW : { $width } Hz de large, la tonalité relevée de { $gain } dB. Cliquez pour ses réglages
+
+topbar-apf-hint = Centré sur la tonalité CW et la suit. Avant l'AGC ; les décodeurs entendent toujours le signal tel qu'il est arrivé.
+
+topbar-apf-rig-audio-hover = Filtre de pic CW — pas sur cette radio : vous entendez l'audio du poste lui-même, et le filtre agit sur l'audio démodulé ici
+
+topbar-apf-on = activé
+
+topbar-apf-remembered = Mémorisé pour { $mode } — chaque mode garde le sien.

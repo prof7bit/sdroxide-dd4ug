@@ -271,7 +271,9 @@ impl Default for Settings {
             cal_offset_db: 0.0,
             spectrum_fft: 4096,
             spectrum_fps: 30,
-            server_bind: "0.0.0.0".into(),
+            // This machine only. Serving the network is a choice, and one the
+            // server refuses to make without a remote-access password.
+            server_bind: "127.0.0.1".into(),
             server_port: 4950,
             tx_ham_only: true,
             // On by default, and defensible: it cannot fire on a rig that does
@@ -434,6 +436,20 @@ pub fn load_rtl433_flex() -> String {
     }
 }
 
+/// Append one flex spec to `rtl433_flex.conf`, after a comment saying where it
+/// came from. The rest of the file is left exactly as it was: it is a document
+/// somebody authors by hand (see [`load_rtl433_flex`]).
+pub fn append_rtl433_flex(spec: &str, note: &str) -> Result<(), ConfigError> {
+    let dir = config_dir()?;
+    let mut text = load_rtl433_flex();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&format!("\n# {note}\ndecoder {spec}\n"));
+    write_atomic(&dir, RTL433_FLEX_FILE, &text)?;
+    Ok(())
+}
+
 /// What a fresh `rtl433_flex.conf` says.
 ///
 /// Entirely commented out: a new file must add no decoders until the operator
@@ -447,7 +463,7 @@ const RTL433_FLEX_SEED: &str = "\
 #   https://github.com/merbanan/rtl_433/tree/master/conf
 #
 # sdroxide reads this file when the ISM decoder starts. After editing it, press
-# RELOAD DECODERS in the ISM window — the devices already heard stay in the list.
+# RELOAD rtl433_flex.conf in the ISM window — the devices already heard stay in the list.
 # This file is never rewritten, so anything you put here stays as you wrote it.
 #
 # Every spec is checked before it is handed to rtl_433, and one that does not
@@ -2813,6 +2829,7 @@ mod tests {
                 mode: Mode::Lsb,
                 filter_lo: -2850.0,
                 filter_hi: -150.0,
+                repeater: None,
             }],
         );
         let text = serde_json::to_string(&stacks).unwrap();

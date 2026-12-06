@@ -1366,7 +1366,7 @@ settings-radio-lowest-highest-gain-loop-may = Döngünün kullanabileceği en d�
 settings-radio-filter-board = Filtre kartı
 settings-radio-accessory-board-hermes-lite-2 = Hermes-Lite 2'nin J16 başlığındaki aksesuar kartı (ya da başka herhangi bir openHPSDR kartının açık kollektörlü çıkışları — Protocol 2 dahil). “N2ADR”, bant başına bir röle seçer; “Alex / Hermes band code”, bant numarasını 1-4 çıkışlarına koyar; bu, bir ANAN'ın Alex kartının, bir Zeus SDR'nin, bir HiQSDR'nin ve Quisk'in beklediği şeydir. “Custom”, yedi çıkışı bant bant, alma ve yayında kendiniz belirttiğiniz aşağıdaki bir tabloyu açar — bir anten anahtarı, bir amplifikatörün bant çözücüsü ya da iki ön ayarın da uymadığı herhangi bir şey için; her iki ön ayar da başlangıç noktası olarak buraya dökülebilir. Gerçekten takılı bir şey yoksa bunu “None” bırakın: bu yedi pim genel amaçlı açık kollektörlü çıkışlardır ve operatörler onları amplifikatör PTT'sine, anten rölelerine ve transverter anahtarlamasına da bağlar. Bant verisiyle sürmek, bağlı olan her şeyi çalıştırmaya başlar. Uygula / yeniden bağlan ile etkinleşir.
 settings-radio-io-board-rx-input = IO kartı RX girişi
-settings-radio-where-n2adr-hl2ioboard-takes-receive = Bir N2ADR HL2IOBoard'un alma sinyalini nereden aldığı. Kart kendisi otomatik bulunur ve bir ayar gerektirmez; bu ayar yalnızca kendi SMA jaklarını bağlamış operatörler içindir. Aksi halde “Radio's own input”ta bırakın — IO kartının J9'unu, ona hiçbir şey bağlı değilken seçmek alıcıyı sağır bırakır. Uygula / yeniden bağlan ile etkinleşir. J9 seçeneklerinden birine ayarlandığında, girişler ANT denetiminde de görünür ve bant başına hatırlanır.
+settings-radio-where-n2adr-hl2ioboard-takes-receive = Bir N2ADR HL2IOBoard'un alma sinyalini nereden aldığı. Kart kendisi otomatik bulunur ve bir ayar gerektirmez; bu ayar yalnızca kendi SMA jaklarını bağlamış operatörler içindir. Aksi halde “Radio's own input”ta bırakın — IO kartının J9'unu, ona hiçbir şey bağlı değilken seçmek alıcıyı sağır bırakır. Uygula / yeniden bağlan ile etkinleşir. IO kartı algılandığında, “Radio's own input” seçili olsa bile üç girişin tümü ANT denetiminde görünür ve bant başına hatırlanır.
 settings-radio-power-amplifier = Güç amplifikatörü
 settings-radio-use-hermes-lite-2-s = Hermes-Lite 2'nin kartüstü PA'sını kullan
 settings-radio-default-what-you-want-unless = Varsayılan olarak açıktır ve harici bir amplifikatör kartın düşük güçlü RF1 çıkışından sürülmediği sürece istediğiniz budur. Kapalıyken radyo yine anahtarlanır — T/R rölesi çalışır ve her aksesuar kartı izler — ama anten jakı hiç güç üretmez ve röle bilerek alma konumunda tutulur. Hermes-Lite dışındaki kartlarda yok sayılır.
@@ -2077,9 +2077,6 @@ topbar-show-docked-band-selector = Yerleşik bant seçicisini göster
 topbar-dock = YERLEŞTİR
 topbar-keep-band-mode-selector-open = Bu açılır pencereyi her seferinde kapatmak yerine bant ve mod seçicisini şelalenin yanında açık tutun
 topbar-band-mode = BANT VE MOD
-topbar-hide-band-chip-brings-back = Gizle — bant çipi onu geri getirir
-topbar-undock = YERLEŞTİRMEYİ KALDIR
-topbar-return-selector-top-bar-popup = Seçiciyi üst çubuktaki açılır pencereye geri döndürün
 topbar-dec-off = DEC kapalı
 topbar-vol = Ses
 topbar-counted-steps-not-decibels-what =
@@ -3998,8 +3995,8 @@ logbook-no-qsos-yet-run-ft8 = henüz QSO yok — FT8/FT4 çalıştırın ya da e
 scanner-scanner = Tarayıcı
 scanner-work-through-stored-memory-channels = Kayıtlı hafıza kanallarını sırayla çalışın
 scanner-work-through-slice-band-channel = Bir bandın bir dilimini kanal ızgarasında sırayla çalışın
-scanner-sweep-range-into-panorama = Bir aralığı durmadan tarayıp panorama oluştur
-scanner-panorama-hint = Durmadan tarar; her tam tarama tam bant şeridinde (WIDE) bir satırdır.
+scanner-sweep-range-into-panorama = İstasyonlarda durmadan bir aralığı tarayıp panorama oluştur
+scanner-panorama-hint = Hiçbir istasyonda durmaz; iki bakışla yapılan her tam tarama tam bant şeridinde (WIDE) bir satırdır, ardından ayarlanan duraklama gelir.
 scanner-stop = DURDUR
 scanner-start = BAŞLAT
 scanner-band = Bant
@@ -4483,10 +4480,6 @@ ism-waiting-decoder = çözücü bekleniyor…
 ism-where-decoder-actually-listening-follows = Çözücünün gerçekte nerede dinlediği. Bu, VFO'yu değil alıcının donanım merkezini izler — geniş bir ön uçta ikisi çok uzakta olabilir ve hangi kanalların ulaşılabilir olduğuna karar veren pencere odur.
 ism-transmissions-gate-opened-how-many = Kapının açıldığı yayınlar ve kaçının geçerli bir çerçeve ürettiği. Birçok patlama ve hiç çözüm yok, bandın sdroxide'ın henüz okuyamadığı aygıtlarla meşgul olduğu anlamına gelir. Hiç yoksa, hiçbir şeyin eşiğe ulaşmadığı anlamına gelir — onu düşürün ya da skalanın bantta olduğunu denetleyin.
 ism-nothing-heard-yet = henüz hiçbir şey duyulmadı
-ism-click-tune-receiver =
-    {""}
-
-    Alıcıyı ona ayarlamak için tıklayın
 
 ## app (src/app/mod.rs)
 
@@ -4885,7 +4878,6 @@ ais-row-signal = sinyal
 ais-row-type = tür
 ais-row-position = konum
 ais-row-messages = iletiler
-ism-off = KAPALI
 textmodem-frequency-shifted = frekans kaydırmalı
 winlink-to-heading = KİME
 
@@ -6182,3 +6174,23 @@ settings-radio-perseus-below-1-5-mhz = Yalnızca alım. 1,5 MHz altında ön se�
 settings-radio-dither-hover = ADC'de donanım dithering: en alt bitler doğrusal kalsın diye biraz gürültü ekler. Sessiz bant için kapalı, daha temiz ölçüm için açık.
 
 settings-radio-preamp-hover = ADC'nin ön yükselticisi: alıcının ikinci kazanç katı, yaklaşık 10 dB. Sessiz bir bant gerekmiyorsa kapalı: gürültü tabanını sinyalle birlikte yükseltir.
+
+topbar-changed-cw-peak = CW tepe
+
+topbar-caption-cw-peak = CW tepe
+
+topbar-apf-width = genişlik
+
+topbar-apf-gain = yükseltme
+
+topbar-apf-off-hover = CW tepe filtresi (APF) — CW tonundaki sinyali gürültünün ve komşularının üstüne çıkarır. Açmak için tıklayın
+
+topbar-apf-on-hover = CW tepe filtresi: { $width } Hz genişliğinde, tonu { $gain } dB yükseltiyor. Ayarları için tıklayın
+
+topbar-apf-hint = CW tonuna ortalanır ve onu izler. AGC'den önce; kod çözücüler sinyali geldiği gibi duymaya devam eder.
+
+topbar-apf-rig-audio-hover = CW tepe filtresi — bu telsizde yok: duyduğunuz cihazın kendi sesi, filtre ise burada demodüle edilen ses üzerinde çalışır
+
+topbar-apf-on = açık
+
+topbar-apf-remembered = { $mode } için hatırlanır — her mod kendi ayarını korur.

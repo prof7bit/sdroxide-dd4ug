@@ -1818,6 +1818,51 @@ use sdroxide_types::{
 /// follow that version whenever upstream is merged. `ServerMsg` also gains a
 /// trailing `FreeDvStations`.
 ///
+/// v232: the receive panadapter's floor follows the noise across zoom steps
+/// (#978). Nothing changes on the wire, but a receive frame's `db_floor` is now
+/// the floor it was drawn over, which differs from the one in `SpectrumConfig`
+/// by the resolution shift. A v231 client draws its dB axis from its own
+/// levels and fits against the moved floor, so it mislabels the axis and
+/// compounds the shift.
+///
+/// v233: SAM's pattern memory (MRC+MEM) removed. `SamSideband` loses `MrcMem`
+/// (its tail), `RxState` loses `sam_mem_boost` (its tail) and `Command` loses
+/// `SetSamMemBoost` (its tail); `RxState` rides whole inside `RadioState`, so a
+/// v232 peer reads the state out of step.
+///
+/// v234: the HFDL decoder's status reaches remote clients. `ServerMsg` gains a
+/// trailing `HfdlStatus`, so the browser and `--connect` see the decode log,
+/// stations, aircraft and ACARS instead of a panel stuck on DECODING OFF in
+/// front of a running decoder. A v233 client cannot decode the new variant.
+///
+/// v235: a panorama sums a set number of frames at each place. `ScannerConfig`
+/// gains `pano_frames` and `pano_settle_ms` after `pano_flatten`, which changes
+/// `Command::SetScannerConfig` and `ServerMsg::Scanner`.
+///
+/// v236: the ISM receive ledger. `Rtl433Settings` gains `per_burst` and
+/// `burst_snr_db` on its tail, and `IsmSettings` rides whole inside
+/// `RadioState`, so a v235 peer fails to decode every state. `Rtl433Status`
+/// gains `ledger` (`IsmLedger`, with its `IsmBurst` rows and `IsmSource`
+/// entries) on its tail, which changes `ServerMsg::IsmStatus`. `Command` gains
+/// a trailing `AddIsmFlexDecoder` and `ClearIsmBook`, which a v235 engine
+/// would answer with a protocol error.
+///
+/// v237: THOR has all of fldigi's submodes. `ThorMode` gains nine variants at
+/// its end; `DigiConfig` carries one, so a v236 peer cannot read a config that
+/// has a new one selected.
+///
+/// v238: `ModeControl` gains `CatData` (SSB through the rig's DATA position) at
+/// its tail. It rides in `CatConfig` inside `RadioConfig`, which travels whole
+/// in `ServerMsg::RadioConfig` and `Command::SetRadioConfig`, so a v237 peer
+/// cannot read a config that has it selected.
+///
+/// v239: **the CW peak filter.** [`sdroxide_types::RxState`] gains `cw_peak`
+/// ([`sdroxide_types::CwPeak`]: on, width, gain) at its tail, and `Command`
+/// gains `SetCwPeak` (each part optional) last. `RxState` rides `RadioState`, so a v238 peer reads
+/// the whole state out of step.
+///
+/// v240: `RelayChannel` gains opt-in `band_routed` selection for on-air roles.
+///
 /// 61225: `FreeDvStation` gains `grid`, `version` and `message`, on the same
 /// upstream base, so the thousands move instead.
 ///
@@ -1853,7 +1898,11 @@ use sdroxide_types::{
 ///
 /// 65235: a level meter beside the digital-mode squelch slider, as upstream's
 /// pull request for it numbers v233. `ServerMsg` gains `DigiSquelchLevel`.
-pub const PROTO_VERSION: u16 = 65_235;
+///
+/// 65240: upstream merged up to its v240 (1.8.1), which has THOR's
+/// submodes as its v237, so everything above that is not upstream rides
+/// on top of it.
+pub const PROTO_VERSION: u16 = 65_240;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
@@ -2383,6 +2432,16 @@ pub enum ServerMsg {
     /// Appended last, for the usual reason.
     TciSpots(Vec<Spot>),
 
+    /// `RadioEvent::HfdlStatus`: everything the HFDL decoder has — whether it
+    /// is running, the channel level, the decode log, the ground stations,
+    /// the aircraft and the ACARS messages. A whole snapshot each time, kept
+    /// by the station and replayed to a client that attaches late: a ground
+    /// station's squitter comes only every ~32 s, and an aircraft list is a
+    /// condition, not an event.
+    ///
+    /// Appended last, for the usual reason.
+    HfdlStatus(Box<sdroxide_types::HfdlStatus>),
+
     /// `RadioEvent::FreeDvStations`: the FreeDV Reporter station list, whole,
     /// kept by the station and replayed to a client that attaches late.
     /// Appended last, for the usual reason.
@@ -2452,6 +2511,75 @@ mod tests {
         let ServerMsg::State(state) = decoded else { panic!("expected radio state") };
         assert!(state.tx.ptt_on());
         assert!(!state.tx.ptt);
+    }
+
+    /// The HFDL status a remote client is sent carries every nested type the
+    /// panel reads — a fix, an ACARS block with its `char` fields, an aircraft,
+    /// the station table, auto-follow and the feed counters — and postcard is
+    /// positional, so each has to survive the trip field for field.
+    #[test]
+    fn hfdl_status_round_trips() {
+        use sdroxide_types::*;
+        let fix = HfdlFix {
+            lat: 45.5,
+            lon: -73.6,
+            aircraft_id: Some(17),
+            icao: Some("C0FFEE".into()),
+            flight: Some("ACA870".into()),
+        };
+        let acars = HfdlAcars {
+            downlink: true,
+            registration: "C-FIUA".into(),
+            flight: "AC0870".into(),
+            label: "H1".into(),
+            mode: '2',
+            block_id: Some('D'),
+            msg_num: "D01A".into(),
+            text: "POSN45.5N073.6W".into(),
+            crc_ok: true,
+            ..Default::default()
+        };
+        let ev = HfdlDecode {
+            unix: 1_764_500_000,
+            kind: "acars".into(),
+            gs: Some("Riverhead, New York (GS 4)".into()),
+            freq_khz: 13_276,
+            snr_db: Some(11.5),
+            freq_skew_hz: Some(-3.0),
+            fec_corrected: Some(4),
+            details: "{\"ac\":17}".into(),
+            position: Some(fix),
+            acars: Some(acars),
+        };
+        let mut plane = HfdlAircraft::new("icao:C0FFEE".into(), 1_764_500_000);
+        plane.lat = Some(45.5);
+        plane.calc_speed_kt = Some(460.0);
+        let st = ServerMsg::HfdlStatus(Box::new(HfdlStatus {
+            running: true,
+            level_dbfs: -52.0,
+            bursts: 40,
+            decodes: 9,
+            log: vec![ev.clone()],
+            stations: hfdl_builtin_stations(),
+            acars: vec![ev],
+            aircraft: vec![plane],
+            table_version: Some(52),
+            follow: Some(HfdlFollow {
+                state: HfdlFollowState::Parked,
+                band_mhz: 13,
+                station: Some("Riverhead".into()),
+                heard_at: 1_764_500_000,
+                next_hop_at: 0,
+            }),
+            outputs: HfdlOutputStatus { airframes_sent: 3, ..Default::default() },
+            channels: vec![HfdlChannelStatus {
+                khz: 13_276,
+                level_dbfs: -52.0,
+                bursts: 40,
+                decodes: 9,
+            }],
+        }));
+        assert_eq!(decode::<ServerMsg>(&encode(&st).unwrap()).unwrap(), st);
     }
 
     #[test]
@@ -3085,10 +3213,9 @@ mod tests {
         sdroxide_types::StationConfig::default()
     }
 
-    /// The T/R switch's configuration, both ways, with a band decoder in it
-    /// (issue #442). The role and the band table are its newest parts, and a
-    /// row that decoded onto the wrong band or into the wrong word would
-    /// switch the wrong filter. Filled in rather than defaulted, for
+    /// The T/R configuration, both ways, with all-band protection, a decoder
+    /// and a band-routed amplifier. A lost scope or misdecoded mask would
+    /// switch the wrong contact. Filled in rather than defaulted, for
     /// `roundtrip_radio_config`'s reason.
     #[test]
     fn roundtrip_relay_config() {
@@ -3107,6 +3234,7 @@ mod tests {
                     active_high: true,
                     lead_ms: 15,
                     hold_ms: 30,
+                    band_routed: false,
                 },
                 RelayChannel {
                     index: 4,
@@ -3115,10 +3243,20 @@ mod tests {
                     active_high: false,
                     lead_ms: 8,
                     hold_ms: 12,
+                    band_routed: false,
+                },
+                RelayChannel {
+                    index: 2,
+                    role: RelayRole::Amplifier,
+                    label: "20 m PA".into(),
+                    active_high: true,
+                    lead_ms: 5,
+                    hold_ms: 0,
+                    band_routed: true,
                 },
             ],
             band_table: vec![
-                RelayBandRow { band: Band::M20, rx_mask: 0b1000, tx_mask: 0b1000 },
+                RelayBandRow { band: Band::M20, rx_mask: 0b1000, tx_mask: 0b1010 },
                 RelayBandRow { band: Band::Gen, rx_mask: 0, tx_mask: 0b1000 },
             ],
             ..RelayConfig::default()
@@ -3306,6 +3444,41 @@ mod tests {
                 ClientMsg::Command(Command::SetRadioConfig { cfg: Box::new(cfg.clone()), reopen });
             assert_eq!(decode::<ClientMsg>(&encode(&c).unwrap()).unwrap(), c);
         }
+    }
+
+    /// The CW peak filter crosses the wire both ways: the command, and the
+    /// receiver field that tells a remote client where it is. Set away from
+    /// its default on both receivers, so a field that decoded into its default
+    /// would fail here rather than pass silently.
+    #[test]
+    fn roundtrip_cw_peak() {
+        let peak = sdroxide_types::CwPeak { on: true, width_hz: 50.0, gain_db: 12.5 };
+        for rx in [sdroxide_types::RxId::Main, sdroxide_types::RxId::Sub] {
+            let m = ClientMsg::Command(Command::SetCwPeak {
+                rx,
+                on: Some(true),
+                width_hz: Some(50.0),
+                gain_db: Some(12.5),
+            });
+            assert_eq!(decode::<ClientMsg>(&encode(&m).unwrap()).unwrap(), m);
+            // A part left out stays left out, rather than decoding as a value.
+            let m = ClientMsg::Command(Command::SetCwPeak {
+                rx,
+                on: None,
+                width_hz: Some(110.0),
+                gain_db: None,
+            });
+            assert_eq!(decode::<ClientMsg>(&encode(&m).unwrap()).unwrap(), m);
+        }
+        let mut state = RadioState::default();
+        state.rx[0].cw_peak = peak;
+        state.rx[1].cw_peak = sdroxide_types::CwPeak { on: true, width_hz: 180.0, gain_db: 3.0 };
+        let st = ServerMsg::State(state.clone());
+        let back = decode::<ServerMsg>(&encode(&st).unwrap()).unwrap();
+        assert_eq!(back, st);
+        let ServerMsg::State(back) = back else { panic!("not a state") };
+        assert_eq!(back.rx[0].cw_peak, peak);
+        assert_ne!(back.rx[1].cw_peak, sdroxide_types::CwPeak::default());
     }
 
     /// The per-mode transmit-audio level, over the wire in both directions

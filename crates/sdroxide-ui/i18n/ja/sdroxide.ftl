@@ -2058,9 +2058,6 @@ topbar-show-docked-band-selector = ドックされたバンド選択を表示
 topbar-dock = ドック
 topbar-keep-band-mode-selector-open = バンドとモードの選択を、毎回このポップアップを閉じる代わりに、ウォーターフォールの横に開いたままにします
 topbar-band-mode = バンドとモード
-topbar-hide-band-chip-brings-back = 隠す — バンドのチップで戻ります
-topbar-undock = ドック解除
-topbar-return-selector-top-bar-popup = 選択を上部バーのポップアップに戻します
 topbar-dec-off = DEC オフ
 topbar-vol = 音量
 topbar-counted-steps-not-decibels-what =
@@ -3979,8 +3976,8 @@ logbook-no-qsos-yet-run-ft8 = まだ QSO がありません。FT8/FT4 を実行�
 scanner-scanner = スキャナー
 scanner-work-through-stored-memory-channels = 保存されたメモリーチャンネルを順に巡回します
 scanner-work-through-slice-band-channel = チャンネルグリッド上で、バンドの一部を順に巡回します
-scanner-sweep-range-into-panorama = 範囲を止まらずに掃引してパノラマにする
-scanner-panorama-hint = 止まらずに掃引。1回の掃引ごとに全帯域ストリップ（WIDE）の1行。
+scanner-sweep-range-into-panorama = 局で止まらずに範囲を掃引してパノラマにする
+scanner-panorama-hint = どの局でも止まらない。両方の視点を含む1回の完全な掃引が全帯域ストリップ（WIDE）の1行になり、その後に設定した休止が入る。
 scanner-stop = 停止
 scanner-start = 開始
 scanner-band = バンド
@@ -4465,10 +4462,6 @@ ism-waiting-decoder = デコーダーを待っています…
 ism-where-decoder-actually-listening-follows = デコーダーが実際に聴いている場所です。これは VFO ではなく、受信機のハードウェアの中心に従います。広帯域のフロントエンドでは両者は大きく離れることがあり、どのチャンネルに届くかを決めるのはこの窓です。
 ism-transmissions-gate-opened-how-many = ゲートが開いた送信の数と、そのうち有効なフレームを生んだ数です。バーストが多いのにデコードがない場合は、sdroxide がまだ読めない機器でバンドが混み合っています。まったくない場合は、何もしきい値に届いていません。しきい値を下げるか、ダイヤルがバンドに合っているか確認してください。
 ism-nothing-heard-yet = まだ何も聞こえていません
-ism-click-tune-receiver =
-    {""}
-
-    クリックして、受信機をそれに同調させます
 
 ## アプリ（src/app/mod.rs）
 
@@ -4852,7 +4845,6 @@ ais-row-signal = 信号
 ais-row-type = 種類
 ais-row-position = 位置
 ais-row-messages = メッセージ
-ism-off = オフ
 textmodem-frequency-shifted = 周波数偏移
 winlink-to-heading = 宛先
 
@@ -6139,3 +6131,23 @@ settings-radio-perseus-below-1-5-mhz = 受信専用です。1.5 MHz より下で
 settings-radio-dither-hover = ADC のハードウェア・ディザリング。下位ビットを線形に保つため少しノイズを加えます。静かなバンドではオフ、よりきれいな測定ではオン。
 
 settings-radio-preamp-hover = ADC のプリアンプ。受信機の 2 段目の増幅で、約 10 dB。静かなバンドで必要でなければオフ。信号と一緒にノイズフロアも上がります。
+
+topbar-changed-cw-peak = CWピーク
+
+topbar-caption-cw-peak = CWピーク
+
+topbar-apf-width = 幅
+
+topbar-apf-gain = 持ち上げ
+
+topbar-apf-off-hover = CWピークフィルター（APF）— CWピッチの信号をノイズや近接局より持ち上げます。クリックで開きます
+
+topbar-apf-on-hover = CWピークフィルター：幅 { $width } Hz、ピッチを { $gain } dB 持ち上げ。クリックで設定
+
+topbar-apf-hint = CWピッチを中心にし、ピッチに追従します。AGCの前段。デコーダーは届いたままの信号を受け取ります。
+
+topbar-apf-rig-audio-hover = CWピークフィルター — この無線機では使えません。聞こえているのは無線機自身の音声で、フィルターはここで復調した音声に働きます
+
+topbar-apf-on = オン
+
+topbar-apf-remembered = { $mode } 用に記憶されました。モードごとに別々に保持されます。

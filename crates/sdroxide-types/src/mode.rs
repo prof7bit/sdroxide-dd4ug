@@ -1177,7 +1177,6 @@ impl Mode {
             // auf die kleinste einheit").
             sam_sideband: Some(crate::SamSideband::MrcNr),
             sam_mrc_tau_s: Some(crate::SAM_MRC_DEFAULT_TAU_S),
-            sam_mem_boost: Some(crate::SAM_MEM_DEFAULT_BOOST),
             wfm_stereo: Some(true),
             fm_decrackle: Some(true),
             fm_deemph: Some(true),
@@ -1191,6 +1190,8 @@ impl Mode {
             sk_filter_width: Some(crate::SK_FILTER_DEFAULT_WIDTH),
             sk_filter_after_nr: Some(crate::SK_FILTER_DEFAULT_AFTER_NR),
             sk_filter_boost_db: Some(crate::SK_FILTER_DEFAULT_BOOST_DB),
+            // The CW peak filter: off, at its middling width and lift.
+            cw_peak: Some(crate::CwPeak::default()),
         }
     }
 

@@ -124,6 +124,9 @@ settings-ui-cities = Cities on maps
 
         They are most of what says *where* a dot is on a map of the whole world, and they are also the busiest thing on it. Turn them off if the names are getting in the way of the stations you are reading. The 3D globe is unaffected — its cities are night-side lights rather than markers, and nothing there is written across a contact.
 settings-ui-cities-show = show cities and their names
+settings-ui-map-relief = Flat map style
+    .hint = Use shaded terrain on all flat maps. Turn off to use the original flat-colour base map. The 3D globe is unaffected.
+settings-ui-map-relief-show = show shaded relief
 settings-ui-warnings = Warnings
 settings-ui-quiet-off-radios = suppress inactive radio warnings
     .hint = A radio you have switched off shows no banner saying so; the rings on its tab already do. Every other warning still appears: a device that will not open, a missing sound card, a failed recording.
@@ -802,6 +805,7 @@ settings-folders-sstv = SSTV folder
 settings-folders-wefax = WEFAX folder
 settings-folders-not-absolute = ⚠ Not an absolute path — ignored, the default is used.
 settings-folders-empty-default = Empty uses the default. If a folder cannot be created (a drive that is not plugged in), the default is used until it can.
+settings-folders-remote = These folders are on the radio's computer and can only be changed there.
 settings-folders-apply = APPLY
 settings-picup-file-names = File names
 settings-picup-format = Format
@@ -853,12 +857,17 @@ settings-relay-transmit = On transmit
 settings-relay-receive = On receive
 settings-relay-nothing-switched = Nothing is switched.
 settings-relay-starting-program-costs-unpredictable-amount = Starting a program costs an unpredictable amount of time, and none of it is counted in the lead — so leave a wider margin here than you would for a relay board. The contact table's numbers mean nothing for this link: your commands are run once on key-down and once on key-up.
+settings-relay-commands-remote = The commands run programs on the radio's computer, so they can only be changed there. Everything else on this tab can be set from here.
 settings-relay-contacts = Contacts
 settings-relay-contact-1-rts-contact-2 = Contact 1 is RTS and contact 2 is DTR.
 settings-relay-no = No.
 settings-relay-gpio = GPIO
 settings-relay-name = Name
 settings-relay-job = Job
+settings-relay-bands = Bands
+settings-relay-bands-all = All
+settings-relay-bands-table = Table
+settings-relay-band-scope-hint = All runs this contact's role on every band. Table enables an on-air role only where its TX bit is selected below; RX bits never key an amplifier, antenna-protection or auxiliary contact. Band-decoder contacts always use the table, with separate RX and TX states. Unselected contacts stay in their configured receive state; polarity and lead/hold timing are unchanged.
 settings-relay-tx-closes = TX closes
 settings-relay-lead = Lead
 settings-relay-hold = Hold
@@ -895,12 +904,12 @@ settings-relay-contacts-transmit = contacts in TRANSMIT
 settings-relay-not-open = Not open.
 settings-relay-status-unknown-press-apply = Status unknown — press APPLY.
 settings-relay-station-air-apply-will-take = This radio is on the air — APPLY will take effect after this over.
-settings-relay-band-decoder-outputs = Band decoder outputs
-settings-relay-one-control-word-per-band = One control word per band: bit 0 is contact 1, bit 1 contact 2 and so on, matching the numbering above. RX follows the receive dial's band; TX the band of this radio's transmit dial, switched in on each contact's lead before RF and back after its hold — give them the same value for a filter that does not care which way the RF is going, and different ones for a receive-only preamp bypass or a transmit-only LPF bank. Bands left at 0 assert nothing. Applies on Apply / reconnect.
+settings-relay-band-decoder-outputs = Band/contact routing
+settings-relay-one-control-word-per-band = The table selects where a contact's role is enabled; it does not override the role, polarity or sequencing. Bit 0 is contact 1, bit 1 contact 2, and so on. Only contacts set to Table participate; All contacts are unaffected. Band-decoder contacts use RX and TX bits for their output states. Other roles use only TX bits: an RX bit cannot key an amplifier or T/R relay. RX follows this radio's receive band; TX its transmit band, with each contact's lead before RF and hold afterwards. An unlisted band or zero bit leaves a routed contact in its receive state. Applies on Apply / reconnect.
 settings-relay-band = Band
 settings-relay-rx = RX
 settings-relay-tx = TX
-settings-relay-outputs-asserted = Outputs asserted
+settings-relay-outputs-asserted = Selected contacts
 settings-relay-other = Other
 settings-relay-everywhere-outside-amateur-bands-short = Everywhere outside the amateur bands — short-wave listening, and anything a transverter's dial lands on that no band covers.
 settings-relay-apply = {" "}APPLY{" "}
@@ -1434,7 +1443,7 @@ settings-radio-lowest-highest-gain-loop-may = The lowest and highest gain the lo
 settings-radio-filter-board = Filter board
 settings-radio-accessory-board-hermes-lite-2 = Accessory board on the Hermes-Lite 2's J16 header (or the open-collector outputs of any other openHPSDR board — Protocol 2 included). "N2ADR" picks one relay per band; "Alex / Hermes band code" puts the band number on outputs 1-4, which is what an ANAN's Alex board, a Zeus SDR, a HiQSDR and Quisk expect. "Custom" opens a table below where you state the seven outputs yourself, band by band, on receive and on transmit — for an antenna switch, an amplifier's band decoder or anything else neither preset fits; either preset can be poured into it as a starting point. Leave this at "None" unless something really is fitted: those seven pins are general-purpose open-collector outputs, and operators also wire them to amplifier PTT, antenna relays and transverter switching. Driving them from band data would start operating whatever is connected. Applies on Apply / reconnect.
 settings-radio-io-board-rx-input = IO board RX input
-settings-radio-where-n2adr-hl2ioboard-takes-receive = Where an N2ADR HL2IOBoard takes its receive signal from. The board itself is found automatically and needs no setting; this one exists only for operators who have wired its own SMA jacks. Leave it at "Radio's own input" otherwise — selecting the IO board's J9 with nothing connected to it leaves the receiver deaf. Applies on Apply / reconnect. Set to either J9 choice, the inputs also appear on the ANT control and are remembered per band.
+settings-radio-where-n2adr-hl2ioboard-takes-receive = Where an N2ADR HL2IOBoard takes its receive signal from. The board itself is found automatically and needs no setting; this one exists only for operators who have wired its own SMA jacks. Leave it at "Radio's own input" otherwise — selecting the IO board's J9 with nothing connected to it leaves the receiver deaf. Applies on Apply / reconnect. Whenever the IO board is detected, all three inputs appear on the ANT control, even with "Radio's own input" selected, and are remembered per band.
 settings-radio-power-amplifier = Power amplifier
 settings-radio-use-hermes-lite-2-s = Use the Hermes-Lite 2's onboard PA
 settings-radio-default-what-you-want-unless = On by default, and what you want unless an external amplifier is driven from the board's low-power RF1 output. With it off the radio still keys — the T/R relay throws and any accessory board follows — but the antenna jack makes no power at all, and the relay is deliberately held in receive. Ignored on boards other than a Hermes-Lite.
@@ -2163,9 +2172,7 @@ topbar-show-docked-band-selector = Show the docked band selector
 topbar-dock = DOCK
 topbar-keep-band-mode-selector-open = Keep the band and mode selector open beside the waterfall instead of closing this popup every time
 topbar-band-mode = BAND & MODE
-topbar-hide-band-chip-brings-back = Hide — the band chip brings it back
-topbar-undock = UNDOCK
-topbar-return-selector-top-bar-popup = Return the selector to the top-bar popup
+topbar-close-band-dock = Close; band chip opens selector as popup, DOCK there
 topbar-dec-off = DEC off
 topbar-elad-bw-hint = ELAD span (not the BW receive filter): the radio streams { $khz } kHz, the width of the whole panadapter. Click for the next wider rate, right-click for the next narrower; either saves it and reopens the radio, like Sample rate in Settings → Radio. On an FDM-DUO every rate above 192 kHz loads ELAD's wide image (about 7 s, from the driver FDM-SW2 or SDR Console installs), and 192 kHz puts the radio back in stand-alone.
 topbar-sdrplay-if-hint = Single tuner at a low IF (1.620 MHz) instead of zero IF: no DC spike, LO leakage or image at the centre. On by default up to 2 Msps; a wider rate runs at zero IF, and a click there goes to 2 Msps at the low IF. Switching reopens the radio.
@@ -2273,11 +2280,8 @@ topbar-fm-decrackle-hint = NFM: phase slips (crackle on weak signals) found and 
 topbar-fm-deemph = DE-EMPH
 topbar-fm-deemph-hint = De-emphasis 6 dB/octave above 300 Hz; off for transmitters without pre-emphasis
 topbar-fm-decrackle-sens-hint = Sensitivity: magnitude dip below this share of its mean; 0.2 default, higher repairs more
-topbar-sam-sideband = SAM
-topbar-sam-mrc-hint = MRC: sidebands combined by quality, noise measured per sideband and removed; against fading, for music too. Off: classic SAM
-topbar-sam-mem-boost-hint = Pattern memory: 0 = MRC+NR only, no delay; up to 1 fills fading notches from the last 3 s, 0.5 s delay
-topbar-sam-mrc-chip = MRC
-topbar-sam-mem-boost = Degree
+topbar-sam-mrc-hint = Enhanced SAM: maximal-ratio combining (MRC) of both sidebands, for largely improved sound quality (Kahn 1954; Brennan 1959)
+topbar-sam-mrc-chip = SAM-MRC
 topbar-nr-filters = FILTERS
 topbar-sk-filter-hint = SK post-filter refines neural or other noise removal: penalises residual noise. Fixed recipe: τ 0.10 s, open 0.010 s, close 0.11 s, width ±3, after NR, +6 dB.
 topbar-hum-filter-hint = High-pass 300 Hz: 50/60 Hz mains hum and harmonics
@@ -2384,10 +2388,7 @@ topbar-spot-labels = Master switch: off, no labels at all (spots and decoded cal
 topbar-caption-tempo = Tempo
 topbar-snr-label-filter = BY S/N
 topbar-snr-label-filter-tip = Spot labels only at S/N ≥ S/N MIN (±2 kHz), every 2 s, faded
-topbar-snr-label-peak = WITH PEAKS
-topbar-snr-label-peak-tip = Labels of AM and CW stations only at a peak 3 dB over its surroundings (0.6–2 kHz): none on interference or sidebands
-topbar-snr-label-flanks = IGNORE FLANKS
-topbar-snr-label-flanks-tip = No labels within ±10 kHz of a station 15 dB over noise floor; its own label stays
+    AM/CW only on a peak 2 dB over its surroundings; none within ±10 kHz of a station 15 dB up
 topbar-trace-highest-level-each-column = Trace the highest level each column has reached over the live line, decaying back down — what the band did while you were looking elsewhere
 topbar-draw-spectrum-receding-surface-instead = Draw the spectrum as a receding surface instead of a flat line: the newest spectrum across the front, the ones before it flowing away from you. The last couple of seconds of the band as a landscape — a carrier that comes and goes is a ridge rather than a line that twitches. The grid and the peak hold belong to the flat line and are not drawn on it.
 topbar-how-quickly-spectrum-line-follows = How quickly the spectrum line follows the band. Slower averages more frames into each other: a steadier line, and a weak carrier that stands still long enough to read. The waterfall is not touched by it — those rows get every frame either way.
@@ -4293,8 +4294,8 @@ logbook-no-qsos-yet-run-ft8 = no QSOs yet — run FT8/FT4 or add a manual entry
 scanner-scanner = Scanner
 scanner-work-through-stored-memory-channels = Work through the stored memory channels
 scanner-work-through-slice-band-channel = Work through a slice of a band on a channel grid
-scanner-sweep-range-into-panorama = Sweep a range without stopping into a panorama
-scanner-panorama-hint = Sweeps without stopping; each full sweep is one row of the full-band strip (WIDE).
+scanner-sweep-range-into-panorama = Sweep a range into a panorama, holding on no station
+scanner-panorama-hint = Holds on no station; each full sweep, both looks, is one row of the full-band strip (WIDE), followed by the pause set.
 scanner-stop = STOP
 scanner-start = START
 scanner-band = Band
@@ -4325,7 +4326,7 @@ scanner-squelch-off-scan-will-stop = squelch is off — the scan will stop on th
 scanner-channel-power-signal-has-reach = Channel power a signal has to reach to stop the scan
 scanner-listens = Listens for
 scanner-settles = Settles for
-scanner-settles-hint = Wait per slice after retuning, before the spectrum is read. Longer: steadier picture, slower sweep.
+scanner-settles-hint = Wait per slice after retuning; nothing of it is counted, the frames are summed after it. Longer: clear of the retune, slower sweep.
 scanner-pano-width = Slice width
 scanner-pano-width-hint = Share of the receiver's span each slice uses. Less: clear of the edge roll-off; more: faster sweep. Slices overlap by 10 %.
 scanner-pano-level = Level
@@ -4337,6 +4338,9 @@ scanner-pano-flat-hint = Passband curve learned over slices, subtracted per slic
     Flattens scalloped floor; carriers stay.
 scanner-pano-pause = Pause after each line
 scanner-pano-pause-hint = Wait after each full sweep before the next one starts. 0: sweep without a break.
+scanner-pano-frames = Frames per slice
+scanner-pano-frames-hint = Frames summed per slice after the settle time, each the same weight. More: calmer floor, slower sweep.
+scanner-pano-frames-spread = floor ±{ $db } dB
 scanner-pano-now = Now
 scanner-pano-now-at = at { $mhz } MHz ({ $pct } %) · sweep { $n }
 scanner-pano-strip = Strip
@@ -4730,6 +4734,7 @@ atchat-all = → ALL
 atchat-sent-file-follows-active-chat = A sent file follows the active chat tab
 atchat-send-file = {" "}SEND FILE{" "}
 atchat-send-file-image-over-air = Send a file or image over the air, block-CRC-ARQ
+atchat-send-file-remote = Files are sent from the radio's own computer. A remote client cannot send one: the file would have to be on the station's disk.
 atchat-nothing-flight = nothing in flight
 atchat-images = IMAGES
 atchat-no-images-received = No images received.
@@ -5009,25 +5014,21 @@ spots-nothing-matches-search = nothing matches the search
 ## ism (src/app/ism.rs)
 
 ism-ism-devices = ISM DEVICES
-ism-decoding = DECODING
+ism-decoding = DECODE
 ism-needs-wideband-iq-source-cat = Needs a wideband IQ source; a CAT rig sends only audio
 ism-how-far-burst-must-stand = How far a burst must stand above the channel's own noise floor before it is decoded
 ism-give-each-band-width-normally = Give each band the width it normally needs — a quarter of a megahertz for the OOK bands at 315, 345 and 433 MHz, a full one for 868 and 915.
 ism-several-hundred-more-device-decoders = Several hundred more device decoders, from the rtl_433 project, built in. Reads the 433 MHz OOK devices sdroxide's own decoders do not reach at all. Where both can read a device, rtl_433 knows far more variants and takes over.
 ism-t-1-your-own = 1 of your own
 ism-device-decoders-registered-how-many = Device decoders registered, how many came from your rtl433_flex.conf, and how many transmissions have been decoded since it started.
-ism-reload-decoders = RELOAD DECODERS
-ism-re-read-rtl433-flex-conf = Re-read rtl433_flex.conf after editing it. The devices already heard stay in the list.
+ism-reload-decoders = RELOAD rtl433_flex.conf
+ism-re-read-rtl433-flex-conf = Re-read your own decoders from rtl433_flex.conf in the settings folder, after editing it. "Make a decoder from this" writes there too. The book and the devices stay.
 ism-rtl-433-knows-more-variants = rtl_433 knows more variants of these than sdroxide's own decoders do, so it reads them while it is listening here. Select another band and sdroxide's own take over again.
-ism-decoder-your-rtl433-flex-conf = A decoder in your rtl433_flex.conf was refused. The others still loaded. Fix the line, then press RELOAD DECODERS.
+ism-decoder-your-rtl433-flex-conf = A decoder in your rtl433_flex.conf was refused. The others still loaded. Fix the line, then press RELOAD rtl433_flex.conf.
 ism-waiting-decoder = waiting for the decoder…
 ism-where-decoder-actually-listening-follows = Where the decoder is actually listening. This follows the receiver's hardware centre, not the VFO — on a wide front end the two can be a long way apart, and it is the window that decides which channels are reachable.
 ism-transmissions-gate-opened-how-many = Transmissions the gate opened on, and how many produced a valid frame. Many bursts and no decodes means the band is busy with devices sdroxide cannot read yet. None at all means nothing is reaching the threshold — lower it, or check that the dial is on the band.
 ism-nothing-heard-yet = nothing heard yet
-ism-click-tune-receiver =
-    {""}
-
-    Click to tune the receiver to it
 
 ## app (src/app/mod.rs)
 
@@ -5461,7 +5462,6 @@ ais-row-signal = signal
 ais-row-type = type
 ais-row-position = position
 ais-row-messages = messages
-ism-off = OFF
 textmodem-frequency-shifted = frequency-shifted
 winlink-to-heading = TO
 
@@ -6983,3 +6983,84 @@ dx-hint = The station you work. The message buttons send the call as {"{"}DX{"}"
 dx-clear = Forget the DX call and the name
 dx-take-as-dx = Take as DX: { $word }
 dx-take-as-name = Take as name: { $word }
+
+## Receive ledger (per-burst rtl_433)
+ism-per-burst = EVERY BURST
+ism-per-burst-hover = Find every burst in the window and file it under the device that sent it, read or not. Each burst is decoded cut to its own width, so the window can be as wide as the receiver allows.
+ism-min-snr = min S/N
+ism-min-snr-hover = How far a burst must stand above the noise in its own bins before it is decoded. Higher costs less CPU and leaves out the weakest bursts.
+ism-ledger-counts = book since { $since } · { $seen } bursts · { $decoded } decoded · { $sources } sources, { $identified } identified · load { $load } %
+ism-ledger-counts-hover = Since the lane started. Each burst is filed under a source: a device a decoder named, or a putative one — bursts at one frequency, level and width with one keying. Load is the share of the last second the ledger spent working.
+ism-labels = show
+ism-labels-known = KNOWN { $n }
+ism-labels-known-hover = Devices a decoder named: in the list, and labelled on the waterfall.
+ism-show-unknown = PUTATIVE { $n }
+ism-show-unknown-hover = Putative devices with a readable keying: in the list, and labelled grey on the waterfall while heard in the last ten minutes. Linked sources count as one device.
+ism-putative-heading = putative devices
+ism-putative-heading-hover = Bursts no decoder could read, grouped by what stays the same from one transmission of a sender to the next: frequency, level, width and keying.
+ism-putative = putative { $name }
+ism-keying-unread = keying not readable
+ism-could-be-short = could be { $more ->
+        [0] { $name }
+       *[other] { $name } +{ $more }
+    }
+ism-source-row-hover = Click to unfold: where and how it keys, its bits, what it could be, its last bursts
+ism-click-unfold =
+    {""}
+
+    Click to unfold its bursts
+ism-src-where = { $mhz } MHz ({ $lo }/{ $hi } kHz) · { $khz } kHz wide · S/N { $snr_lo }–{ $snr_hi } dB · { $n } bursts, { $decoded } decoded · first heard { $first } ago
+ism-src-keying = keying { $keying }
+ism-src-more-rows = … { $n } more rows
+ism-src-could-be = timing fits:
+ism-src-could-be-hover = Published decoders whose modulation and pulse widths fit this sender. A hint, not an identification: many devices share a timing.
+ism-src-off-by-default = off by default in rtl_433
+ism-src-tune = Tune
+ism-src-messages = last { $n } bursts
+ism-msg-not-decoded = not decoded
+ism-ledger-row-hover = { $id } · { $mhz } MHz · { $khz } kHz wide · { $ms } ms · S/N { $snr } dB · noise across the window +{ $rise } dB
+ism-unknown-label = { $name } ×{ $n }
+ism-unknown-label-keyed = { $name } ×{ $n } · { $keying }
+ism-ledger-flex-hover = A decoder read off its bursts (a guess), for rtl433_flex.conf:
+ism-window-auto = window { $khz } kHz, chosen to fit
+ism-window-auto-hover = Every burst is cut to its own width, so a wider window costs no sensitivity: it opens as far as the receiver allows.
+ism-book-empty = book empty — nothing heard yet
+ism-book-clear = CLEAR BOOK
+ism-book-clear-hover = Empty the book and the device list. Nothing else does: retuning, changing band or switching decoding off and on keep them.
+ism-decoders-section = decoders: families, channels, rtl_433
+ism-show-unread = UNREADABLE { $n }
+ism-show-unread-hover = Putative devices whose bursts were too weak to read a keying from — only a frequency and a level: in the list and on the waterfall.
+ism-cadence = every { $t }
+ism-src-transmissions = { $n } transmissions
+ism-src-cadence-agree = { $cadence } ({ $n } intervals agree)
+ism-src-no-cadence = no steady cadence yet
+ism-src-cadence-hover = Bursts less than 3 s apart are one transmission (a sensor repeating its frame). The cadence needs at least three intervals that agree; a gap of two to four periods counts as a missed transmission.
+ism-src-linked = with { $name }: { $mhz } MHz · { $khz } kHz · { $snr } dB · { $keying } · ×{ $n }
+ism-src-linked-hover = Transmits at the same moments as this one, again and again (at least 3 times, and 70 % of the rarer one's transmissions): one device seen at two frequencies or with two frame types.
+ism-msg-weak = (weak: found by its extent)
+ism-msg-also = (also read as { $models }, unchecked: dropped)
+ism-book-not-listening = not listening: { $why }
+ism-ledger-skipped = { $skipped } not decoded: over the time budget — raise min S/N
+ism-ledger-truncated = (start only)
+ism-ledger-make-decoder = Make a decoder from this
+ism-ledger-copy-flex = Copy the flex spec
+
+topbar-changed-cw-peak = CW peak
+
+topbar-caption-cw-peak = CW peak
+
+topbar-apf-width = width
+
+topbar-apf-gain = lift
+
+topbar-apf-off-hover = CW peak filter (APF) — lifts the signal at the CW pitch above the noise and its neighbours. Click to open
+
+topbar-apf-on-hover = CW peak filter: { $width } Hz wide, lifting the pitch { $gain } dB. Click for its settings
+
+topbar-apf-hint = Centred on the CW pitch and follows it. Ahead of the AGC; the decoders still hear the signal as it arrived.
+
+topbar-apf-rig-audio-hover = CW peak filter — not on this radio: what you hear is the rig's own audio, and the filter works on audio demodulated here
+
+topbar-apf-on = on
+
+topbar-apf-remembered = Remembered for { $mode } — each mode keeps its own.

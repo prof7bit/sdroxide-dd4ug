@@ -2084,9 +2084,6 @@ topbar-show-docked-band-selector = Mostrar o seletor de faixa acoplado
 topbar-dock = ACOPLAR
 topbar-keep-band-mode-selector-open = Manter o seletor de faixa e de modo aberto ao lado da cascata, em vez de fechar este pop-up a cada vez
 topbar-band-mode = FAIXA E MODO
-topbar-hide-band-chip-brings-back = Ocultar — o chip de faixa o traz de volta
-topbar-undock = DESACOPLAR
-topbar-return-selector-top-bar-popup = Devolver o seletor ao pop-up da barra superior
 topbar-dec-off = DEC desligado
 topbar-vol = Vol
 topbar-counted-steps-not-decibels-what =
@@ -4006,8 +4003,8 @@ logbook-no-qsos-yet-run-ft8 = nenhum QSO ainda — rode FT8/FT4 ou adicione um r
 scanner-scanner = Scanner
 scanner-work-through-stored-memory-channels = Percorre os canais de memória guardados
 scanner-work-through-slice-band-channel = Percorre uma fatia de uma faixa em uma grade de canais
-scanner-sweep-range-into-panorama = Percorrer uma faixa sem parar para formar um panorama
-scanner-panorama-hint = Percorre sem parar; cada varredura completa é uma linha da faixa de banda inteira (WIDE).
+scanner-sweep-range-into-panorama = Percorrer uma faixa para formar um panorama, sem parar nas estações
+scanner-panorama-hint = Não para em nenhuma estação; cada varredura completa, com os dois olhares, é uma linha da faixa de banda inteira (WIDE), seguida da pausa definida.
 scanner-stop = PARAR
 scanner-start = INICIAR
 scanner-band = Banda
@@ -4492,10 +4489,6 @@ ism-waiting-decoder = aguardando o decodificador…
 ism-where-decoder-actually-listening-follows = Onde o decodificador está de fato escutando. Isto segue o centro de hardware do receptor, não o VFO — em um front end largo os dois podem estar bem distantes, e é a janela que decide quais canais são alcançáveis.
 ism-transmissions-gate-opened-how-many = Transmissões em que a porta abriu, e quantas produziram um quadro válido. Muitas rajadas e nenhuma decodificação significa que a faixa está ocupada com dispositivos que o sdroxide ainda não consegue ler. Nenhuma significa que nada chega ao limiar — baixe-o, ou confira se o dial está na faixa.
 ism-nothing-heard-yet = nada ouvido ainda
-ism-click-tune-receiver =
-    {""}
-
-    Clique para sintonizar o receptor nele
 
 ## app (src/app/mod.rs)
 
@@ -4901,7 +4894,6 @@ ais-row-signal = sinal
 ais-row-type = tipo
 ais-row-position = posição
 ais-row-messages = mensagens
-ism-off = DESLIGADO
 textmodem-frequency-shifted = deslocado em frequência
 winlink-to-heading = PARA
 
@@ -6199,3 +6191,23 @@ settings-radio-perseus-below-1-5-mhz = Somente recepção. Abaixo de 1,5 MHz o p
 settings-radio-dither-hover = Dithering de hardware no ADC: um pouco de ruído para que os bits mais baixos fiquem lineares. Desligado para uma faixa silenciosa, ligado para uma medição mais limpa.
 
 settings-radio-preamp-hover = O pré-amplificador do ADC: o segundo estágio de ganho do receptor, cerca de 10 dB. Desligado, a menos que uma faixa silenciosa precise dele: ele sobe o piso de ruído junto com o sinal.
+
+topbar-changed-cw-peak = pico CW
+
+topbar-caption-cw-peak = Pico CW
+
+topbar-apf-width = largura
+
+topbar-apf-gain = realce
+
+topbar-apf-off-hover = Filtro de pico CW (APF) — realça o sinal no tom de CW acima do ruído e dos vizinhos. Clique para abrir
+
+topbar-apf-on-hover = Filtro de pico CW: { $width } Hz de largura, realça o tom em { $gain } dB. Clique para os ajustes
+
+topbar-apf-hint = Centrado no tom de CW e o acompanha. Antes do AGC; os decodificadores ainda ouvem o sinal como chegou.
+
+topbar-apf-rig-audio-hover = Filtro de pico CW — não neste rádio: o que você ouve é o áudio do próprio equipamento, e o filtro atua no áudio demodulado aqui
+
+topbar-apf-on = ligado
+
+topbar-apf-remembered = Lembrado para { $mode } — cada modo guarda o seu.
