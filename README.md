@@ -21,7 +21,7 @@
 >
 > **New in 1.8.1 (from the original):** a server open to the network needs a password now. Older versions wrote `server_bind = "0.0.0.0"` into `config.toml`; with that setting and no password, `--server` no longer starts. Set a password in the settings (sign-in), or set `server_bind = "127.0.0.1"` if you use it on this machine only.
 >
-> Download: [Releases](https://github.com/prof7bit/sdroxide-dd4ug/releases) for Linux (x86_64 and ARM64, glibc 2.35 or newer), Windows and macOS. Only Linux x86_64 is tested; all other builds are **untested**.
+> What changed in each build: [CHANGES-dd4ug.md](CHANGES-dd4ug.md). Download: [Releases](https://github.com/prof7bit/sdroxide-dd4ug/releases) for Linux (x86_64 and ARM64, glibc 2.35 or newer), Windows and macOS. Only Linux x86_64 is tested; all other builds are **untested**.
 >
 > Many thanks to [dividebysandwich](https://github.com/dividebysandwich/sdroxide), the original author, for this great work; I will keep supporting and recommending the original project. **The Ko-fi button below is for the original author, not for me.**
 

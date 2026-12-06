@@ -1059,12 +1059,33 @@ jobs:
           cd dist
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
+      # Only for the list of changes of this build.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: CHANGES-dd4ug.md
+          sparse-checkout-cone-mode: false
+          path: src
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The section of this tag in CHANGES-dd4ug.md, and a link to the
+          # release notes of the official version underneath. A tag
+          # dd4ug-1.8.1-2 is based on v1.8.1.
+          ver=${GITHUB_REF_NAME#dd4ug-}
+          ver=${ver%-*}
+          awk -v t="## $GITHUB_REF_NAME" '$0 == t { f = 1; next } /^## / { f = 0 } f' \
+            src/CHANGES-dd4ug.md > section.md
+          {
+            echo "### What is new in this build"
+            if grep -q '[^[:space:]]' section.md; then cat section.md; else printf '\nNo list of changes for this build.\n'; fi
+            echo
+            echo "Everything else comes from SDR Oxide $ver: see its [release notes](https://github.com/dividebysandwich/sdroxide/releases/tag/v$ver). All changes of this build: [CHANGES-dd4ug.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGES-dd4ug.md)."
+          } > changes.md
           cat > notes.md <<'EOF'
           **This is not an official SDR Oxide release.** It is sdroxide-dd4ug, a private, experimental build of the `dd4ug` branch, with FreeDV RADE V2 and more. What is different is listed in the [README of this branch](https://github.com/@REPO@/tree/@TAG@#readme). Please don't report problems with it to the upstream project. No warranty, no promise of support.
+
+          @CHANGES@
 
           ### Which file to download
 
@@ -1097,6 +1118,7 @@ jobs:
           Thanks to [dividebysandwich](https://github.com/dividebysandwich/sdroxide), the original author of SDR Oxide.
           EOF
           sed -i -e "s|@TAG@|$GITHUB_REF_NAME|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" notes.md
+          sed -i -e '/^@CHANGES@$/{r changes.md' -e 'd}' notes.md
           if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME (experimental, unofficial)" --notes-file notes.md --prerelease
