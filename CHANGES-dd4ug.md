@@ -5,6 +5,28 @@ official SDR Oxide version it is based on; its release notes are linked in
 each release. Newest first. The release workflow puts the section of the
 tag into the release text.
 
+## dd4ug-1.8.1-2
+
+- **RSID** (fldigi's mode ID), reworked after three code reviews for the
+  pull request to the official program:
+  - Receiving RSID now needs a wideband IQ source, like the other
+    skimmers. It no longer listens to the audio of radios without IQ.
+  - Weak bursts are found next to a strong signal too. Before, one strong
+    signal anywhere in the window could hide them.
+  - A burst's frequency was 2.7 Hz too high; it is now on the signal, as
+    in fldigi.
+  - Two real stations in mirror places around the window center are both
+    shown.
+  - A new burst replaces an older box on the same frequency, also of
+    another mode.
+  - A click on a mode sdroxide does not have tunes there in DIGU, for
+    fldigi or another program.
+  - A click right after the start, before any digital mode ran, no longer
+    resets the digital settings (call, locator, levels) to defaults.
+  - In RTTY, a click from a text mode moves the tone pair, as a click on
+    the waterfall does.
+- **TXID chip in the Hell panel** too.
+
 ## dd4ug-1.8.1-1
 
 - **New name:** this build is now called sdroxide-dd4ug (before: the
