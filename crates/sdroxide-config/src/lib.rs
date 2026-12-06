@@ -694,9 +694,66 @@ pub fn config_dir() -> Result<PathBuf, ConfigError> {
             return Ok(PathBuf::from(dir));
         }
     }
-    directories::ProjectDirs::from("org", "sdroxide", "sdroxide")
+    let dir = directories::ProjectDirs::from("org", "sdroxide", APP_NAME)
         .map(|d| d.config_dir().to_path_buf())
-        .ok_or(ConfigError::NoConfigDir)
+        .ok_or(ConfigError::NoConfigDir)?;
+    static ADOPT: std::sync::Once = std::sync::Once::new();
+    ADOPT.call_once(|| adopt_official_config(&dir));
+    Ok(dir)
+}
+
+/// The name of this build's own configuration folder. This build writes
+/// values the official program does not know. If both shared one folder, the
+/// official program could reset settings it cannot read. So this build keeps
+/// its own folder.
+const APP_NAME: &str = "sdroxide-dd4ug";
+
+/// On the first start, copy the official program's configuration folder, so
+/// that all settings, radios and the logbook are there. Only when this
+/// build's folder does not exist yet. After that the two folders are separate.
+fn adopt_official_config(dir: &Path) {
+    if dir.exists() {
+        return;
+    }
+    let Some(old) = directories::ProjectDirs::from("org", "sdroxide", "sdroxide")
+        .map(|d| d.config_dir().to_path_buf())
+    else {
+        return;
+    };
+    if !old.is_dir() {
+        return;
+    }
+    // Copy into a side folder first and rename it at the end. So a copy that
+    // breaks off halfway does not leave a half configuration behind.
+    let mut part = dir.as_os_str().to_owned();
+    part.push(".part");
+    let part = PathBuf::from(part);
+    let _ = std::fs::remove_dir_all(&part);
+    match copy_dir(&old, &part).and_then(|()| std::fs::rename(&part, dir)) {
+        Ok(()) => {
+            tracing::info!("copied the configuration from {} to {}", old.display(), dir.display())
+        }
+        Err(e) => {
+            tracing::warn!("could not copy the configuration from {}: {e}", old.display());
+            let _ = std::fs::remove_dir_all(&part);
+        }
+    }
+}
+
+/// Copy a folder with all files and folders in it.
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = to.join(entry.file_name());
+        if kind.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 /// A configuration scope: the station's root config directory, or one radio's
@@ -2743,6 +2800,21 @@ pub fn save_voice_names(names: &[String]) -> Result<(), ConfigError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The copy of the official configuration takes files and folders.
+    #[test]
+    fn copy_dir_copies_everything() {
+        let root = std::env::temp_dir().join(format!("sdroxide-copy-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (from, to) = (root.join("from"), root.join("to"));
+        fs::create_dir_all(from.join("radio-1")).unwrap();
+        fs::write(from.join("config.toml"), "a").unwrap();
+        fs::write(from.join("radio-1").join("radio.json"), "b").unwrap();
+        copy_dir(&from, &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join("config.toml")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(to.join("radio-1").join("radio.json")).unwrap(), "b");
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn published_version_parses_from_release_constant() {
