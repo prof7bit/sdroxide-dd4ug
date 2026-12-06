@@ -1108,13 +1108,13 @@ impl Reporter {
 
 /// Counts the private builds on one upstream version, and starts again at 1 on
 /// the next one. Raise it with every build that is given out.
-const BUILD_NUMBER: u32 = 4;
+const BUILD_NUMBER: u32 = 1;
 
 /// The name of this private build, also its Git tag. It stands where the plain
 /// version number would, so that nobody takes what it does on the air for the
 /// release of the same number.
 fn build_tag() -> String {
-    format!("radev2-{}-DD4UG-{BUILD_NUMBER}", env!("CARGO_PKG_VERSION"))
+    format!("dd4ug-{}-{BUILD_NUMBER}", env!("CARGO_PKG_VERSION"))
 }
 
 /// What we tell the reporter we are running.
@@ -1472,7 +1472,7 @@ mod tests {
     fn software_version_is_branded() {
         assert_eq!(
             software_version(),
-            format!("SDRoxide radev2-{}-DD4UG-{BUILD_NUMBER}", env!("CARGO_PKG_VERSION"))
+            format!("SDRoxide dd4ug-{}-{BUILD_NUMBER}", env!("CARGO_PKG_VERSION"))
         );
     }
 

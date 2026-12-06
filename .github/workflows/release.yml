@@ -1,10 +1,10 @@
 name: Release
 
 on:
-  # This private branch tags its builds radev2-<upstream version>-DD4UG-<n>.
+  # This private branch tags its builds dd4ug-<upstream version>-<n>.
   # Upstream's v* tags deliberately release nothing here.
   push:
-    tags: ['radev2-*']
+    tags: ['dd4ug-*']
   # Manual runs build all artifacts (downloadable from the run page) without
   # creating a release — useful for testing the pipeline.
   workflow_dispatch:
@@ -1064,7 +1064,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'EOF'
-          **This is not an official SDR Oxide release.** It is a private, experimental build of the `rade-v2` branch, made to try out FreeDV RADE V2. What is different is listed in the [README of this branch](https://github.com/@REPO@/tree/@TAG@#readme). Please don't report problems with it to the upstream project. No warranty, no promise of support.
+          **This is not an official SDR Oxide release.** It is sdroxide-dd4ug, a private, experimental build of the `dd4ug` branch, with FreeDV RADE V2 and more. What is different is listed in the [README of this branch](https://github.com/@REPO@/tree/@TAG@#readme). Please don't report problems with it to the upstream project. No warranty, no promise of support.
 
           ### Which file to download
 

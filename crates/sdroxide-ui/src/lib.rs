@@ -567,7 +567,7 @@ mod v3dv_tests {
 /// connected to. The version is there so a screenshot says which build it came
 /// from (#664).
 pub fn window_title(detail: &str) -> String {
-    let base = concat!("sdroxide ", env!("CARGO_PKG_VERSION"));
+    let base = concat!("sdroxide-dd4ug ", env!("CARGO_PKG_VERSION"));
     if detail.is_empty() { base.to_string() } else { format!("{base} — {detail}") }
 }
 
