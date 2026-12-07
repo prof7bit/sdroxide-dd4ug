@@ -5,6 +5,13 @@ official SDR Oxide version it is based on; its release notes are linked in
 each release. Newest first. The release workflow puts the section of the
 tag into the release text.
 
+## dd4ug-1.8.1-3
+
+- **KEEP ZOOM** (FFT → Waterfall box): a mode change keeps the zoom and
+  the position of the view, from voice to a digital mode and back. It is
+  off by default. FT8, FT4, JS8, WSPR and the other slotted modes still
+  zoom to their sub-band.
+
 ## dd4ug-1.8.1-2
 
 - **RSID** (fldigi's mode ID), reworked after three code reviews for the

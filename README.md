@@ -9,7 +9,7 @@
 > - **FreeDV Reporter:** additionally uses the RADE V2 test server; V1/V2 markers on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions
 > - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
-> - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side
+> - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side; **KEEP ZOOM** (FFT → Waterfall box) keeps the zoom and the view on a mode change, except in FT8, FT4, JS8 and WSPR
 > - **Operating:** in RTTY a click moves the cursor, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
 > - **Transmit text** in the keyboard modes and CW, reworked: type ahead while the station sends, what is sent turns green and stays fixed, the rest can still be edited; an RX mark (Ctrl+R or the RX chip) says where to go back to receive; CALL CQ and, with SEND ON RETURN, the message buttons go back to receive by themselves; switching TX off stops at once
 > - **{DX} and {NAME}** for the message buttons: click a callsign in the received text to make it the DX station (and open a log entry); right-click any word to take it as the call or the name
