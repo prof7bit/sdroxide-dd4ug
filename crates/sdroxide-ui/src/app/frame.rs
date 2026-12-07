@@ -663,13 +663,24 @@ impl eframe::App for SdroxideApp {
                 self.reconnect_now();
             }
         } else if self.state.rx[0].mode.has_bottom_panel() {
-            // Remember the voice-mode view once, so leaving FT8 can restore it
-            // instead of leaving the panadapter zoomed to the sub-band.
-            if self.view.pre_digi_view.is_none() {
-                self.view.pre_digi_view = Some((self.view.view_lo_hz, self.view.view_hi_hz));
-            }
             let dial = self.state.rx_freq_hz();
             let mode = self.state.rx[0].mode;
+            // The slotted modes and WSPR lock the view to their sub-band (see
+            // below). With KEEP ZOOM on, every other mode keeps the view as it is.
+            let locked = mode.is_slotted() || mode.is_wspr();
+            let keep_view = self.view.keep_zoom_on_mode_change && !locked;
+            if keep_view {
+                // We may come from FT8, which saved the view from before. Give
+                // that view back now. It is the zoom the operator chose.
+                if let Some((lo, hi)) = self.view.pre_digi_view.take() {
+                    self.view.view_lo_hz = lo;
+                    self.view.view_hi_hz = hi;
+                }
+            } else if self.view.pre_digi_view.is_none() {
+                // Remember the voice-mode view once, so leaving FT8 can restore it
+                // instead of leaving the panadapter zoomed to the sub-band.
+                self.view.pre_digi_view = Some((self.view.view_lo_hz, self.view.view_hi_hz));
+            }
             // The digital sub-band (audio 0..3.5 kHz above dial); for RF Paint,
             // tight onto the 300..3300 Hz painting band so incoming pictures
             // are large enough to read on the waterfall. RIFP straddles the
@@ -741,7 +752,6 @@ impl eframe::App for SdroxideApp {
             // re-applied on a mode change or a QSY that takes the sub-band
             // off-screen. Tuning that keeps it in view (a drag-tune, a nudge)
             // keeps the operator's zoom.
-            let locked = mode.is_slotted() || mode.is_wspr();
             let center = self.state.center_hz;
             let lower = self.state.is_lower_sideband(mode, dial);
             let mode_changed = self.digi_view_fit.map(|(m, ..)| m) != Some(mode);
@@ -753,10 +763,16 @@ impl eframe::App for SdroxideApp {
             // contains the sub-band at all has to be re-fitted.
             let span_moved = self.digi_view_fit.map(|(_, _, c, _)| c) != Some(center);
             let sub_visible = self.view.view_lo_hz < sub_hi && self.view.view_hi_hz > sub_lo;
-            if locked || mode_changed || ((dial_moved || span_moved) && !sub_visible) {
+            // With KEEP ZOOM, nothing here fits the view, as in a voice mode.
+            // Tuning keeps the zoom and the pan, even with the sub-band off the
+            // screen. A big jump is re-centred by `recenter_if_tuned_away`.
+            if locked
+                || (!keep_view && (mode_changed || ((dial_moved || span_moved) && !sub_visible)))
+            {
                 self.view.view_lo_hz = sub_lo;
                 self.view.view_hi_hz = sub_hi;
-            } else if let Some((_, old_dial, _, was_lower)) = self.digi_view_fit
+            } else if !keep_view
+                && let Some((_, old_dial, _, was_lower)) = self.digi_view_fit
                 && was_lower != lower
             {
                 // The sideband changed, and the signal's side of the dial with

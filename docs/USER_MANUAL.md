@@ -1274,7 +1274,7 @@ them all at once.
     with; the width in force is named beside the button. See
     [Panadapter detail](#panadapter-detail) below.
 
-  Behind **FFT**, in the **Waterfall** box (together with **FLIP**, the
+  Behind **FFT**, in the **Waterfall** box (together with **FLIP**, **KEEP ZOOM**, the
   waterfall's contrast — **floor** / **ceil** — and the **Resolution** box with
   the FFT size and the columns, see the FFT module below):
 
@@ -1468,7 +1468,7 @@ them all at once.
   it has stopped on a signal. See [Scanning](#213-scanning).
 
 **FFT module** — the waterfall's popup: the **Waterfall** box described under
-SPEC above (SHOW WATERFALL and **FLIP** in one row, the scroll speed, how the
+SPEC above (SHOW WATERFALL, **FLIP** and **KEEP ZOOM** in one row, the scroll speed, how the
 waterfall is drawn, **floor** / **ceil**, the labels), then the **Resolution**
 box (FFT size, **INTERPOLATE**, columns). Every slider of the Waterfall box —
 **τ**, **dim**, **floor**, **ceil** and **S/N MIN** — has the same length, so
@@ -1556,6 +1556,15 @@ they line up:
   boxes, the cluster-spot boxes and the band-plan strip all follow the flip, so
   the fresh decodes stay next to the fresh signals and nothing covers the newest
   lines. The setting is remembered between sessions.
+- **KEEP ZOOM** — a mode change keeps the zoom and the position of the view.
+  It is off by default. Without it, a digital mode zooms to its sub-band. When
+  you go back to a voice mode, the view from before comes back. With KEEP ZOOM
+  on, PSK, RTTY, CW, SSB and the other modes leave the view alone, in both
+  directions. FT8, FT4, FT2, JS8, MSK144, JT65, JT9, FST4 and WSPR still lock
+  the view to their sub-band. When you leave them, the view from before comes
+  back. Tuning keeps the zoom and the pan too, as in a voice mode, even
+  when the sub-band is off the screen. The setting is remembered between
+  sessions.
 
 The **waterfall colour scheme** and the **spectrum background gradient** are set
 on the **UI** tab of the Settings window (see
@@ -4333,7 +4342,9 @@ used. The wait is longer than for other tooltips so that the chips can be
 clicked in passing without one opening over the next.
 
 The panadapter locks to the digital sub-band
-(the audio range just above the dial), and the mode's operating panel rises over
+(the audio range just above the dial). The **KEEP ZOOM** chip in the FFT
+module stops this for all modes except FT8, FT4, FT2, JS8, MSK144, JT65, JT9,
+FST4 and WSPR (see [§2.8](#28-the-display-and-fft-controls)). The mode's operating panel rises over
 it like a curtain, two thirds of the way up, so that some waterfall stays in
 view. The `— — —` handle on its top edge slides it down to show more of the
 waterfall, or up over it, and the panel fits itself into what is left, so its

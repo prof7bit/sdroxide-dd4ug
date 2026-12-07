@@ -7103,6 +7103,16 @@ impl SdroxideApp {
                 {
                     self.view.waterfall_flip = !self.view.waterfall_flip;
                 }
+                if crate::chrome::chip(
+                    ui,
+                    self.view.keep_zoom_on_mode_change,
+                    tr!("topbar-keep-zoom"),
+                )
+                .on_hover_text(tr!("topbar-keep-zoom-tip"))
+                .clicked()
+                {
+                    self.view.keep_zoom_on_mode_change = !self.view.keep_zoom_on_mode_change;
+                }
             });
             speed_row_words_or_numbers(
                 ui,

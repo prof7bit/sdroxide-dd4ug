@@ -31,6 +31,11 @@ pub struct ViewState {
     /// band the operator had been looking at whole.
     #[serde(default)]
     pub pre_digi_view: Option<(f64, f64)>,
+    /// The KEEP ZOOM chip. When it is on, a mode change does not touch the
+    /// zoom or the position of the view. FT8, FT4, JS8, WSPR and the other
+    /// slotted modes still lock the view to their sub-band.
+    #[serde(default)]
+    pub keep_zoom_on_mode_change: bool,
     pub db_floor: f32,
     pub db_ceil: f32,
     /// Keep [`ViewState::db_floor`]/[`ViewState::db_ceil`] fitted to what the
@@ -790,6 +795,7 @@ impl Default for ViewState {
             view_hi_hz: 0.0,
             driver: String::new(),
             pre_digi_view: None,
+            keep_zoom_on_mode_change: false,
             rds_standard: sdroxide_types::RdsStandard::default(),
             db_floor: -120.0,
             db_ceil: -20.0,
