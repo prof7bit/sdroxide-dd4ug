@@ -22,6 +22,8 @@ tag into the release text.
 - **Skimmer boxes in the digital modes too:** while you work RTTY, you
   also see the PSK signals and the other RTTY signals next to it. Not in
   FT8, FT4, JS8, WSPR and the other slotted modes.
+- **PSK and RTTY skimmer boxes name their mode** at the front, so you see
+  at once which mode a signal is.
 
 ## dd4ug-1.8.1-2
 
