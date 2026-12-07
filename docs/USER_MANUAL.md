@@ -5055,8 +5055,15 @@ panel is a live **messaging area** instead of a QSO sequencer.
   stays where it is — which is how you work several stations inside one
   passband. RTTY starts on the standard tone pair, 2125 and 2295 Hz, and returns
   to it when the mode is chosen again. That is where a transmit filter passes the
-  tones cleanly, so for a station far from it, check your transmit audio or turn
-  the dial to bring the signal nearer.
+  tones cleanly.
+- **The dial moves only when it must.** Many radios (the Xiegu G90, for one)
+  send only about 300 to 2700 Hz of audio well, also in the data modes. If both
+  edges of the clicked signal fit into that range, only the cursor moves. If
+  not, the dial moves just as far as needed, to a round 100 Hz, and the cursor
+  lands on the signal. So when you are zoomed out, a click far beside the
+  passband tunes to that signal. This is the same in PSK, RTTY, Olivia,
+  Contestia, THOR, MT63, MFSK, DominoEX and Hell, and it is the same for a click
+  on a skimmer box or an RSID box. In FSQ a click only sets the offset.
 - **The MHz figure beside the offset is the frequency you are working**, and the
   one to log and to give on the air. The big readout at the top of the window is
   the *dial*, which in RTTY sits a whole tone pair — about 2.2 kHz — below the
@@ -5152,7 +5159,8 @@ against fldigi on the air.
 signals across each band's PSK/RTTY calling sub-bands. Clicking a label from any
 mode switches to PSK or RTTY, tunes onto the signal, and opens this panel — onto
 the standard tone pair in RTTY, so the offset you land on is the one you will
-transmit. A label already in that mode leaves your own offset alone.
+transmit. In PSK or RTTY already, a click on a label works like a click on
+the signal itself: the cursor moves to it, and the dial only if it must.
 
 **On VHF and UHF, use RTTY-FM instead.** Some national societies still send
 their weekly bulletin as RTTY on a 2 m FM channel, and that is not the same
@@ -8235,7 +8243,10 @@ follows, so a receiver can find the mode and its frequency by itself.
 - **Click the box** to switch to that mode, with its settings (speed, tones,
   bandwidth …), and to tune the signal onto the decoder. If sdroxide does not
   have the mode (QPSK, for example), the click only tunes there, in DIGU,
-  so an external program such as fldigi can take it.
+  so an external program such as fldigi can take it. In a text mode
+  already (PSK, RTTY, Olivia …), the click works like a click on the signal
+  itself: the cursor moves to it, and the dial only if it must
+  ([3.3](#33-psk31-and-rtty)).
 - **TXID** in the PSK, RTTY, Olivia, Contestia, THOR, MT63, MFSK, DominoEX
   and Hell panels sends a burst before each of your transmissions, so others
   can find your mode. A setting without an RSID code sends none; the hover

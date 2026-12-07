@@ -1074,17 +1074,13 @@ impl eframe::App for SdroxideApp {
             }
             self.frame = frame;
         }
-        // An RSID spot clicked on the panadapter: switch to its mode.
-        // A click made before the digital settings were known is finished
-        // once they are here.
-        let rsid_click = ui
-            .ctx()
-            .data_mut(|d| {
-                d.remove_temp::<(String, f64)>(egui::Id::new(spectrum_view::RSID_CLICK_ID))
-            })
-            .or_else(|| self.pending_rsid_click());
-        if let Some((name, hz)) = rsid_click {
-            self.rsid_click(&name, hz, &mut cmds);
+        // A signal clicked on the panadapter: tune to it; see
+        // `crate::signal_click`. An RSID click made before the digital
+        // settings were known is finished once they are here.
+        let signal_click =
+            crate::signal_click::take(ui.ctx()).or_else(|| self.pending_signal_click());
+        if let Some(click) = signal_click {
+            self.signal_click(click, &mut cmds);
         }
         // A spot clicked on the panadapter: pre-fill a log entry (tuning + mode
         // were already issued inside the widget).

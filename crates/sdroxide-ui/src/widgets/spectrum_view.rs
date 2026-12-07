@@ -17,6 +17,7 @@ use sdroxide_types::{
     WheelAction, WheelSettings,
 };
 
+use crate::signal_click::{self, SignalClick};
 use crate::view::ViewState;
 use crate::waterfall_gpu::WaterfallCallback;
 
@@ -1700,10 +1701,6 @@ pub struct AudioCursor {
     pub center_on_cursor: bool,
 }
 
-/// Where a click on an RSID spot is left for the app: the mode name and the
-/// frequency, as `(String, f64)` in egui's temporary data.
-pub const RSID_CLICK_ID: &str = "sdroxide-rsid-click";
-
 /// The panadapter: spectrum trace, frequency scale and waterfall, with the
 /// tuning, filter and spot interactions on them.
 ///
@@ -2434,7 +2431,10 @@ pub fn show_ext(
                         // An aircraft's label on its carrier trace: a label and
                         // nothing else. Tuning onto it would move the decoder's
                         // window off 1090 MHz and lose every other aircraft.
-                    } else if click_sets_offset && spot.kind != SkimmerKind::Rsid {
+                    } else if click_sets_offset
+                        && spot.kind != SkimmerKind::Rsid
+                        && !signal_click::is_text_mode(state.rx[0].mode)
+                    {
                         // FT8 station box. Moving our transmit onto the station
                         // is what Auto TX FRQ exists to avoid — they transmit in
                         // the period opposite ours, so their frequency says
@@ -2445,75 +2445,32 @@ pub fn show_ext(
                             cmds.push(Command::SetDigiAudioFreq(audio.clamp(200.0, 3500.0)));
                         }
                     } else {
-                        // Skimmer spot: switch to the spot's mode and tune onto it.
-                        match spot.kind {
-                            SkimmerKind::Cw => {
-                                // Dial a sidetone-pitch below so it lands on the
-                                // CW cursor — the operator's own pitch when one
-                                // is already set, the mode default otherwise.
-                                let pitch = cursor_hz.map(f64::from).unwrap_or_else(|| {
-                                    let (lo, hi) = Mode::Cw.default_filter();
-                                    ((lo + hi) * 0.5) as f64
-                                });
-                                cmds.push(Command::TuneInSpan {
-                                    vfo: state.active_vfo,
-                                    hz: spot_hz - pitch,
-                                });
-                                // Only when it is a change: the engine sets a
-                                // mode's default filter whenever a mode is set,
-                                // so re-sending CW threw away the operator's
-                                // own width (#821).
-                                if state.rx[0].mode != Mode::Cw {
-                                    cmds.push(Command::SetMode { rx: RxId::Main, mode: Mode::Cw });
-                                }
-                            }
-                            SkimmerKind::Psk | SkimmerKind::Rtty => {
-                                // Put the signal at the mode's own audio offset
-                                // and open the PSK/RTTY panel there for a clean
-                                // decode. RTTY's is the standard tone pair
-                                // rather than a convenient number: the tones
-                                // this lands on are the ones it will transmit.
-                                // Already in the mode, the operator's own
-                                // cursor wins — the offset they set is where
-                                // they want the signal, and a spot must not
-                                // silently move it.
-                                let m = spot.kind.mode();
-                                let af = f64::from(
-                                    cursor_hz
-                                        .filter(|_| state.rx[0].mode == m)
-                                        .or_else(|| m.standard_tone_offset_hz())
-                                        .unwrap_or(1500.0),
-                                );
-                                cmds.push(Command::TuneInSpan {
-                                    vfo: state.active_vfo,
-                                    hz: spot_hz - af,
-                                });
-                                // See the CW arm: re-sending the mode resets the filter.
-                                if state.rx[0].mode != m {
-                                    cmds.push(Command::SetMode { rx: RxId::Main, mode: m });
-                                }
-                                cmds.push(Command::SetDigiAudioFreq(af as f32));
-                            }
+                        // A skimmer or RSID box: the app tunes to it. The rules
+                        // are in `crate::signal_click`.
+                        let click = match spot.kind {
                             SkimmerKind::Rsid => {
-                                // The burst names a mode and its settings. The
-                                // settings live in the digital-mode config, which
-                                // the app holds, so the app does the switch.
-                                ui.ctx().data_mut(|d| {
-                                    d.insert_temp(
-                                        egui::Id::new(RSID_CLICK_ID),
-                                        (spot.text.clone(), spot_hz),
-                                    )
-                                });
+                                SignalClick::Rsid { name: spot.text.clone(), hz: spot_hz }
                             }
-                        }
+                            kind => SignalClick::Skimmer { kind, hz: spot_hz },
+                        };
+                        signal_click::leave(ui.ctx(), click);
                     }
                 } else if click_sets_offset && !hold_tx_freq {
-                    // Digital mode: set the audio TX offset, not the VFO. Held
-                    // means held even for a deliberate click on clear water:
-                    // the case this exists for is a licence edge, where a slip
-                    // is an out-of-band transmission.
-                    let audio = (view.x_to_freq(pos.x, &rect) - state.rx_freq_hz()) as f32;
-                    cmds.push(Command::SetDigiAudioFreq(audio.clamp(200.0, 3500.0)));
+                    // Digital mode. Held means held even for a deliberate click
+                    // on clear water: the case this exists for is a licence
+                    // edge, where a slip is an out-of-band transmission.
+                    let clicked = view.x_to_freq(pos.x, &rect);
+                    if signal_click::is_text_mode(state.rx[0].mode) {
+                        // A text mode: the app puts the signal under the
+                        // cursor, and tunes if it must. See `crate::signal_click`.
+                        let click = SignalClick::Waterfall { hz: clicked };
+                        signal_click::leave(ui.ctx(), click);
+                    } else {
+                        // The other digital modes: set the audio TX offset,
+                        // not the VFO.
+                        let audio = (clicked - state.rx_freq_hz()) as f32;
+                        cmds.push(Command::SetDigiAudioFreq(audio.clamp(200.0, 3500.0)));
+                    }
                 } else {
                     // CW: tune so the clicked signal lands *on* the cursor, not
                     // on the dial. The dial in CW is a sidetone-pitch below what
