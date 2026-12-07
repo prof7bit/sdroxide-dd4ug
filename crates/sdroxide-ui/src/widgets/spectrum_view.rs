@@ -1772,6 +1772,12 @@ pub fn show_ext(
     // True only where a click *sets* the offset. In CW a click tunes the dial
     // instead, so everything keyed to "is there a cursor" has to ask which kind.
     let click_sets_offset = cursor.is_some_and(|c| c.click_sets_offset);
+    // The boxes are the mode's own station boxes (FT8 and the other slotted
+    // modes, ADS-B), not skimmer boxes. They show only the callsign, and a
+    // click on one sets the TX offset. In every other mode the boxes are
+    // skimmer boxes, drawn and clicked as in a voice mode.
+    let station_boxes =
+        click_sets_offset && (state.rx[0].mode.is_slotted() || state.rx[0].mode == Mode::Adsb);
 
     let rect = ui.available_rect_before_wrap();
     let resp = ui.allocate_rect(rect, Sense::click_and_drag());
@@ -1883,7 +1889,7 @@ pub fn show_ext(
             wf_rect.bottom() - b.rect.top()
         })
     });
-    let spot_boxes = layout_spots(&painter, view, &rect, &lanes_rect, skimmer, click_sets_offset);
+    let spot_boxes = layout_spots(&painter, view, &rect, &lanes_rect, skimmer, station_boxes);
     let net_boxes = layout_net_spots(&painter, view, &rect, &lanes_rect, net_spots, net_base);
     let ism_boxes = layout_ism_labels(&painter, view, &rect, &lanes_rect, ism);
 
@@ -2431,10 +2437,7 @@ pub fn show_ext(
                         // An aircraft's label on its carrier trace: a label and
                         // nothing else. Tuning onto it would move the decoder's
                         // window off 1090 MHz and lose every other aircraft.
-                    } else if click_sets_offset
-                        && spot.kind != SkimmerKind::Rsid
-                        && !signal_click::is_text_mode(state.rx[0].mode)
-                    {
+                    } else if station_boxes && spot.kind != SkimmerKind::Rsid {
                         // FT8 station box. Moving our transmit onto the station
                         // is what Auto TX FRQ exists to avoid — they transmit in
                         // the period opposite ours, so their frequency says
@@ -3195,7 +3198,7 @@ pub fn show_ext(
             Stroke::new(1.0, fade(border, a)),
         );
         painter.circle_filled(pos2(b.sig_x, cy), 1.8, fade(border, a));
-        draw_spot_box(&painter, b, spot, hovered, a, click_sets_offset);
+        draw_spot_box(&painter, b, spot, hovered, a, station_boxes);
     }
 
     // Network spot boxes (bottom-anchored lanes) — DX cluster / POTA / SOTA /

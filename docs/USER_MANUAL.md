@@ -8196,10 +8196,16 @@ part you are tuned into.
   the NEURAL decoder works it out from how fast the text arrived, so a station
   that pauses reads slower than it is sending. Boxes fade out a few seconds after
   a signal stops.
+- The boxes show in every mode, the digital modes included. So while you work
+  RTTY, you also see the PSK signals and the other RTTY signals next to it.
+  Only FT8, FT4, FT2, JS8, MSK144, JT65, JT9, FST4 and WSPR show no skimmer
+  boxes: FT8 and its kin show their own station boxes, and WSPR only RSID boxes.
 - **Click a skimmer box** to tune to that signal and switch to its mode — CW for
   a CW spot (which lands it on the CW panel's cursor, [2.14](#214-cw-decoding-and-keyboard-sending)),
   PSK or RTTY for a digimode spot (which also opens the messaging panel,
-  [3.3](#33-psk31-and-rtty)).
+  [3.3](#33-psk31-and-rtty)). In a text mode already, the click works like a
+  click on the signal itself: the cursor moves to it, and the dial only if it
+  must ([3.3](#33-psk31-and-rtty)).
 
 **Band-aware gating.** To avoid noise and false decodes — and to avoid paying
 for either — each skimmer only runs where its mode is used: the CW skimmer in CW

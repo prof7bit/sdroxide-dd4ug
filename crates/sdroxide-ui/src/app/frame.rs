@@ -1490,8 +1490,8 @@ impl SdroxideApp {
             self.ft8_overlay()
         } else if mode == Mode::Adsb {
             self.adsb_overlay()
-        } else {
-            // The other digital modes show no skimmer boxes, except RSID: a
+        } else if mode.is_wspr() {
+            // WSPR, like FT8, does not need the other skimmers. Only RSID: a
             // burst found next to the signal being worked must still show up.
             let (spots, alpha) = self.cw_overlay(now);
             spots
@@ -1499,6 +1499,11 @@ impl SdroxideApp {
                 .zip(alpha)
                 .filter(|(s, _)| s.kind == sdroxide_types::SkimmerKind::Rsid)
                 .unzip()
+        } else {
+            // Every other digital mode shows all skimmer boxes, as a voice
+            // mode does: in RTTY, the PSK signals and the other RTTY signals
+            // next to the one being worked.
+            self.cw_overlay(now)
         };
         PanadapterInputs {
             // A click sets the tone offset in the modes that park on an agreed
