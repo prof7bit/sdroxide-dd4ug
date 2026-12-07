@@ -11,6 +11,14 @@ tag into the release text.
   the position of the view, from voice to a digital mode and back. It is
   off by default. FT8, FT4, JS8, WSPR and the other slotted modes still
   zoom to their sub-band.
+- **One rule for a click on a signal** in the text modes (PSK, RTTY,
+  Olivia, Contestia, THOR, MT63, MFSK, DominoEX, Hell), on the waterfall,
+  on a skimmer box and on an RSID box alike:
+  - The signal goes under the cursor. If it fits between 300 and 2700 Hz
+    in the audio, only the cursor moves.
+  - If not, the dial moves as far as needed, to a round 100 Hz. So a
+    click far beside the passband, when zoomed out, tunes to the signal.
+    Before, the cursor stopped at the edge.
 
 ## dd4ug-1.8.1-2
 
