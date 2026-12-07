@@ -19,6 +19,9 @@ tag into the release text.
   - If not, the dial moves as far as needed, to a round 100 Hz. So a
     click far beside the passband, when zoomed out, tunes to the signal.
     Before, the cursor stopped at the edge.
+- **Skimmer boxes in the digital modes too:** while you work RTTY, you
+  also see the PSK signals and the other RTTY signals next to it. Not in
+  FT8, FT4, JS8, WSPR and the other slotted modes.
 
 ## dd4ug-1.8.1-2
 
