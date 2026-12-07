@@ -8192,7 +8192,10 @@ part you are tuned into.
   only the stronger signals of that mode on the waterfall.
 - Each decoded signal appears as a box next to its trace on the waterfall,
   showing the callsign (once resolved, for CW) and a rolling tail of decoded
-  text. A CW box also shows the sending speed, as in `22wpm`. Take it as a guide:
+  text. A PSK or RTTY box starts with its mode, **PSK** or **RTTY**, so you see
+  at once which mode a signal is. The skimmers read only PSK31 and RTTY at
+  45 baud, so no speed is shown. A CW box shows the sending speed instead, as in
+  `22wpm`. Take it as a guide:
   the NEURAL decoder works it out from how fast the text arrived, so a station
   that pauses reads slower than it is sending. Boxes fade out a few seconds after
   a signal stops.

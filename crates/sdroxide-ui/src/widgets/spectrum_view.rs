@@ -764,6 +764,15 @@ fn spot_speed_label(spot: &SkimmerSpot, callsign_only: bool) -> Option<String> {
         .then(|| format!("{}wpm", spot.wpm))
 }
 
+/// The mode a PSK or RTTY skimmer box shows first, small and grey, so the
+/// operator sees at once which mode the signal is. The skimmers read only
+/// PSK31 and RTTY at 45 baud, so the mode is enough, without a speed. Not for
+/// CW, whose box shows the speed, nor for RSID, which names its mode itself.
+fn spot_mode_tag(spot: &SkimmerSpot, callsign_only: bool) -> Option<&'static str> {
+    (!callsign_only && matches!(spot.kind, SkimmerKind::Psk | SkimmerKind::Rtty))
+        .then(|| spot.kind.label())
+}
+
 /// The on-screen width a box needs to hold its content, capped at
 /// [`SPOT_BOX_W`] — plus the width of the speed, which is not to be paid for
 /// out of the message. In `callsign_only` mode (FT8) that is just the callsign;
@@ -773,6 +782,16 @@ fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool
     let callsign_only = callsign_only && spot.kind != SkimmerKind::Rsid;
     let fs = crate::theme::skimmer_font_scale();
     let mut w = 2.0 * SPOT_PAD;
+    // The mode tag, like the speed, is not paid for out of the message.
+    let mut tag_w = 0.0;
+    if let Some(tag) = spot_mode_tag(spot, callsign_only) {
+        tag_w = p
+            .layout_no_wrap(tag.to_string(), FontId::monospace(SPOT_WPM_PT * fs), Color32::WHITE)
+            .size()
+            .x
+            + SPOT_PART_GAP;
+        w += tag_w;
+    }
     if let Some(call) = &spot_head(spot) {
         w += p
             .layout_no_wrap(call.clone(), FontId::monospace(SPOT_CALL_PT * fs), Color32::WHITE)
@@ -796,7 +815,7 @@ fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool
             .size()
             .x;
     }
-    w.clamp(30.0, SPOT_BOX_W * fs + speed_w)
+    w.clamp(30.0, SPOT_BOX_W * fs + speed_w + tag_w)
 }
 
 /// Lay skimmer spots out into staggered lanes over the waterfall. Each box sits
@@ -914,6 +933,12 @@ fn draw_spot_box(
     }
 
     let mut x = rect.left() + pad;
+    if let Some(tag) = spot_mode_tag(spot, callsign_only) {
+        let col = fade(crate::theme::scope_gray(150), alpha);
+        let g = p.layout_no_wrap(tag.to_string(), FontId::monospace(SPOT_WPM_PT * fs), col);
+        p.galley(pos2(x, cy - g.size().y * 0.5), g.clone(), col);
+        x += g.size().x + SPOT_PART_GAP;
+    }
     if let Some(call) = &spot_head(spot) {
         let cc = fade(crate::theme::scope().good, alpha);
         let g = p.layout_no_wrap(call.clone(), FontId::monospace(SPOT_CALL_PT * fs), cc);
@@ -5032,6 +5057,27 @@ mod spot_speed_tests {
         assert_eq!(spot_speed_label(&spot(SkimmerKind::Cw, 0), false), None);
         assert_eq!(spot_speed_label(&spot(SkimmerKind::Cw, 22), true), None);
         assert_eq!(spot_speed_label(&spot(SkimmerKind::Psk, 22), false), None);
+    }
+
+    /// PSK and RTTY boxes name their mode; CW shows its speed instead, RSID
+    /// names its mode itself, and FT8's call-only boxes show nothing more.
+    #[test]
+    fn psk_and_rtty_boxes_show_their_mode() {
+        let spot = |kind| SkimmerSpot {
+            id: 1,
+            kind,
+            freq_hz: 14_070_000.0,
+            callsign: None,
+            text: String::new(),
+            snr_db: 0,
+            wpm: 0,
+            active: true,
+        };
+        assert_eq!(spot_mode_tag(&spot(SkimmerKind::Psk), false), Some("PSK"));
+        assert_eq!(spot_mode_tag(&spot(SkimmerKind::Rtty), false), Some("RTTY"));
+        assert_eq!(spot_mode_tag(&spot(SkimmerKind::Cw), false), None);
+        assert_eq!(spot_mode_tag(&spot(SkimmerKind::Rsid), false), None);
+        assert_eq!(spot_mode_tag(&spot(SkimmerKind::Psk), true), None);
     }
 }
 
