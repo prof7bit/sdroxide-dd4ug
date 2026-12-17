@@ -106,6 +106,10 @@ enum Ctrl {
     /// TX drive / tune-drive as a 0..1 fraction.
     SetDrive(f64),
     SetTuneDrive(f64),
+    /// CW text for the rig's own keyer, its stop, and its speed (#1054).
+    CwText(String),
+    CwStop,
+    CwSpeed(u32),
     Shutdown,
 }
 
@@ -176,8 +180,7 @@ impl TciDevice {
         // The upgrade's whole budget in one read — the rig can take tens of
         // milliseconds to answer while it is busy with its own DSP, and on
         // Windows a read that expires mid-upgrade cannot be resumed from (see
-        // `ws_handshake`) — then the short streaming timeout once the socket
-        // is a WebSocket.
+        // `ws_handshake`) — then non-blocking once the socket is a WebSocket.
         stream
             .set_read_timeout(Some(crate::HANDSHAKE_TIMEOUT))
             .map_err(|e| TciError::Msg(e.to_string()))?;
@@ -185,9 +188,13 @@ impl TciDevice {
         let mut ws =
             crate::ws_handshake(stream, url.as_str(), Instant::now() + crate::HANDSHAKE_TIMEOUT)
                 .map_err(TciError::Msg)?;
-        ws.get_ref()
-            .set_read_timeout(Some(Duration::from_millis(20)))
-            .map_err(|e| TciError::Msg(e.to_string()))?;
+        // Clear the handshake read timeout and switch to non-blocking mode for
+        // streaming. On Windows, Winsock `SO_RCVTIMEO` cancels an in-flight
+        // overlapped receive on expiry, which can surface `WSA_IO_PENDING`
+        // (os error 997) or corrupt mid-frame TCP stream state; non-blocking
+        // mode returns clean `WouldBlock` without touching the byte stream.
+        ws.get_ref().set_read_timeout(None).map_err(|e| TciError::Msg(e.to_string()))?;
+        ws.get_ref().set_nonblocking(true).map_err(|e| TciError::Msg(e.to_string()))?;
 
         // Read the status burst until `ready;` (or time out). The burst
         // carries the rig's current settings: the receiver count that decides
@@ -235,7 +242,10 @@ impl TciDevice {
                 Ok(_) => {}
                 Err(tungstenite::Error::Io(e))
                     if e.kind() == std::io::ErrorKind::WouldBlock
-                        || e.kind() == std::io::ErrorKind::TimedOut => {}
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
                 Err(e) => return Err(TciError::Msg(format!("handshake read: {e}"))),
             }
         }
@@ -484,6 +494,33 @@ impl TciRx {
     pub fn tx_end(&self) {
         if self.tx.is_some() {
             let _ = self.dev.ctrl.send(Ctrl::TxOff);
+        }
+    }
+
+    /// Whether this stream carries the rig's transmitter (receiver 0 of a
+    /// rig that has one).
+    pub fn can_transmit(&self) -> bool {
+        self.tx.is_some()
+    }
+
+    /// Hand CW text to the rig's own keyer (`cw_macros:`). A rig in CW keys
+    /// its own transmitter and ignores the audio stream, so this is the only
+    /// way CW reaches the air over TCI (#1054).
+    pub fn send_cw(&self, text: &str) {
+        if self.tx.is_some() {
+            let _ = self.dev.ctrl.send(Ctrl::CwText(text.to_string()));
+        }
+    }
+    /// Stop a CW message the rig is part way through.
+    pub fn abort_cw(&self) {
+        if self.tx.is_some() {
+            let _ = self.dev.ctrl.send(Ctrl::CwStop);
+        }
+    }
+    /// The rig keyer's speed.
+    pub fn set_cw_wpm(&self, wpm: f32) {
+        if self.tx.is_some() && wpm.is_finite() {
+            let _ = self.dev.ctrl.send(Ctrl::CwSpeed(wpm.round().clamp(1.0, 99.0) as u32));
         }
     }
 
@@ -737,6 +774,7 @@ const MAX_TX_FRAMES: usize = 2048;
 impl NetThread {
     fn run(mut self) {
         let mut iq_scratch: Vec<f32> = Vec::with_capacity(1024);
+        let mut write_pending = false;
         loop {
             let mut dirty = false;
 
@@ -932,6 +970,18 @@ impl NetThread {
                         dirty = true;
                         tracing::debug!("TCI TX off");
                     }
+                    Ctrl::CwText(text) => {
+                        send_text(&mut self.ws, p::cw_macros(TX_RX, &text));
+                        dirty = true;
+                    }
+                    Ctrl::CwStop => {
+                        send_text(&mut self.ws, p::cw_macros_stop().to_string());
+                        dirty = true;
+                    }
+                    Ctrl::CwSpeed(wpm) => {
+                        send_text(&mut self.ws, p::cw_macros_speed(wpm));
+                        dirty = true;
+                    }
                     Ctrl::SetDrive(frac) => {
                         let pct = (frac.clamp(0.0, 1.0) * 100.0).round() as u32;
                         self.drive_pct = Some(pct);
@@ -953,14 +1003,22 @@ impl NetThread {
                         for rx in rxs {
                             self.stop_stream(rx);
                         }
+                        // The socket is non-blocking: a full send buffer
+                        // would return `WouldBlock` here and drop the unkey
+                        // with the socket. Block for the last flush.
+                        let sock = self.ws.get_ref();
+                        let _ = sock.set_nonblocking(false);
+                        let _ = sock.set_write_timeout(Some(Duration::from_millis(500)));
                         let _ = self.ws.flush();
                         let _ = self.ws.close(None);
+                        let _ = self.ws.flush();
                         return;
                     }
                 }
             }
 
             // 2) One inbound WebSocket message.
+            let mut read_idle = false;
             match self.ws.read() {
                 Ok(Message::Binary(b)) => {
                     if let Some(h) = p::parse_header(&b) {
@@ -1034,7 +1092,10 @@ impl NetThread {
                 Ok(_) => {}
                 Err(tungstenite::Error::Io(e))
                     if e.kind() == std::io::ErrorKind::WouldBlock
-                        || e.kind() == std::io::ErrorKind::TimedOut => {}
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    read_idle = true;
+                }
                 Err(e) => {
                     tracing::warn!("TCI read error: {e}; stopping");
                     return;
@@ -1069,8 +1130,16 @@ impl NetThread {
                 self.tx_pkts = 0;
             }
 
-            if dirty {
-                let _ = self.ws.flush();
+            if dirty || write_pending {
+                write_pending = matches!(
+                    self.ws.flush(),
+                    Err(tungstenite::Error::Io(ref e))
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::Interrupted
+                );
+            }
+            if read_idle && (!dirty || write_pending) {
+                std::thread::sleep(Duration::from_millis(1));
             }
         }
     }
@@ -1184,6 +1253,13 @@ impl NetThread {
                         "TCI TX audio sent"
                     );
                 }
+            }
+            Err(tungstenite::Error::Io(ref e))
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::Interrupted =>
+            {
+                // Frame is buffered inside tungstenite; the main loop's
+                // write_pending flush will drain it once the socket is writable.
             }
             Err(e) => tracing::warn!("TCI TX audio write failed: {e}"),
         }
@@ -1348,7 +1424,10 @@ fn probe_iq_support(ws: &mut Ws, vfos: &mut HashMap<u32, f64>) -> bool {
             Ok(_) => {}
             Err(tungstenite::Error::Io(e))
                 if e.kind() == std::io::ErrorKind::WouldBlock
-                    || e.kind() == std::io::ErrorKind::TimedOut => {}
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                std::thread::sleep(Duration::from_millis(1));
+            }
             // A dead socket is the net thread's to report: it reads the same
             // error and marks the connection down.
             Err(_) => return true,

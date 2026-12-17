@@ -5536,6 +5536,41 @@ fn engine_thread(
     // a sidetone off our dial, which the span check above has no reason to ask
     // for — the VFO is sitting exactly on the centre. See `sync_cw_dial`.
     engine.sync_cw_dial();
+    // The satellite this radio was locked to when it last closed, locked
+    // again — with the rest of the session, so not when sessions are not
+    // remembered. Without moving the dial: the session has already put it
+    // where the operator left it inside the passband, and the nominal
+    // downlink saved with the lock is only where the lock *started*.
+    //
+    // Only when the dial really came back from the session and is still on
+    // the satellite: `--freq` or a rig reporting its own frequency override
+    // the session's dial, and a lock left on over a dial off the bird would
+    // map every key-down through `uplink_for` onto the uplink band's edge.
+    // The rotator is left off — nothing should turn an antenna at start
+    // without the operator asking.
+    if session_restored && let Some(mut cfg) = engine.store.load_sat_lock() {
+        let dial = engine.state.active_freq_hz();
+        let on_bird = match cfg.uplink.as_ref() {
+            Some(up) => (up.down_lo_hz - 50e3..=up.down_hi_hz + 50e3).contains(&dial),
+            None => (dial - cfg.downlink_hz).abs() <= 500e3,
+        };
+        if on_bird {
+            info!(sat = %cfg.name, norad = cfg.norad_id, "restoring the satellite lock");
+            cfg.downlink_hz = 0.0;
+            cfg.rotator = false;
+            engine.start_sat_lock(cfg);
+        } else {
+            info!(
+                sat = %cfg.name,
+                dial,
+                "not restoring the satellite lock: the dial is no longer on the satellite"
+            );
+        }
+        let running = engine.sat_lock.as_ref().map(|l| &l.cfg);
+        if let Err(e) = engine.store.save_sat_lock(running) {
+            warn!("could not remember the satellite lock: {e}");
+        }
+    }
 
     // Where the block loop's lanes go when the machine has cores to spare.
     // Built once: a pool is threads, and starting them per block would cost
@@ -6213,6 +6248,8 @@ struct RigDigest {
     rf_gain: Option<(u64, u64, u64)>,
     /// The CW peak filter: on, width and gain by bit pattern — `APF`.
     cw_peak: Option<(bool, u32, u32)>,
+    /// The scanner running — `SCANNING`.
+    scanning: bool,
     ranges: (usize, usize),
 }
 
@@ -6252,6 +6289,7 @@ impl RigDigest {
                 .as_ref()
                 .map(|g| (g.value.to_bits(), g.min.to_bits(), g.max.to_bits())),
             cw_peak: s.cw_peak.map(|p| (p.on, p.width_hz.to_bits(), p.gain_db.to_bits())),
+            scanning: s.scanning,
             ranges: (s.rx_ranges.len(), s.tx_ranges.len()),
         }
     }
@@ -10332,19 +10370,24 @@ impl Engine {
                     self.notice(&format!("The radio would not take {key} = {value}: {e}"));
                 }
             }
-            // The radio's own power switch. Nothing else here changes: what
-            // sdroxide believes about a radio that has just been switched off is
-            // the link's business to notice, and the reconnect that follows is
-            // what puts a radio switched back on into a known state.
             // The radio's own power step (the FDM-DUO's menu 34). The source
             // ignores it where the radio has none.
             SetRigPowerStep(code) => self.source.set_power_step(code),
+            // The radio's own power switch. A failed request is said, not only
+            // logged. What the link does across it is the source's business: on
+            // Icom LAN the session stays up through standby, elsewhere the
+            // reconnect that follows puts a radio switched back on into a
+            // known state.
             SetRigPower(on) => {
                 if !self.caps.commands_rig_power {
                     return;
                 }
                 if let Err(e) = self.source.set_rig_power(on) {
                     warn!("switching the radio {}: {e}", if on { "on" } else { "off" });
+                    self.notice(&format!(
+                        "Could not request radio power {}: {e}",
+                        if on { "on" } else { "off" }
+                    ));
                 }
             }
             // The radio's separate receiving antenna, in or out of circuit —
@@ -11767,6 +11810,14 @@ impl Engine {
                 match cfg {
                     Some(cfg) => self.start_sat_lock(*cfg),
                     None => self.stop_sat_lock(),
+                }
+                // Remembered for the next start: what is running now, which
+                // is nothing after an UNLOCK and also after a lock that could
+                // not start (no elements, no grid) — that one says why, and
+                // a restart would only say it again.
+                let running = self.sat_lock.as_ref().map(|l| &l.cfg);
+                if let Err(e) = self.store.save_sat_lock(running) {
+                    warn!("could not remember the satellite lock: {e}");
                 }
                 return;
             }
@@ -14129,7 +14180,10 @@ impl Engine {
                 // operator with a bare "address in use".
                 warn!("rigctld server: {e}");
                 let hint = if self.rigctld_cfg.port == 4532 {
-                    format!("{e} — a real rigctld may already own this port")
+                    format!(
+                        "{e} — another radio's rigctld server or a real rigctld may already own \
+                         this port"
+                    )
                 } else {
                     e
                 };
@@ -14245,6 +14299,7 @@ impl Engine {
                 value,
             }),
             cw_peak: self.rigctld_cw_peak(),
+            scanning: self.state.scan.running,
             can_tx: self.caps.is_transmit_capable(),
             rx_ranges: self.caps.freq_ranges_rx.clone(),
             tx_ranges: self.caps.freq_ranges_tx.clone(),
@@ -14319,6 +14374,7 @@ impl Engine {
             cw_peak: self
                 .rigctld_cw_peak()
                 .map(|p| (p.on, p.width_hz.to_bits(), p.gain_db.to_bits())),
+            scanning: self.state.scan.running,
             ranges: (self.caps.freq_ranges_rx.len(), self.caps.freq_ranges_tx.len()),
         }
     }
@@ -21818,8 +21874,9 @@ impl Engine {
     fn retune_named(&mut self, center_hz: f64, dial_hz: f64) -> bool {
         if !self.can_tune(center_hz) {
             self.tune_refused(format!(
-                "{:.6} MHz is outside this radio's receive range ({})",
+                "{:.6} MHz {} ({})",
                 dial_hz / 1e6,
+                sdroxide_types::RX_RANGE_REFUSAL,
                 describe_ranges(&self.caps.freq_ranges_rx)
             ));
             return false;
@@ -21870,9 +21927,11 @@ impl Engine {
         }
         self.state.band = Band::containing(good);
         self.update_tuning();
-        let _ = self
-            .event_tx
-            .send(RadioEvent::Notice(Some(format!("{why} — back to {:.6} MHz", good / 1e6))));
+        let _ = self.event_tx.send(RadioEvent::Notice(Some(format!(
+            "{why}{}{:.6} MHz",
+            sdroxide_types::RX_RANGE_BACK_TO,
+            good / 1e6
+        ))));
         let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
     }
 }

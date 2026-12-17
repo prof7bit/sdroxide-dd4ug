@@ -1541,8 +1541,6 @@ settings-radio-receiver-address = Adres van de ontvanger
 settings-radio-where-receiver-serves-web-page =
     Waar de ontvanger zijn webpagina aanbiedt: een adres, of een adres en poort. De poort staat standaard op 8073, de eigen poort van een KiwiSDR.
 
-    Let op: een ontvanger die via de proxy van het project bereikt wordt (iets.proxy.kiwisdr.com — bijna de helft van de publieke) antwoordt op poort 80, dus geef die expliciet op. Een ontvanger kiezen uit "Publieke SDR's" vult dit correct in.
-
     Werkt bij Toepassen.
 settings-radio-host-host-port-e-g-3 = host of host:poort, bijv. kiwi.example.org:8073
 settings-radio-password = Wachtwoord
@@ -1671,7 +1669,6 @@ settings-radio-how-much-device-holds-before =
 
     Werkt bij Toepassen.
 settings-radio-samples = {" "}samples
-settings-radio-rx-tx-port = RX-/TX-poort
 settings-radio-ad9361-s-rf-port-select = De rf_port_select van de AD9361. Een standaard Pluto bedraadt er één van elk, dus laat deze leeg tenzij je een bord hebt dat dat niet doet. Werkt bij Toepassen.
 settings-radio-opens-radio-reads-what-says = Opent de radio, leest wat hij over zichzelf zegt, en meldt het afstembereik van dit specifieke bord. Start geen stroom.
 settings-radio-copies-last-session-s-protocol = Kopieert het protocolspoor van de laatste sessie naar het klembord, voor een foutmelding.

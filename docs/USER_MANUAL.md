@@ -2775,8 +2775,9 @@ radio keyed as MCW audio. A CAT radio sending text through its own keyer has
 nothing a hand key can drive: **KEY** is greyed out there, and says so on hover
 along with the setting that changes it.
 
-> **Transmitting** on an IQ radio (SoapySDR, HPSDR, TCI, SmartSDR) is the
-> keyer building its own sideband signal. On a CAT radio the keyer transmits by
+> **Transmitting** on an IQ radio (SoapySDR, HPSDR, SmartSDR) is the
+> keyer building its own sideband signal. A TCI rig is handed the text for its
+> own keyer instead ([§6.2.4](#624-tci-network-expertsdr3-and-thetis)). On a CAT radio the keyer transmits by
 > the route the **CW keying** setting picks: text handed to the rig's own keyer
 > with the rig in CW, or the keyed tone as audio (MCW) with the rig held on a
 > sideband ([§6.2.2](#622-cat-radios-serial-control--usb-audio)).
@@ -2911,6 +2912,11 @@ marked `inv`. **TUNE** just sets the dial and mode to the link, nothing more.
 **LOCK ON** is the mode itself. An SSTV link — the ISS lists both its 70 cm
 (437.550 MHz) and 2 m (145.800 MHz) SSTV downlinks — tunes and locks in
 **SSTV FM**, so the picture is decoded with the Doppler corrected.
+
+A lock survives a restart: the next start locks the same satellite again,
+as long as the dial it comes back on is still in the downlink passband. A start on another frequency — `--freq`, or a rig
+reporting its own dial — forgets the lock instead. The rotator is not
+restored; switch it on again in the SAT window.
 
 **What a lock does.** The engine — not the screen — propagates the orbit with
 SGP4 a few times a second and:
@@ -4548,6 +4554,9 @@ Click **SETUP** in the QSO area to open the **FT8 / FT4 / FT2 Setup** window:
   opposite the one they were last heard transmitting in, whichever that is; the
   readout beside your transmit offset says which period is actually in use.
 - **Auto-sequence** — advance the QSO automatically (recommended on).
+- **Hold while DX is busy** — stop calling a station heard working someone
+  else and wait for its next CQ (on by default). Switch it off where a DX
+  station answers several callers in turn, and the call keeps going out.
 - **Decode depth** (FT8) — how hard the decoder digs for weak signals hidden
   under stronger ones. The quick single pass is always shown first, so a reply
   is never held up; **Normal** and **Deep** then add a signal-subtraction pass
@@ -4745,7 +4754,8 @@ lets it go. Decoded stations stay on the FT8/FT4 map for ten minutes, fading.
   so it's clear they aren't talking to you, and calling resumes automatically
   when they call CQ again (or come back to you). The hold gives up after five
   minutes. A 73 / RR73 you already owe still goes out, so a finished contact is
-  never dropped unlogged.
+  never dropped unlogged. **Hold while DX is busy** in the setup panel
+  switches this off.
 - **Call CQ:** click **CALL CQ**. When several stations come back in the same
   slot, sdroxide picks which to work first rather than taking whichever decoded
   first: a station already worked this session goes last, among signals of
@@ -10343,6 +10353,11 @@ only.
   baud rate, because a sleeping radio's control receiver loses the first bytes
   of anything sent to it.
 
+  On Icom LAN, **Off** pauses CI-V polling and reopen retries while retaining
+  the control session and its keepalives. **On**, or receive audio returning
+  after a front-panel wake, resumes them. A closed network session cannot carry
+  a power command; sdroxide reports the error.
+
   Two buttons rather than a switch, deliberately: a radio that is off answers
   nothing, so there is no position to read back, and a toggle could only ever
   show you your own last click. This is sdroxide's only on/off control; the
@@ -11092,6 +11107,12 @@ HF, 6 m and 2 m, so a rig with a VHF section (a SunSDR2 PRO or DX, an MB1) keys
 up on 2 m without a stated TX range; the amateur-band gate keeps you inside your
 region's allocation, and the rig declines anything it cannot do.
 
+CW is the exception to "transmit sends audio": a TCI rig in CW keys its own
+transmitter and ignores the audio stream, so the CW panel hands the text to the
+rig's own keyer (`cw_macros`) at the panel's speed, and the rig keys itself for
+the length of the message. **KEY** (hand keying) is greyed out on a TCI rig for
+the same reason.
+
 **Audio-only TCI servers.** Some radios speak TCI from their own firmware but
 stream no IQ — **OpenX6X00** on a Xiegu X6100 is one. sdroxide notices this
 while connecting (the server ignores the IQ request) and runs the radio on its
@@ -11437,6 +11458,15 @@ configured in exactly the same way as one on your desk.
   measurement and weak-signal digital modes. **Hybrid** is a digital loop with
   an analog fast-attack safety net. (SoapySDR can only say "AGC on" or "AGC
   off"; this is one of the reasons the native backend exists.)
+  The main window carries the same choice as a chip beside the gain slider,
+  named for the hardware gain so it is not taken for the demodulator's AGC next
+  to it: **LNA MAN**, **LNA SLOW**, **LNA FAST**; a click steps through them in
+  that order (Hybrid is set here only).
+  The S-meter takes the receive gain off what it measures, so it reads the
+  level at the antenna: in manual the slider's gain, under an attack mode the
+  gain the AD9361 reports applying (read back five times a second). A meter
+  offset calibrated with version 1.8.1 or older was set against a reading that
+  included the gain, so check it again.
 - **RX gain** — 0–71 dB, applied as you move it. It only reaches the radio when
   the AGC is in manual: in the other modes the AD9361 owns that register and
   refuses the write outright, which is why the slider greys out. A value you set
@@ -11449,6 +11479,12 @@ configured in exactly the same way as one on your desk.
   found somewhere else — another program moved it, or a firmware boots one in an
   attack mode — the gain write is not simply lost: the mode is put back where
   you asked for it and the gain sent again.
+- **Transmitter** — **Enabled** by default, because a Pluto is a transceiver.
+  Untick it for a Pluto you only listen with — at a VHF aerial, or as an
+  ADS-B front end: the interface then publishes no transmit channel at all,
+  so the Transmit module, the PTT and the TX controls disappear and nothing
+  can key the radio. Takes effect on **Apply / reconnect**. Only the RX1 radio
+  has a transmitter to switch; an RX2 radio never has one.
 - **TX gain** — negative, because the AD9361 states transmit level as
   *attenuation*: `0 dB` is full output and `−89.75 dB` is as close to off as the
   part gets. Applied as you move it. On connect the transmitter is set to its
@@ -11644,6 +11680,13 @@ Three things to know before you switch it on:
   stock Pluto boots in FDD, so this is only a concern on a board somebody has
   deliberately reconfigured — or on one you have put there yourself with the
   **PTT pins** setting below, which turns this checkbox off and says so.
+
+**Mute on transmit** — under *Full duplex*, off by default and only available
+with it. It silences the speakers for the length of an over and nothing else:
+the panadapter, the waterfall and the digital-mode decoders keep the receiver,
+so you still see your own downlink and decode your own FT8 while you do not
+hear it. For a station that watches its signal come back rather than listens
+to it. Takes effect on Apply.
 
 **Keying an external amplifier, LNA or T/R switch (the GPO pins).** A bare Pluto
 puts out a few milliwatts, so most of them end up in front of an amplifier —
@@ -13080,6 +13123,12 @@ dial ([6.2.2](#622-cat-radios-serial-control--usb-audio)). This one says where a
 *different radio* is listening. Putting an I.F. in either of the other two puts
 the whole display out by that much instead of correcting it.
 
+Each radio keeps its own **Converter** offset in a pairing. A QO-100 station
+with an uplink transceiver on 432 MHz behind an upconverter and a receiver
+behind an LNB gives each radio its own offset: the transceiver's knob and the
+panadapter then agree on the 10 GHz dial, and each radio is tuned to its own
+hardware frequency.
+
 **Per-mode offsets** appear under an I.F. tap, because on many transceivers the
 carrier — and with it the I.F. — sits in a different place in each mode. Tick a
 mode to give it an offset of its own; leave it clear and it uses the plain
@@ -13927,10 +13976,14 @@ A **KiwiSDR**, or the Web-888 board its listing calls a KiwiSDR 2 — the ~870
 0–30 MHz receivers published on `rx.kiwisdr.com`, and any private one running
 the same firmware. Receive only.
 
-Give it an address and press **Apply / reconnect**. The port defaults to 8073,
-but a receiver reached through the project's own proxy — at a
-`something.proxy.kiwisdr.com` address, which is nearly half the public ones —
-answers on **80** instead, so give the port explicitly.
+Give it an address and press **Apply / reconnect**. The port defaults to 8073.
+
+Receivers reached only through the KiwiSDR project's own proxy — a
+`something.proxy.kiwisdr.com` address, a large share of the public ones — are
+left out of the public SDR list, and sdroxide refuses to connect to one. The
+project pays for that proxy and bans the address of anyone who uses it from an
+app, for a day at a time. A receiver that answers with "forbidden" or "too many
+requests" is not retried either.
 
 - **Password** is the receiver's *user* password where its operator set one.
   Blank on almost every public receiver, and not the admin password.
@@ -15244,12 +15297,20 @@ extra daemon, no serial cable and no virtual COM port pair.
 
 The status line shows whether the server is listening, on which address, and how
 many clients are connected. Press **APPLY** to save and (re)bind. If the bind
-fails on 4532, the usual cause is a real `rigctld` already running.
+fails on 4532, the usual cause is a real `rigctld` already running — or, with
+several radios, another radio's own rigctld server. Each radio has its own, so
+with more than one radio the section starts with a **Radio:** picker, like the
+TCI server's: ● marks a radio whose server is on, ○ one whose server is off,
+⚠ one whose server failed to bind, and clicking a radio moves the dialog to its
+Servers page. A port another radio's server already holds is flagged before you
+press APPLY.
 
 Supported: frequency, mode and passband, PTT, VFO A/B and split (including split
 frequency and mode), RIT and XIT, the `RFPOWER` / `AF` / `MICGAIN` / `STRENGTH`
 / `RF` / `SQL` / `AGC` / `NR` / `APF` levels, the `NB` / `NR` / `ANF` / `MUTE` /
-`APF` functions,
+`APF` functions, the read-only `SCANNING` function (`u SCANNING` answers `1`
+while the scanner runs, PANO included, so a client that follows the dial can
+leave a scan's steps alone),
 the `XCHG` / `CPY` /
 `TOGGLE` / `BAND_UP` / `BAND_DOWN` / `TUNE` VFO operations, and the voice keyer
 (`send_voice_mem 1`…`10`, `stop_voice_mem` — see
@@ -19340,7 +19401,10 @@ demodulators, same digital modes, same logbook. Two networks are covered, and
 a third is listed but not yet reachable.
 
 **KiwiSDR and Web-888** (the board its own listing calls "KiwiSDR 2") are the
-0–30 MHz receivers, about 870 of them online. **SpyServer** is Airspy's own
+0–30 MHz receivers, about 870 of them online. Those reachable only through the
+KiwiSDR project's proxy (`*.proxy.kiwisdr.com`) are left out: the project bans
+apps that connect through it (see [6.2.19](#6219-kiwisdr--web-888-network-receivers)).
+**SpyServer** is Airspy's own
 server and the several that speak its protocol, about 230 online, mostly
 VHF/UHF dongles.
 

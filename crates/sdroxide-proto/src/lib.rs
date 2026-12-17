@@ -1863,6 +1863,22 @@ use sdroxide_types::{
 ///
 /// v240: `RelayChannel` gains opt-in `band_routed` selection for on-air roles.
 ///
+/// v241: `DigiConfig.hold_when_dx_busy`, appended, switches off the FT8/FT4
+/// stand-down when the station we call is heard working someone else.
+///
+/// v242: `PlutoConfig` gains `tx_enabled` at its tail. It rides in
+/// `RadioConfig`, which travels whole in `ServerMsg::RadioConfig` and
+/// `Command::SetRadioConfig`, so a v241 peer reads the config out of step.
+///
+/// v243: a full-duplex PlutoSDR can mute the speakers through an over.
+/// [`sdroxide_types::PlutoConfig`] gains `mute_on_tx` at its tail, so a v242
+/// peer reads the radio configuration, which rides both a command and an
+/// event, out of step.
+///
+/// v244: RSID. `SkimmerKind` gains `Rsid` at its end, `SkimmerSettings` gains
+/// `rsid` and `DigiConfig` gains `rsid_tx` at their tails. A v243 peer cannot
+/// read an RSID spot, and reads the settings and the state out of step.
+///
 /// 61225: `FreeDvStation` gains `grid`, `version` and `message`, on the same
 /// upstream base, so the thousands move instead.
 ///
@@ -1902,7 +1918,11 @@ use sdroxide_types::{
 /// 65240: upstream merged up to its v240 (1.8.1), which has THOR's
 /// submodes as its v237, so everything above that is not upstream rides
 /// on top of it.
-pub const PROTO_VERSION: u16 = 65_240;
+///
+/// 65244: upstream merged up to its v244, which has RSID as its v244, so
+/// what rides on top of it is the RADE additions (61225 to 64225) and the
+/// squelch level meter (65235).
+pub const PROTO_VERSION: u16 = 65_244;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]

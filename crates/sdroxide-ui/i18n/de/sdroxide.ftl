@@ -357,6 +357,7 @@ settings-configuration-used-removed-auto-detect = Diese Konfiguration nutzte den
 settings-radio-has-no-interface-yet = Dieses Funkgerät hat noch keine Schnittstelle — oben eine wählen und Übernehmen / erneut verbinden drücken.
 settings-radio-has-no-interface-yet-2 = Dieses Funkgerät hat noch keine Schnittstelle. Oben kann eine gewählt werden, sobald der Rechner, an dem das Funkgerät angeschlossen ist, geantwortet hat.
 settings-apply-reconnect = Übernehmen / erneut verbinden
+settings-apply-pending = Hier geändert, am laufenden Funkgerät noch nicht übernommen.
 settings-switch-interface-now-no-restart = Jetzt auf diese Schnittstelle wechseln — kein Neustart nötig
 settings-switch-server-s-radio-interface = Das Funkgerät des Servers jetzt auf diese Schnittstelle umstellen — kein Neustart nötig. Die alte läuft weiter, falls die neue sich nicht öffnen lässt.
 settings-switches-live-radio-without-restarting = Schaltet das laufende Funkgerät ohne Neustart um.
@@ -879,7 +880,7 @@ settings-relay-tx = TX
 settings-relay-outputs-asserted = Ausgänge gesetzt
 settings-relay-other = Andere
 settings-relay-everywhere-outside-amateur-bands-short = Überall außerhalb der Amateurfunkbänder — Kurzwellenempfang und alles, worauf die Skala eines Transverters landet und das kein Band abdeckt.
-settings-relay-apply = {" "}ÜBERNEHMEN{" "}
+settings-relay-apply = {" "}RELAIS ÜBERNEHMEN{" "}
 settings-relay-persist-re-open-switch = Speichern und den Schalter (erneut) öffnen
 
 ## Settings window, Remote (src/app/settings/remote.rs)
@@ -1581,7 +1582,7 @@ settings-radio-receiver-address = Empfängeradresse
 settings-radio-where-receiver-serves-web-page =
     Wo der Empfänger seine Webseite bereitstellt: eine Adresse oder eine Adresse und ein Port. Der Port ist standardmäßig 8073, dem eigenen Port eines KiwiSDR.
 
-    Beachten Sie, dass ein Empfänger, der über den Proxy des Projekts erreicht wird (etwas.proxy.kiwisdr.com — fast die Hälfte der öffentlichen), stattdessen auf Port 80 antwortet, daher ausdrücklich angeben. Einen Empfänger aus „Öffentliche SDRs“ zu wählen, füllt das richtig aus.
+    Empfänger hinter dem Proxy des KiwiSDR-Projekts (etwas.proxy.kiwisdr.com) werden abgelehnt: Das Projekt sperrt die Adresse von Apps, die sich darüber verbinden. Einen Empfänger aus „Öffentliche SDRs“ zu wählen, füllt das richtig aus.
 
     Wirkt nach Übernehmen.
 settings-radio-host-host-port-e-g-3 = Host oder Host:Port, z. B. kiwi.example.org:8073
@@ -1711,7 +1712,6 @@ settings-radio-how-much-device-holds-before =
 
     Wirkt nach Übernehmen.
 settings-radio-samples = {" "}Abtastwerte
-settings-radio-rx-tx-port = RX-/TX-Port
 settings-radio-ad9361-s-rf-port-select = Der rf_port_select des AD9361. Ein serienmäßiger Pluto verdrahtet je eines, daher diese leer lassen, sofern Sie keine Karte haben, die das nicht tut. Wirkt nach Übernehmen.
 settings-radio-opens-radio-reads-what-says = Öffnet das Funkgerät, liest, was es über sich selbst sagt, und meldet den Abstimmbereich, den genau diese Karte hat. Startet keinen Strom.
 settings-radio-copies-last-session-s-protocol = Kopiert die Protokollaufzeichnung der letzten Sitzung für einen Fehlerbericht in die Zwischenablage.
@@ -2131,6 +2131,8 @@ topbar-counted-steps-not-decibels-what =
 topbar-gain = Verstärkung
 topbar-tuner-agc-owns-gain = Tuner-AGC stellt Stufe; Manuell in Einstellungen → Radio.
 topbar-hackrf-amp-hint = HF-Verstärker HackRF, ca. +11 dB. Leuchtet = an.
+topbar-pluto-agc-hint = Verstärkungsregelung im AD9361: MAN = Verstärkung von Hand, SLOW = langsame, FAST = schnelle Regelung.
+    Klick schaltet MAN → SLOW → FAST.
 topbar-rx888-vga-range-hint = VGA-Bereich (AD8370): AUTO nach Sollwert, LOW bis ~+17 dB, HIGH mit Vorverstärker ab ~−8 dB.
 topbar-rx888-tuner-hint =
     R828D-Tunerverstärkung, dB; UKW-Eingang
@@ -3059,6 +3061,8 @@ setup-tx-period = Sendeperiode
 setup-even = Gerade
 setup-odd = Ungerade
 setup-auto-sequence = Automatische Abfolge
+setup-hold-dx-busy = Warten, solange DX beschäftigt ist
+setup-hold-dx-busy-hover = Eine Station, die gerade mit jemand anderem arbeitet, nicht weiter rufen und auf ihren nächsten CQ warten. Aus: trotzdem weitersenden.
 setup-decode-depth = Dekodiertiefe
 setup-fast = Schnell
 setup-normal = Normal

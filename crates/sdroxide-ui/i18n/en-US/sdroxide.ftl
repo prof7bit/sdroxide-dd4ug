@@ -365,6 +365,7 @@ settings-configuration-used-removed-auto-detect = This configuration used the re
 settings-radio-has-no-interface-yet = This radio has no interface yet — pick one above and press Apply / reconnect.
 settings-radio-has-no-interface-yet-2 = This radio has no interface yet. One can be picked above once the machine the radio is attached to has answered.
 settings-apply-reconnect = Apply / reconnect
+settings-apply-pending = Changed here, not yet applied to the running radio.
 settings-switch-interface-now-no-restart = Switch to this interface now — no restart needed
 settings-switch-server-s-radio-interface = Switch the server's radio to this interface now — no restart needed. The old one keeps running if the new one cannot be opened.
 settings-switches-live-radio-without-restarting = Switches the live radio without restarting.
@@ -912,7 +913,7 @@ settings-relay-tx = TX
 settings-relay-outputs-asserted = Selected contacts
 settings-relay-other = Other
 settings-relay-everywhere-outside-amateur-bands-short = Everywhere outside the amateur bands — short-wave listening, and anything a transverter's dial lands on that no band covers.
-settings-relay-apply = {" "}APPLY{" "}
+settings-relay-apply = {" "}APPLY RELAY{" "}
 settings-relay-persist-re-open-switch = Persist and (re)open the switch
 
 ## Settings window, Remote (src/app/settings/remote.rs)
@@ -1004,6 +1005,11 @@ settings-servers-tci-radio-state-off = TCI off
 settings-servers-tci-radio-state-failed = TCI port { $port } failed to bind
 settings-servers-tci-radio-own-tip = TCI server of this radio, edited below
 settings-servers-tci-radio-other-tip = Switch to radio; dialog follows on Servers
+settings-servers-rigctld-radio-state-on = rigctld on, port { $port }
+settings-servers-rigctld-radio-state-off = rigctld off
+settings-servers-rigctld-radio-state-failed = rigctld port { $port } failed to bind
+settings-servers-rigctld-radio-own-tip = rigctld server of this radio, edited below
+settings-servers-rigctld-port-taken = ⚠ Port { $port } is also the rigctld port of { $radios } — only one server can bind it. Switch that radio's server off, or give this one another port.
 settings-servers-tci-port-taken = ⚠ Port { $port } is also the TCI port of { $radios } — only one server can bind it. Free: { $free }.
 settings-servers-tci-not-applied = ⚠ Not applied — the server still runs as before. Press APPLY, or close Settings to discard.
 settings-servers-device-name = Device name
@@ -1619,7 +1625,7 @@ settings-radio-receiver-address = Receiver address
 settings-radio-where-receiver-serves-web-page =
     Where the receiver serves its web page: an address, or an address and port. The port defaults to 8073, which is a KiwiSDR's own.
 
-    Note that a receiver reached through the project's proxy (something.proxy.kiwisdr.com — nearly half the public ones) answers on port 80 instead, so give it explicitly. Picking a receiver from "Public SDRs" fills this in correctly.
+    Receivers behind the KiwiSDR project's proxy (something.proxy.kiwisdr.com) are refused: the project bans the address of apps that connect through it. Picking a receiver from "Public SDRs" fills this in correctly.
 
     Takes effect on Apply.
 settings-radio-host-host-port-e-g-3 = host or host:port, e.g. kiwi.example.org:8073
@@ -1732,6 +1738,13 @@ settings-radio-leave-off-pluto-reached-over =
     An over needs twice the sample rate's worth of link — 2.5 Msps is 10 MB/s each way — so lower the rate if the log starts saying the link is not carrying it. The panadapter still shows the transmitted signal during an over; it is the audio that keeps coming.
 
     Takes effect on Apply.
+settings-radio-pluto-mute-on-tx = Mute on transmit
+settings-radio-pluto-mute-on-tx-check = Silence the speakers during an over
+settings-radio-pluto-mute-on-tx-hover = With Full duplex on, the receiver keeps playing through your own transmission. Tick this to silence the speakers for the length of an over while everything else keeps receiving: the panadapter, the waterfall and the digital-mode decoders still get the downlink, so you still see your own signal and decode your own FT8.
+
+    Only available with Full duplex: without it receive stops during an over and there is nothing to silence.
+
+    Takes effect on Apply.
 settings-radio-duplex = Duplex
 settings-radio-whether-ad9361-runs-both-directions =
     Whether the AD9361 runs both directions at once (FDD, which is how a Pluto boots and what sdroxide has always left it in) or one at a time (TDD).
@@ -1754,7 +1767,6 @@ settings-radio-how-much-device-holds-before =
 
     Takes effect on Apply.
 settings-radio-samples = {" "}samples
-settings-radio-rx-tx-port = RX / TX port
 settings-radio-ad9361-s-rf-port-select = The AD9361's rf_port_select. A stock Pluto wires one of each, so leave these empty unless you have a board that does not. Takes effect on Apply.
 settings-radio-opens-radio-reads-what-says = Opens the radio, reads what it says about itself, and reports the tuning range this particular board has. Does not start a stream.
 settings-radio-copies-last-session-s-protocol = Copies the last session's protocol trace to the clipboard, for a bug report.
@@ -2188,6 +2200,8 @@ topbar-counted-steps-not-decibels-what =
 topbar-gain = Gain
 topbar-tuner-agc-owns-gain = Tuner AGC sets this stage; Manual in Settings → Radio.
 topbar-hackrf-amp-hint = HackRF RF amplifier, about +11 dB. Lit = on.
+topbar-pluto-agc-hint = AD9361 gain control: MAN = manual gain, SLOW = slow loop, FAST = fast loop.
+    Click steps MAN → SLOW → FAST.
 topbar-rx888-vga-range-hint = VGA range (AD8370): AUTO by request, LOW up to ~+17 dB, HIGH with pre-amp from ~−8 dB.
 topbar-rx888-tuner-hint =
     R828D tuner gain, dB; VHF input
@@ -3163,6 +3177,8 @@ setup-tx-period = TX period
 setup-even = Even
 setup-odd = Odd
 setup-auto-sequence = Auto-sequence
+setup-hold-dx-busy = Hold while DX is busy
+setup-hold-dx-busy-hover = Stop calling a station heard working someone else and wait for its next CQ. Off: keep sending regardless.
 setup-decode-depth = Decode depth
 setup-fast = Fast
 setup-normal = Normal

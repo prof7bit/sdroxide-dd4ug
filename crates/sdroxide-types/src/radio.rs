@@ -5518,6 +5518,27 @@ pub struct PlutoConfig {
     /// if receive keeps running through the over.
     #[serde(default)]
     pub aux: PlutoAuxConfig,
+    /// Offer the transmitter at all.
+    ///
+    /// On by default, unlike [`HackRfConfig::tx_enabled`]: a Pluto is a
+    /// transceiver by design and every existing `radio.json` has been
+    /// transmit-capable, so a missing field must keep it that way. Off is for a
+    /// Pluto used as a receiver — at a VHF aerial, or as an ADS-B front end —
+    /// where the transmit strip is clutter and a stray PTT a risk. With this off
+    /// the backend publishes no transmit channel, so the engine's own
+    /// capability check refuses to key and the window shows no transmit
+    /// controls. Applies on reconnect.
+    pub tx_enabled: bool,
+    /// Silence the speakers for the length of an over that [`Self::full_duplex`]
+    /// keeps receiving through. Only the speakers: the panadapter, the
+    /// waterfall and the digital-mode decoders still get the receiver, so a
+    /// QO-100 station still sees its own downlink and decodes its own FT8.
+    ///
+    /// Off by default, because hearing the downlink through the over is what
+    /// full duplex is usually turned on for. Nothing to do in half duplex,
+    /// where receive is not read during an over at all.
+    #[serde(default)]
+    pub mute_on_tx: bool,
 }
 
 impl Default for PlutoConfig {
@@ -5533,12 +5554,14 @@ impl Default for PlutoConfig {
             rx_gain_db: 40.0,
             agc: PlutoAgc::SlowAttack,
             tx_gain_db: -20.0,
+            tx_enabled: true,
             rx_port: String::new(),
             tx_port: String::new(),
             ppm: 0.0,
             buffer_samples: 32768,
             rx: 0,
             full_duplex: false,
+            mute_on_tx: false,
             duplex: PlutoDuplex::default(),
             ptt_gpo: PlutoPtt::default(),
             aux: PlutoAuxConfig::default(),
@@ -8421,7 +8444,18 @@ mod tests {
             let cfg: RadioConfig = serde_json::from_str(json).expect("parses");
             assert_eq!(cfg.pluto.target(), PlutoConfig::DEFAULT_ADDRESS, "after loading {json}");
             assert_eq!(cfg.pluto.agc, PlutoAgc::SlowAttack);
+            // Written before the transmitter could be switched off: it stays on.
+            assert!(cfg.pluto.tx_enabled, "a Pluto keeps its transmitter after loading {json}");
         }
+        // A Pluto block that predates the switch keeps it on too, and one that
+        // switches it off reads back off.
+        let older: RadioConfig =
+            serde_json::from_str(r#"{"pluto": {"tx_gain_db": -30.0}}"#).expect("parses");
+        assert!(older.pluto.tx_enabled);
+        let rx_only: RadioConfig =
+            serde_json::from_str(r#"{"pluto": {"tx_enabled": false}}"#).expect("parses");
+        assert!(!rx_only.pluto.tx_enabled);
+        assert_eq!(rx_only.pluto.tx_gain_db, -20.0, "the rest of the block keeps its defaults");
         // And the new variant round-trips by name, which is how `Backend` is
         // stored — appending it must not have renumbered anything.
         let pluto: RadioConfig = serde_json::from_str(r#"{"backend": "Pluto"}"#).expect("parses");

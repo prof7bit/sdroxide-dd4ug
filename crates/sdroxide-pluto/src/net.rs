@@ -125,6 +125,58 @@ pub(crate) fn tx_buffer_samples(rate_hz: f64) -> usize {
     (want / 1024 * 1024).max(TX_BUFFER_BOUNDS.0)
 }
 
+/// The retune to make when `msg` is one: the newest of the run of retunes
+/// queued straight behind it, with how many it stood for. Anything else
+/// comes back as it is. Whatever was taken off the channel to look goes into
+/// `queued`, in order, so a command sent between two retunes still runs
+/// between them.
+///
+/// Each LO write is a round trip to `iiod`, and a pan sends one per frame:
+/// written one by one the queue grew faster than the Pluto worked it off,
+/// the LO ran seconds behind the hand, and the receive stream starved until
+/// the engine reopened the radio. Every retune but the last in a run is a
+/// place the LO would leave again at once.
+// Why: HDZ 2026-12-04, Pluto fully zoomed out: „das schieben flackert und
+//      wehrt sich“; 2026-12-08: „beim schieben … SDR reconnecting“.
+// Why: in the driver rather than a hold in the client (#1041, closed): the
+//      client predicting where the engine puts the LO had to copy every rule
+//      the engine keeps (guard, LO offset, range), and drifted from them.
+fn latest_retune(
+    msg: Ctrl,
+    rx: &crossbeam_channel::Receiver<Ctrl>,
+    queued: &mut std::collections::VecDeque<Ctrl>,
+) -> (Ctrl, usize) {
+    if !matches!(msg, Ctrl::RxFreq { .. }) {
+        return (msg, 0);
+    }
+    queued.extend(rx.try_iter());
+    let first = match msg {
+        Ctrl::RxFreq { origin, .. } => origin,
+        _ => unreachable!("checked above"),
+    };
+    let mut mixed = false;
+    let mut msg = msg;
+    let mut skipped = 0;
+    while matches!(queued.front(), Some(Ctrl::RxFreq { .. })) {
+        msg = queued.pop_front().expect("front was a retune");
+        if let Ctrl::RxFreq { origin, .. } = msg {
+            mixed |= origin != first;
+        }
+        skipped += 1;
+    }
+    // A run from more than one chain: a chain whose own request was dropped
+    // still believes the centre it asked for, so every chain is told where
+    // the LO ends up (`MIXED_ORIGIN`), even when that is where it already was.
+    if mixed && let Ctrl::RxFreq { hz, .. } = msg {
+        msg = Ctrl::RxFreq { hz, origin: MIXED_ORIGIN };
+    }
+    (msg, skipped)
+}
+
+/// The `origin` of a coalesced run of retunes asked for by more than one
+/// chain: no chain is left out of the LO-moved notice.
+const MIXED_ORIGIN: u8 = u8::MAX;
+
 /// Control messages from the stream handles to the control thread.
 pub(crate) enum Ctrl {
     /// Retune the receive LO. The AD9361's two receive chains share the one
@@ -203,6 +255,10 @@ pub(crate) struct Shared {
     /// counted from whichever is later.
     pub last_tx_end_ms: AtomicU64,
     pub transmitting: AtomicBool,
+    /// The receive gain each chain's AGC is applying, as `f64` bits, read back
+    /// by the control thread while an attack mode runs; NaN in manual and
+    /// before the first reading. See [`PlutoRx::agc_gain_db`].
+    pub agc_gain_db: [AtomicU64; 2],
     /// Receive and transmit may hold the link at the same time — see this
     /// module's header. Fixed for the life of the connection: it describes the
     /// network the radio is on, which does not change under it.
@@ -574,7 +630,13 @@ impl PlutoRig {
         let rx_port = phy.rx_port(&mut control).unwrap_or_default();
         let tx_port = phy.tx_port(&mut control).unwrap_or_default();
 
-        if let Some(n) = phy.limits.assumption_notice() {
+        // Once per board, address and run: the same board answers the same way
+        // on every reconnect, and a banner that comes back each time is one the
+        // operator learns to close unread. The log keeps it every time
+        // (`Phy::probe`).
+        if let Some(n) = phy.limits.assumption_notice()
+            && first_notice(&format!("{}@{address}", phy.serial), &n)
+        {
             warnings.push(n);
         }
         if full_duplex {
@@ -680,6 +742,7 @@ impl PlutoRig {
             last_rx1_ms: AtomicU64::new(0),
             last_tx_end_ms: AtomicU64::new(0),
             transmitting: AtomicBool::new(false),
+            agc_gain_db: [AtomicU64::new(f64::NAN.to_bits()), AtomicU64::new(f64::NAN.to_bits())],
             full_duplex,
             tdd: tr.tdd,
             buffer_samples,
@@ -1078,6 +1141,16 @@ impl PlutoRx {
 
     pub fn rx_gain_db(&self) -> f64 {
         self.rx_gain_db
+    }
+
+    /// The gain this chain's AGC is applying, as last read back; `None` in
+    /// manual (the gain is then [`Self::rx_gain_db`]) and until the first
+    /// reading. Up to `AGC_POLL` old.
+    pub fn agc_gain_db(&self) -> Option<f64> {
+        let v = f64::from_bits(
+            self.rig.shared.agc_gain_db[self.chain as usize & 1].load(Ordering::Relaxed),
+        );
+        v.is_finite().then_some(v)
     }
 
     pub fn set_rx_gain_db(&mut self, db: f64) {
@@ -1503,6 +1576,58 @@ pub(crate) fn resolve(address: &str) -> Result<SocketAddr> {
         .ok_or_else(|| Error::Unreachable(format!("{host:?} resolved to no addresses")))
 }
 
+/// Whether `notice` is new for `board` (serial and address) in this run — see
+/// the call in [`PlutoRig::open`].
+fn first_notice(board: &str, notice: &str) -> bool {
+    use std::collections::HashSet;
+    use std::sync::OnceLock;
+    static SHOWN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SHOWN
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(format!("{board}\u{1f}{notice}"))
+}
+
+/// How often the control thread reads back the gain an attack-mode AGC has
+/// chosen. The slow-attack loop moves in steps over hundreds of milliseconds,
+/// so five readings a second keep a meter that takes the gain off honest
+/// without crowding the socket a retune needs.
+const AGC_POLL: Duration = Duration::from_millis(200);
+
+/// Read back what each chain's AGC is applying, into [`Shared::agc_gain_db`].
+///
+/// Why: the engine measures a level at the converter, and the level at the
+/// antenna is that minus the gain in front of it. Under an attack mode the
+/// gain is the AD9361's and moves on its own; without reading it back the
+/// S-meter showed the whole AGC range as signal (HDZ 2026-12-04: WDR 2 read
+/// −13 dBm, "S9+60", at 60 dB of AGC gain).
+/// A chain in manual is cleared rather than read: its gain is the operator's,
+/// which [`PlutoRx::rx_gain_db`] already knows without a round trip.
+///
+/// A read that failed on the transport is handed back: it can leave the
+/// request/reply stream out of step, so the caller redials before the next
+/// real command reads this one's reply.
+fn poll_agc_gain(conn: &mut Connection, shared: &Shared, agc_mode: &[String; 2]) -> Result<()> {
+    for (chain, mode) in agc_mode.iter().enumerate() {
+        let slot = &shared.agc_gain_db[chain];
+        if mode == Phy::MANUAL_AGC || (chain > 0 && !shared.phy.rx2_control) {
+            slot.store(f64::NAN.to_bits(), Ordering::Relaxed);
+            continue;
+        }
+        match shared.phy.rx_gain(conn, chain as u8) {
+            Ok(db) => slot.store(db.to_bits(), Ordering::Relaxed),
+            // Not worth more than a debug line: the reading is a refinement,
+            // and a stale one is still nearer the truth than none.
+            Err(e @ (Error::Remote { .. } | Error::Unsupported(_))) => {
+                tracing::debug!("PlutoSDR: AGC gain of chain {chain} not read back: {e}")
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
 /// Owns the control connection and the AD9361.
 ///
 /// Everything that touches a front-end register happens here, on its own
@@ -1537,12 +1662,30 @@ fn control_thread(
     // Control sockets replaced with no command completing in between — see
     // [`MAX_BLIND_CTRL_REDIALS`].
     let mut blind_redials = 0u32;
+    // Commands taken off the channel ahead of their turn by
+    // [`latest_retune`], in the order they were sent.
+    let mut queued = std::collections::VecDeque::new();
+    // When the AGC's gain was last read back — see `poll_agc_gain`.
+    let mut agc_polled = Instant::now();
     'ctrl: while shared.alive.load(Ordering::Relaxed) {
-        let msg = match ctrl.recv_timeout(Duration::from_millis(200)) {
-            Ok(m) => m,
-            Err(crossbeam_channel::RecvTimeoutError::Timeout) => continue,
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+        if agc_polled.elapsed() >= AGC_POLL {
+            agc_polled = Instant::now();
+            if let Err(e) = poll_agc_gain(&mut conn, &shared, &agc_mode)
+                && blind_redials < MAX_BLIND_CTRL_REDIALS
+                && redial_ctrl(&shared, &e, &mut conn)
+            {
+                blind_redials += 1;
+            }
+        }
+        let msg = match queued.pop_front() {
+            Some(m) => m,
+            None => match ctrl.recv_timeout(AGC_POLL) {
+                Ok(m) => m,
+                Err(crossbeam_channel::RecvTimeoutError::Timeout) => continue,
+                Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+            },
         };
+        let (msg, skipped) = latest_retune(msg, &ctrl, &mut queued);
         // A command that dies on the transport is given one more go on a fresh
         // socket before the radio is declared gone — see [`redial_ctrl`].
         let mut redialled = false;
@@ -1554,12 +1697,23 @@ fn control_thread(
                     // nobody — the dedup that keeps two engines sharing this LO
                     // from chasing each other.
                     if (hz - rx_hz).abs() < 0.5 {
+                        if origin == MIXED_ORIGIN {
+                            notify_lo_moved(&shared, hz, origin);
+                        }
                         Ok(())
                     } else {
+                        let took = std::time::Instant::now();
                         match phy.set_rx_lo(&mut conn, PlutoConfig::apply_ppm(hz, ppm)) {
                             Ok(()) => {
                                 rx_hz = hz;
                                 notify_lo_moved(&shared, hz, origin);
+                                tracing::debug!(
+                                    target: "sdroxide::pluto",
+                                    hz,
+                                    ms = took.elapsed().as_secs_f64() * 1e3,
+                                    skipped,
+                                    "RX LO retuned"
+                                );
                                 Ok(())
                             }
                             Err(e) => Err(e),
@@ -1901,6 +2055,16 @@ fn key_down(conn: &mut Connection, shared: &Shared, rx_hz: f64, ppm: f64) -> Res
 mod tests {
     use super::*;
 
+    /// A board's notice reaches the banner once per run; another board, or
+    /// another notice from the same board, still gets its own first showing.
+    #[test]
+    fn an_assumption_notice_is_shown_once_per_board_and_run() {
+        assert!(first_notice("test-serial-a", "notice one"));
+        assert!(!first_notice("test-serial-a", "notice one"), "second connect: log only");
+        assert!(first_notice("test-serial-b", "notice one"));
+        assert!(first_notice("test-serial-a", "notice two"));
+    }
+
     /// A Pluto's gadget interface is IPv4-only. On a host where `pluto.local`
     /// also resolves to a link-local IPv6 address, picking that one produces a
     /// connection that can never succeed.
@@ -1968,5 +2132,61 @@ mod tests {
     fn a_bad_address_is_reported_not_guessed_at() {
         assert!(resolve("").is_err());
         assert!(resolve("192.168.2.1:not-a-port").is_err());
+    }
+}
+
+#[cfg(test)]
+mod latest_retune_tests {
+    use super::*;
+
+    fn hz(c: &Ctrl) -> Option<f64> {
+        match c {
+            Ctrl::RxFreq { hz, .. } => Some(*hz),
+            _ => None,
+        }
+    }
+
+    /// A run of retunes collapses to its last; a command between two runs
+    /// keeps its place.
+    #[test]
+    fn a_run_of_retunes_is_written_once_and_nothing_else_moves() {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        for f in [2.0, 3.0] {
+            tx.send(Ctrl::RxFreq { hz: f, origin: 0 }).unwrap();
+        }
+        tx.send(Ctrl::TxOff).unwrap();
+        tx.send(Ctrl::RxFreq { hz: 4.0, origin: 0 }).unwrap();
+        let mut queued = std::collections::VecDeque::new();
+        let (msg, skipped) = latest_retune(Ctrl::RxFreq { hz: 1.0, origin: 0 }, &rx, &mut queued);
+        assert_eq!((hz(&msg), skipped), (Some(3.0), 2));
+        assert!(matches!(queued.pop_front(), Some(Ctrl::TxOff)));
+        assert_eq!(queued.pop_front().as_ref().and_then(hz), Some(4.0));
+        assert!(queued.is_empty());
+    }
+
+    /// A run asked for by both chains tells both where the LO ended up.
+    #[test]
+    fn a_run_from_two_chains_tells_every_chain() {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        tx.send(Ctrl::RxFreq { hz: 2.0, origin: 0 }).unwrap();
+        let mut queued = std::collections::VecDeque::new();
+        let (msg, _) = latest_retune(Ctrl::RxFreq { hz: 1.0, origin: 1 }, &rx, &mut queued);
+        assert!(matches!(msg, Ctrl::RxFreq { hz: 2.0, origin: MIXED_ORIGIN }));
+        tx.send(Ctrl::RxFreq { hz: 3.0, origin: 1 }).unwrap();
+        let (msg, _) = latest_retune(Ctrl::RxFreq { hz: 1.0, origin: 1 }, &rx, &mut queued);
+        assert!(matches!(msg, Ctrl::RxFreq { hz: 3.0, origin: 1 }));
+    }
+
+    /// Anything but a retune comes back untouched, and nothing is read.
+    #[test]
+    fn other_commands_pass_through() {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        tx.send(Ctrl::RxFreq { hz: 2.0, origin: 0 }).unwrap();
+        let mut queued = std::collections::VecDeque::new();
+        let (msg, skipped) = latest_retune(Ctrl::TxOff, &rx, &mut queued);
+        assert!(matches!(msg, Ctrl::TxOff));
+        assert_eq!(skipped, 0);
+        assert!(queued.is_empty());
+        assert_eq!(rx.len(), 1);
     }
 }

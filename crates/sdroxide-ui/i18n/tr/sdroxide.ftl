@@ -1540,8 +1540,6 @@ settings-radio-receiver-address = Alıcı adresi
 settings-radio-where-receiver-serves-web-page =
     Alıcının web sayfasını sunduğu yer: bir adres ya da bir adres ve bağlantı noktası. Bağlantı noktası varsayılan olarak 8073'tür; bu, bir KiwiSDR'ın kendi varsayılanıdır.
 
-    Proje vekili üzerinden erişilen bir alıcının (something.proxy.kiwisdr.com — kamuya açık olanların neredeyse yarısı) bunun yerine 80 numaralı bağlantı noktasında yanıt verdiğini unutmayın; bu yüzden açıkça belirtin. “Public SDRs”tan bir alıcı seçmek bunu doğru doldurur.
-
     Uygula ile etkinleşir.
 settings-radio-host-host-port-e-g-3 = ana makine ya da ana makine:bağlantı noktası, örn. kiwi.example.org:8073
 settings-radio-password = Parola
@@ -1670,7 +1668,6 @@ settings-radio-how-much-device-holds-before =
 
     Uygula ile etkinleşir.
 settings-radio-samples = {" "}örnek
-settings-radio-rx-tx-port = RX / TX bağlantı noktası
 settings-radio-ad9361-s-rf-port-select = AD9361'in rf_port_select değeri. Standart bir Pluto her birinden birer tane kablolar, bu yüzden bunu öyle yapmayan bir kartınız yoksa boş bırakın. Uygula ile etkinleşir.
 settings-radio-opens-radio-reads-what-says = Radyoyu açar, kendisi hakkında söylediklerini okur ve bu belirli kartın bildirdiği ayar aralığını raporlar. Bir akış başlatmaz.
 settings-radio-copies-last-session-s-protocol = Son oturumun protokol izini bir hata raporu için panoya kopyalar.

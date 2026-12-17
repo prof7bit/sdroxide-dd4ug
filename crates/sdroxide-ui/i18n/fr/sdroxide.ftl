@@ -1545,8 +1545,6 @@ settings-radio-receiver-address = Adresse du récepteur
 settings-radio-where-receiver-serves-web-page =
     Là où le récepteur sert sa page web : une adresse, ou une adresse et un port. Le port vaut 8073 par défaut, qui est celui d'un KiwiSDR.
 
-    Notez qu'un récepteur joint par le proxy du projet (quelque chose.proxy.kiwisdr.com — presque la moitié des publics) répond plutôt sur le port 80, donc indiquez-le explicitement. Choisir un récepteur dans « SDR publics » remplit ceci correctement.
-
     Prend effet à Appliquer.
 settings-radio-host-host-port-e-g-3 = hôte ou hôte:port, p. ex. kiwi.example.org:8073
 settings-radio-password = Mot de passe
@@ -1675,7 +1673,6 @@ settings-radio-how-much-device-holds-before =
 
     Prend effet à Appliquer.
 settings-radio-samples = {" "}échantillons
-settings-radio-rx-tx-port = Port RX / TX
 settings-radio-ad9361-s-rf-port-select = Le rf_port_select du AD9361. Un Pluto d'origine câble un de chaque, donc laissez ceci vide sauf si vous avez une carte qui ne le fait pas. Prend effet à Appliquer.
 settings-radio-opens-radio-reads-what-says = Ouvre la radio, lit ce qu'elle dit d'elle-même, et annonce la plage d'accord de cette carte-ci. Ne démarre pas de flux.
 settings-radio-copies-last-session-s-protocol = Copie la trace du protocole de la dernière session dans le presse-papiers, pour un rapport de bogue.

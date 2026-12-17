@@ -3152,6 +3152,11 @@ pub struct DigiConfig {
     /// unless switched off; a change takes effect from the next over.
     #[serde(default = "rade_tx_filter_default")]
     pub rade_tx_filter: bool,
+    /// FT8/FT4: stop calling a station once it is heard working someone
+    /// else, and wait for its next CQ before carrying on. On by default; off
+    /// keeps sending the current message regardless, for a band where the
+    /// station may well be answering several callers in turn.
+    pub hold_when_dx_busy: bool,
     /// Send an RSID burst at the start of each transmission, so fldigi and
     /// other programs can find the mode. Only modes that have an RSID code send
     /// one; see [`crate::rsid_name`].
@@ -3429,6 +3434,7 @@ impl Default for DigiConfig {
             psk_coded: PskCoded::default(),
             rade_version: RadeVersion::default(),
             rade_tx_filter: rade_tx_filter_default(),
+            hold_when_dx_busy: true,
             rsid_tx: false,
         }
     }

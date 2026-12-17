@@ -1546,8 +1546,6 @@ settings-radio-receiver-address = Адрес приёмника
 settings-radio-where-receiver-serves-web-page =
     Где приёмник отдаёт свою веб-страницу: адрес или адрес и порт. Порт по умолчанию — 8073, собственный порт KiwiSDR.
 
-    Учтите, что приёмник, до которого добираются через прокси проекта (something.proxy.kiwisdr.com — почти половина публичных), отвечает на порту 80, поэтому укажите его явно. Выбор приёмника из «Публичные SDR» заполняет это правильно.
-
     Вступает в силу при «Применить».
 settings-radio-host-host-port-e-g-3 = хост или хост:порт, например kiwi.example.org:8073
 settings-radio-password = Пароль
@@ -1676,7 +1674,6 @@ settings-radio-how-much-device-holds-before =
 
     Вступает в силу при «Применить».
 settings-radio-samples = {" "}отсчётов
-settings-radio-rx-tx-port = Порт RX / TX
 settings-radio-ad9361-s-rf-port-select = rf_port_select AD9361. Стандартный Pluto разводит по одному каждого, поэтому оставляйте пустым, если у вас нет платы, которая этого не делает. Вступает в силу при «Применить».
 settings-radio-opens-radio-reads-what-says = Открывает радио, читает, что оно говорит о себе, и сообщает диапазон настройки именно этой платы. Потока не запускает.
 settings-radio-copies-last-session-s-protocol = Копирует трассировку протокола последней сессии в буфер обмена для отчёта об ошибке.

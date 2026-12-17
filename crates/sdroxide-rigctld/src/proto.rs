@@ -219,6 +219,19 @@ fn long_name(short: &str) -> Option<&'static str> {
     })
 }
 
+/// A number argument. `nan` and `inf` are refused here too.
+///
+/// A decimal comma is accepted: Hamlib's network backend (up to 4.7.0)
+/// formats numbers with `%lf` in the client's locale, so a Qt client under a
+/// Czech or German locale sends `F 14233060,000000` (#1058). Hamlib's own
+/// rigctld reads that with a C-locale `sscanf`, which stops at the comma.
+fn parse_num(s: &str) -> Option<f64> {
+    s.parse::<f64>()
+        .ok()
+        .or_else(|| s.replacen(',', ".", 1).parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+}
+
 fn parse_vfo(s: &str) -> Option<Vfo> {
     match s.to_ascii_uppercase().as_str() {
         // "currVFO"/"VFO" mean "whatever is selected"; the caller substitutes.
@@ -305,7 +318,47 @@ pub fn handle(
     if rest.is_empty() {
         return Reply::Send(String::new());
     }
+    if let Some(run) = argless_run(rest) {
+        // Hamlib reads one command character at a time, so commands without
+        // arguments may follow each other on one line — CQRLOG polls with
+        // `fmv` (#1066). Each is answered in turn, and as in Hamlib an
+        // extended-protocol prefix belongs to the first command only.
+        let mut body = String::new();
+        for (i, c) in run.enumerate() {
+            let f = if i == 0 { fmt } else { Format::PLAIN };
+            match handle_one(f, c, st, cfg, sess, cmds) {
+                Reply::Send(t) => body.push_str(&t),
+                Reply::Close => return Reply::Close,
+            }
+        }
+        return Reply::Send(body);
+    }
+    handle_one(fmt, rest, st, cfg, sess, cmds)
+}
 
+/// Single-character commands that take no argument, which Hamlib lets run
+/// together on one line. `q` is not among them: nothing may follow a quit.
+const ARGLESS: &str = "fmtvsixjz_1";
+
+/// The commands of a line made only of argument-less single-character
+/// commands, run together (`fmv`) or spaced (`f m v`) — or `None` for any
+/// other line, which is one command with its arguments.
+fn argless_run(rest: &str) -> Option<impl Iterator<Item = &str>> {
+    let n = rest.chars().filter(|c| !c.is_whitespace()).count();
+    let all = rest.chars().all(|c| c.is_whitespace() || ARGLESS.contains(c));
+    (n > 1 && all)
+        .then(|| rest.split_whitespace().flat_map(|w| (0..w.len()).map(move |i| &w[i..i + 1])))
+}
+
+/// One command and its arguments.
+fn handle_one(
+    fmt: Format,
+    rest: &str,
+    st: &RigState,
+    cfg: &RigctldConfig,
+    sess: &mut Session,
+    cmds: &mut Vec<Command>,
+) -> Reply {
     let mut tokens = rest.split_whitespace();
     let head = tokens.next().unwrap_or_default();
     let long = if let Some(stripped) = head.strip_prefix('\\') {
@@ -353,7 +406,7 @@ fn dispatch(
     }
     // `nan` and `inf` parse, and a clamp leaves NaN as it is: one would reach
     // the hardware (and the saved settings) as a gain or squelch of NaN.
-    let num = |i: usize| args.get(i).and_then(|s| s.parse::<f64>().ok()).filter(|v| v.is_finite());
+    let num = |i: usize| args.get(i).and_then(|s| parse_num(s));
     let int = |i: usize| args.get(i).and_then(|s| s.parse::<i32>().ok());
 
     match long {
@@ -625,6 +678,9 @@ fn dispatch(
                     Some(p) => p.on,
                     None => return out.finish(ENAVAIL, true),
                 },
+                // Read-only: not one of Hamlib's own functions, so a client
+                // asks for it by name, and one that doesn't know it never does.
+                "SCANNING" => st.scanning,
                 "" => return out.finish(EINVAL, true),
                 _ => return out.finish(ENAVAIL, true),
             };
@@ -657,6 +713,8 @@ fn dispatch(
                     }),
                     None => return out.finish(ENAVAIL, false),
                 },
+                // A scan is started and stopped in the scanner, not here.
+                "SCANNING" => return out.finish(ENAVAIL, false),
                 "" => return out.finish(EINVAL, false),
                 _ => return out.finish(ENAVAIL, false),
             }
@@ -1036,6 +1094,34 @@ mod tests {
         assert_eq!(cmds, vec![Command::SetVfo { vfo: Vfo::A, hz: 14_076_000.0 }]);
     }
 
+    /// CQRLOG polls with `fmv`: argument-less commands run together on one
+    /// line are answered one after another, as Hamlib's rigctld does (#1066).
+    #[test]
+    fn argless_commands_run_together_on_one_line() {
+        let each = format!("{}{}{}", run("f").0, run("m").0, run("v").0);
+        assert_eq!(run("fmv").0, each);
+        assert_eq!(run("f m v").0, each);
+        // The extended prefix belongs to the first command only.
+        let (reply, _) = run("+fv");
+        assert_eq!(reply, format!("get_freq:\nFrequency: 14074000\nRPRT 0\n{}", run("v").0));
+        // A run with a command that takes arguments, or with a quit, is
+        // still one (unknown) command.
+        assert_eq!(run("fF").0, "RPRT -1\n");
+        assert_eq!(run("fq").0, "RPRT -1\n");
+    }
+
+    /// A Qt client under a Czech or German locale gets Hamlib to send a
+    /// decimal comma (#1058).
+    #[test]
+    fn a_decimal_comma_is_accepted() {
+        let (reply, cmds) = run("F 14233060,000000");
+        assert_eq!(reply, "RPRT 0\n");
+        assert_eq!(cmds, vec![Command::SetVfo { vfo: Vfo::A, hz: 14_233_060.0 }]);
+        let (_, cmds) = run("L RFPOWER 0,500000");
+        assert_eq!(cmds, vec![Command::SetTxDrive(0.5)]);
+        assert_eq!(run("F nan").0, "RPRT -1\n");
+    }
+
     #[test]
     fn long_command_names_work_too() {
         assert_eq!(run("\\get_freq").0, "14074000\n");
@@ -1263,6 +1349,24 @@ mod tests {
         assert_eq!(run_with("u NB", &s, &cfg).0, "1\n");
         assert_eq!(run_with("L RFPOWER 0.8", &s, &cfg).1, vec![Command::SetTxDrive(0.8)]);
         assert_eq!(run_with("U NB 0", &s, &cfg).1, vec![Command::SetNoiseBlanker(false)]);
+    }
+
+    /// `SCANNING` says whether the scanner is running (MEM, RANGE or PANO),
+    /// so a client following the dial can leave a scan's steps alone.
+    /// Read-only, with or without the long form.
+    #[test]
+    fn scanning_is_read_only() {
+        let cfg = RigctldConfig::default();
+        assert_eq!(run("u SCANNING").0, "0\n");
+        let s = RigState { scanning: true, ..st() };
+        assert_eq!(run_with("u SCANNING", &s, &cfg).0, "1\n");
+        assert_eq!(run_with("u scanning", &s, &cfg).0, "1\n");
+        assert_eq!(
+            run_with("+\\get_func SCANNING", &s, &cfg).0,
+            "get_func: SCANNING\nFunc Status: 1\nRPRT 0\n"
+        );
+        let (reply, cmds) = run_with("U SCANNING 0", &s, &cfg);
+        assert_eq!((reply.as_str(), cmds.is_empty()), ("RPRT -11\n", true));
     }
 
     /// SQL is the squelch across its own rail — 0 open, 1 closed — and AGC a
