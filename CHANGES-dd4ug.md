@@ -5,6 +5,23 @@ official SDR Oxide version it is based on; its release notes are linked in
 each release. Newest first. The release workflow puts the section of the
 tag into the release text.
 
+## dd4ug-1.8.1-4
+
+- **Up to date with the original's development** after 1.8.1 (protocol
+  244). These changes are not in its 1.8.1 release notes yet:
+  - **RSID** and the PSK skimmer windows above the dial are now part of
+    the original program. They came from this build.
+  - FT8/FT4: **Hold while DX is busy** (FT8/FT4 setup). It is on by
+    default. Switched off, you keep calling a DX station that is working
+    someone else.
+  - A satellite lock is kept across a restart.
+  - TCI: CW goes to the rig's own keyer.
+  - PlutoSDR: a transmitter switch, and the speakers can be muted while
+    transmitting. Icom LAN: power off keeps the network session.
+  - rigctld: a radio picker on the Servers page, and more commands that
+    Hamlib clients send.
+- Remote clients and servers must use this build too: protocol 65244.
+
 ## dd4ug-1.8.1-3
 
 - **KEEP ZOOM** (FFT → Waterfall box): a mode change keeps the zoom and
