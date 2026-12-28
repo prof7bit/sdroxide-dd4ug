@@ -217,11 +217,15 @@ pub(in crate::app) fn workplace_rows(
                         if resp.clicked() {
                             cmds.push(Command::SetVfo { vfo, hz: e.freq_hz });
                             cmds.push(Command::SetMode { rx: RxId::Main, mode: e.mode });
-                            cmds.push(Command::SetFilter {
-                                rx: RxId::Main,
-                                lo: e.filter_lo,
-                                hi: e.filter_hi,
-                            });
+                            // RADE's filter goes with its version and sideband,
+                            // not with the place.
+                            if !e.mode.is_rade() {
+                                cmds.push(Command::SetFilter {
+                                    rx: RxId::Main,
+                                    lo: e.filter_lo,
+                                    hi: e.filter_hi,
+                                });
+                            }
                         }
                     }
                     None => {

@@ -10998,12 +10998,11 @@ impl Engine {
             // Digital modes (FT8/FT4).
             SetDigiConfig(c) => {
                 let c = keep_engine_owned(c, &self.digi_config);
-                let old_rade = self.digi_config.rade_version;
                 self.digi_config = c.clone();
                 if let Some(d) = self.digi.as_mut() {
                     d.set_config(c);
                 }
-                self.fit_rade_filter(old_rade);
+                self.fit_rade_filter();
                 // A radio that keys itself has its own speed control, and the
                 // panel's WPM chip is the operator setting it.
                 if self.state.rx[0].mode == Mode::Cw {
@@ -16353,9 +16352,7 @@ impl Engine {
     /// afterwards because selecting a mode installs that mode's default width,
     /// which would otherwise throw away a passband the operator had narrowed.
     fn recall_vfo_mode(&mut self) {
-        let mut want = self.vfo_memory[self.state.active_vfo.index()].clone();
-        (want.filter_lo, want.filter_hi) =
-            self.recalled_filter(want.mode, (want.filter_lo, want.filter_hi));
+        let want = self.vfo_memory[self.state.active_vfo.index()].clone();
         if want.mode != self.state.rx[0].mode {
             self.set_rx_mode(RxId::Main, want.mode);
         }
@@ -17941,7 +17938,7 @@ impl Engine {
         }
         self.state.band = Band::containing(entry.freq_hz);
         self.set_rx_mode(RxId::Main, entry.mode);
-        self.set_main_filter(self.recalled_filter(entry.mode, (entry.filter_lo, entry.filter_hi)));
+        self.set_main_filter((entry.filter_lo, entry.filter_hi));
         if force_retune {
             self.retune_for_vfo(entry.freq_hz);
         } else {
@@ -18678,12 +18675,11 @@ impl Engine {
         // serial) stay as the engine has them — they follow the band and the
         // mode the profile just moved to, not the profile.
         let digi = keep_engine_owned(profile.digi.clone(), &self.digi_config);
-        let old_rade = self.digi_config.rade_version;
         self.digi_config = digi.clone();
         if let Some(d) = self.digi.as_mut() {
             d.set_config(digi);
         }
-        self.fit_rade_filter(old_rade);
+        self.fit_rade_filter();
         if self.state.rx[0].mode == sdroxide_types::Mode::Cw {
             self.source.set_cw_wpm(self.digi_config.cw_wpm);
         }
@@ -18833,12 +18829,11 @@ impl Engine {
         if digi_config != self.digi_config {
             // The same fan-out a SetDigiConfig does, minus the save: the other
             // engine already wrote the file.
-            let old_rade = self.digi_config.rade_version;
             self.digi_config = digi_config;
             if let Some(d) = self.digi.as_mut() {
                 d.set_config(self.digi_config.clone());
             }
-            self.fit_rade_filter(old_rade);
+            self.fit_rade_filter();
             self.spots.set_operator(&self.digi_config.my_call, &self.report_grid());
             self.emit_digi_status();
         }
@@ -19609,17 +19604,6 @@ impl Engine {
         if self.state.is_lower_sideband(mode, dial_hz) { (-hi, -lo) } else { (lo, hi) }
     }
 
-    /// The passband for a stored one. RADE's plain default is what a place
-    /// without a filter of its own is stored with, and it is not fitted to
-    /// either version: the selected version's own goes in its place.
-    fn recalled_filter(&self, mode: Mode, stored: (f32, f32)) -> (f32, f32) {
-        if mode.is_rade() && upper_side(stored) == mode.default_filter() {
-            self.rx_filter_at(mode, self.state.rx_freq_hz())
-        } else {
-            stored
-        }
-    }
-
     /// The transmit passband that goes with the main receiver's filter. It is
     /// that filter, except on RADE, whose narrow receive filter must not narrow
     /// the transmission as well: how wide that is, the TX filter decides.
@@ -19639,23 +19623,18 @@ impl Engine {
     /// in the sign of the filter edges, which is what puts the demodulator on
     /// the right side and, at key-down, the modulator), and tell a rig that is
     /// doing the receiving. RADE is on the sideband the operator chose
-    /// ([`RadioState::rade_lsb`]) wherever the dial is, and its passband is
-    /// kept on that side. Every other mode's sideband is fixed, so this leaves
+    /// ([`RadioState::rade_lsb`]) wherever the dial is, and it gets the passband
+    /// of its version again here: a width set by hand lasts until the next
+    /// change. Every other mode's sideband is fixed, so this leaves
     /// them alone.
     fn follow_sideband(&mut self) {
         let mode = self.state.rx[0].mode;
         if !mode.sideband_follows_band() && !mode.is_rade() {
             return;
         }
-        let mut want = self.rx_filter_at(mode, self.state.rx_freq_hz());
+        let want = self.rx_filter_at(mode, self.state.rx_freq_hz());
         let r = &self.state.rx[0];
-        let have = (r.filter_lo, r.filter_hi);
-        // A RADE width set by hand is kept, and only put on the right side.
-        if mode.is_rade() && !is_automatic_rade_filter(have) {
-            let (near, far) = upper_side(have);
-            want = if want.0 < 0.0 { (-far, -near) } else { (near, far) };
-        }
-        if have == want {
+        if (r.filter_lo, r.filter_hi) == want {
             return;
         }
         self.set_main_filter(want);
@@ -19666,18 +19645,12 @@ impl Engine {
         let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
     }
 
-    /// Give RADE the receive filter of its version, after a change from
-    /// `old`: a width set by hand was for the other waveform.
-    fn fit_rade_filter(&mut self, old: sdroxide_types::RadeVersion) {
-        let mode = self.state.rx[0].mode;
-        if !mode.is_rade() || self.digi_config.rade_version == old {
-            return;
+    /// Give RADE the receive filter of its version, after the digi settings
+    /// changed.
+    fn fit_rade_filter(&mut self) {
+        if self.state.rx[0].mode.is_rade() {
+            self.follow_sideband();
         }
-        self.set_main_filter(self.rx_filter_at(mode, self.state.rx_freq_hz()));
-        if self.rig_follows_rx_mode() {
-            self.push_control_filter();
-        }
-        self.emit_state();
     }
 
     /// Set the main receiver's passband, here and in its demodulator.
@@ -22388,18 +22361,6 @@ fn rig_mode_class(m: Mode) -> u8 {
         | Mode::Ais
         | Mode::HdRadio => 5,
     }
-}
-
-/// `passband` as it is on the upper sideband.
-fn upper_side((lo, hi): (f32, f32)) -> (f32, f32) {
-    if lo + hi < 0.0 { (-hi, -lo) } else { (lo, hi) }
-}
-
-/// Whether `passband`, on either sideband, is one RADE got by itself rather
-/// than one set by hand: a version's own.
-fn is_automatic_rade_filter(passband: (f32, f32)) -> bool {
-    use sdroxide_types::RadeVersion::{V1, V2};
-    [V1.rx_filter_hz(), V2.rx_filter_hz()].contains(&upper_side(passband))
 }
 
 /// The rig-mode class an echo should be compared against: CW keyed as audio
