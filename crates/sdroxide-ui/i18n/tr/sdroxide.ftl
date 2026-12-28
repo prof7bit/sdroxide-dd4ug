@@ -2545,7 +2545,6 @@ panels-squelch-psk = PSK kilidi: metin görünmeden önce kod çözücünün ne 
 panels-squelch-rtty = RTTY kilidi: metin görünmeden önce kod çözücünün ne kadar emin olması gerektiği. En solda kapalıdır: geçerli durdurma biti olan her karakter geçer, anlamsız olanlar da – zayıf sinyallerde işe yarar. Sağa doğru, art arda daha fazla karakterin düzgün çerçevelenmesi gerekir.
 panels-squelch-rtty-meter = Çubuk, kod çözücünün şu anda ne kadar emin olduğunu gösterir. Çubuk kaydırıcıya ulaştığı sürece metin görünür.
 panels-squelch-meter-hint = Kaydırıcının altındaki çubuk sinyaldir. Çubuk tutamağı geçtiği sürece (yeşil) metin geçer. Tutamağı yalnızca gürültünün ulaştığı yerin hemen üstüne koyun.
-panels-squelch-not-used-here = Bu modda kod çözücü sinyal olup olmadığına kendisi karar verir. Susturucu burada etkili değildir.
 panels-message-repeats-long-transmit-held = Yayın basılı tutuldukça ileti tekrarlanır — bir meteor, geçen parçasını yakalar.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}YAYIN AÇIK{"  "}

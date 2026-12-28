@@ -1136,27 +1136,24 @@ impl SdroxideApp {
     ) {
         let mut sq = self.digi_cfg_edit.digi_squelch;
         ui.spacing_mut().slider_width = 84.0;
-        // The signal level on the slider's own scale, from the decoder. `None`
-        // in a mode where the slider does nothing: coded PSK gates itself,
-        // and some modes have no squelch at all.
+        // The signal level on the slider's own scale, from the decoder. Only
+        // for the bar: without it there is no bar, and the slider still works.
         let mode = self.state.rx[0].mode;
         let level = self.digi_sq_level.and_then(|(m, l)| (m == mode).then_some(l)).flatten();
-        let applies = level.is_some();
         // In RTTY and PSK the slider sets the decoder's own gate, and the bar
         // shows how sure the decoder is, not a signal level.
-        let hint = if applies && matches!(mode, Mode::Rtty | Mode::RttyFm) {
+        let hint = if matches!(mode, Mode::Rtty | Mode::RttyFm) {
             format!("{}\n{}", tr!("panels-squelch-rtty"), tr!("panels-squelch-rtty-meter"))
-        } else if applies && mode == Mode::Psk {
+        } else if mode == Mode::Psk {
             format!("{}\n{}", tr!("panels-squelch-psk"), tr!("panels-squelch-rtty-meter"))
-        } else if applies {
+        } else {
             format!(
                 "{}\n{}",
                 tr!("panels-decode-squelch-raise-stop-decoding"),
                 tr!("panels-squelch-meter-hint")
             )
-        } else {
-            tr!("panels-squelch-not-used-here")
         };
+        let applies = squelch_applies(mode, &self.digi_cfg_edit);
         let resp = ui
             .add_enabled_ui(applies, |ui| {
                 crate::chrome::slider(ui, egui::Slider::new(&mut sq, 0.0..=1.0).show_value(false))
@@ -1594,6 +1591,16 @@ mod tests {
     }
 }
 
+/// Whether the decode squelch does anything in `mode`. Coded PSK, JS8 and
+/// WEFAX decide by themselves whether a signal is there.
+fn squelch_applies(mode: Mode, cfg: &sdroxide_types::DigiConfig) -> bool {
+    match mode {
+        Mode::Psk => cfg.psk_coded == sdroxide_types::PskCoded::Off,
+        Mode::Js8 | Mode::Wefax => false,
+        _ => true,
+    }
+}
+
 /// A thin level bar under the squelch slider, on the slider's scale: the
 /// signal passes where the bar reaches past the handle. Green when it does,
 /// grey when it does not.
@@ -1610,4 +1617,26 @@ fn squelch_meter(ui: &egui::Ui, slider: egui::Rect, level: f32, threshold: f32) 
     let colour = if open { crate::theme::GREEN() } else { crate::theme::gray(130) };
     let x = x0 + (x1 - x0) * level.clamp(0.0, 1.0);
     p.rect_filled(egui::Rect::from_min_max(bar.min, egui::pos2(x, bar.max.y)), 1.0, colour);
+}
+
+#[cfg(test)]
+mod squelch_tests {
+    use sdroxide_types::{DigiConfig, Mode, PskCoded};
+
+    use super::squelch_applies;
+
+    /// The slider is locked by mode and settings alone, never for want of a
+    /// value from the station.
+    #[test]
+    fn the_slider_is_locked_only_where_it_does_nothing() {
+        let plain = DigiConfig::default();
+        let coded = DigiConfig { psk_coded: PskCoded::Psk125R, ..DigiConfig::default() };
+        for mode in [Mode::Psk, Mode::Rtty, Mode::Olivia, Mode::Thor, Mode::Hell, Mode::Fsq] {
+            assert!(squelch_applies(mode, &plain), "{mode:?}");
+        }
+        assert!(!squelch_applies(Mode::Psk, &coded));
+        assert!(squelch_applies(Mode::Rtty, &coded), "the PSK setting is PSK's");
+        assert!(!squelch_applies(Mode::Js8, &plain));
+        assert!(!squelch_applies(Mode::Wefax, &plain));
+    }
 }

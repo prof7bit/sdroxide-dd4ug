@@ -2554,7 +2554,6 @@ panels-squelch-psk = Bloqueio PSK: quanta certeza o decodificador precisa ter an
 panels-squelch-rtty = Bloqueio RTTY: quanta certeza o decodificador precisa ter antes de mostrar texto. Todo à esquerda, ele fica desligado: passa cada caractere com bit de parada válido, inclusive lixo – útil com sinais fracos. Mais à direita, mais caracteres seguidos precisam estar bem enquadrados.
 panels-squelch-rtty-meter = A barra mostra quanta certeza o decodificador tem agora. O texto aparece enquanto ela alcança o controle.
 panels-squelch-meter-hint = A barra sob o controle é o sinal. O texto passa enquanto a barra ultrapassa o botão (verde). Coloque o botão logo acima do que o ruído sozinho alcança.
-panels-squelch-not-used-here = Neste modo o decodificador decide sozinho se há sinal. O squelch não tem efeito aqui.
 panels-message-repeats-long-transmit-held = A mensagem se repete enquanto a transmissão estiver pressionada — um meteoro captura a parte dela que estiver passando.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}TX LIGADO{"  "}

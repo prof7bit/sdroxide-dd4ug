@@ -2791,7 +2791,6 @@ panels-squelch-psk = PSK gate: how sure the decoder must be before text appears.
 panels-squelch-rtty = RTTY gate: how sure the decoder must be before text appears. All the way left it is off: every character with a valid stop bit comes through, garbage too – useful on weak signals. Further right, more characters in a row must be framed cleanly.
 panels-squelch-rtty-meter = The bar shows how sure the decoder is right now. Text appears while it reaches the slider.
 panels-squelch-meter-hint = The bar under the slider is the signal. Text passes while the bar reaches past the handle (green). Set the handle just above what noise alone reaches.
-panels-squelch-not-used-here = The decoder in this mode decides by itself whether a signal is there. The squelch has no effect here.
 panels-message-repeats-long-transmit-held = The message repeats for as long as transmit is held — a meteor catches whatever part of it is passing.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}TX ON{"  "}

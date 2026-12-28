@@ -22,8 +22,11 @@ tag into the release text.
   on 40 m 7.174 MHz on USB, 7.177 MHz on LSB.
 - **Ctrl+R in the browser** sets the RX mark and no longer reloads the
   page. F5 still does.
-- **Squelch slider** in PSK and RTTY: a client that connects while the
-  band is quiet can use it at once. It was greyed out until a signal came.
+- **Squelch slider** in the digital modes: it is greyed out only where it
+  does nothing: in PSK with error correction or several carriers, in JS8
+  and in WEFAX. Before, a client that connected while the band was quiet
+  could not move it until a signal came. Such a client shows the bar beside
+  it at once now.
 - **First start:** a file that cannot be copied from the official program's
   settings is left out and named in the log. Before, one such file meant
   starting with no settings at all.

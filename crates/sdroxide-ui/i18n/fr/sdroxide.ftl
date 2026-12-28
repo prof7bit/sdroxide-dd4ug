@@ -2550,7 +2550,6 @@ panels-squelch-psk = Verrou PSK : le degré de certitude exigé du décodeur ava
 panels-squelch-rtty = Verrou RTTY : le degré de certitude exigé du décodeur avant d'afficher du texte. Tout à gauche, il est désactivé : chaque caractère avec un bit d'arrêt valide passe, y compris du charabia – utile pour les signaux faibles. Plus à droite, davantage de caractères consécutifs doivent être correctement encadrés.
 panels-squelch-rtty-meter = La barre indique le degré de certitude actuel du décodeur. Le texte s'affiche tant qu'elle atteint le curseur.
 panels-squelch-meter-hint = La barre sous le curseur est le signal. Le texte passe tant que la barre dépasse le curseur (vert). Placez le curseur juste au-dessus de ce qu'atteint le bruit seul.
-panels-squelch-not-used-here = Dans ce mode, le décodeur décide lui-même si un signal est présent. Le squelch n'a pas d'effet ici.
 panels-message-repeats-long-transmit-held = Le message se répète tant que l'émission est maintenue — une météorite capte la partie qui passe.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}TX ACTIVÉ{"  "}

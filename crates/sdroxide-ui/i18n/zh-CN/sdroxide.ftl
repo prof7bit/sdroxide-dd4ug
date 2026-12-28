@@ -2523,7 +2523,6 @@ panels-squelch-psk = PSK 门限：解码器在显示文字前需要多大的把�
 panels-squelch-rtty = RTTY 门限：解码器在显示文字前需要多大的把握。最左端为关闭：每个停止位有效的字符都会通过，包括乱码——适合弱信号。越往右，需要连续更多字符的帧格式正确。
 panels-squelch-rtty-meter = 进度条显示解码器当前的把握程度。只要它达到滑块位置，就会显示文字。
 panels-squelch-meter-hint = 滑块下方的条表示信号。条超过滑块时（绿色）文本会通过。把滑块放在仅噪声能达到的位置之上一点。
-panels-squelch-not-used-here = 此模式下解码器自己判断是否有信号，静噪在这里不起作用。
 panels-message-repeats-long-transmit-held = 只要按住发射，消息就会重复——流星会捕捉到正在经过的那一部分。
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}发射开{"  "}

@@ -2556,7 +2556,6 @@ panels-squelch-psk = Blocco PSK: quanto deve essere sicuro il decodificatore pri
 panels-squelch-rtty = Blocco RTTY: quanto deve essere sicuro il decodificatore prima che appaia del testo. Tutto a sinistra è disattivato: passa ogni carattere con un bit di stop valido, anche spazzatura – utile con segnali deboli. Più a destra, più caratteri consecutivi devono essere inquadrati correttamente.
 panels-squelch-rtty-meter = La barra mostra quanto è sicuro ora il decodificatore. Il testo appare finché raggiunge il cursore.
 panels-squelch-meter-hint = La barra sotto il cursore è il segnale. Il testo passa finché la barra supera il cursore (verde). Posizionare il cursore appena sopra il livello raggiunto dal solo rumore.
-panels-squelch-not-used-here = In questo modo il decodificatore decide da solo se c'è un segnale. Lo squelch qui non ha effetto.
 panels-message-repeats-long-transmit-held = Il messaggio si ripete finché la trasmissione è tenuta premuta — una meteora cattura la parte di esso che sta passando.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}TX ON{"  "}

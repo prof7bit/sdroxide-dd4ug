@@ -2706,7 +2706,6 @@ panels-squelch-psk = PSK-Sperre: wie sicher der Decoder sein muss, bevor Text er
 panels-squelch-rtty = RTTY-Sperre: wie sicher der Decoder sein muss, bevor Text erscheint. Ganz links ist sie aus: Jedes Zeichen mit gültigem Stoppbit kommt durch, auch Müll – nützlich bei schwachen Signalen. Weiter rechts müssen mehr Zeichen hintereinander sauber gerahmt sein.
 panels-squelch-rtty-meter = Der Balken zeigt, wie sicher sich der Decoder gerade ist. Text erscheint, solange er den Regler erreicht.
 panels-squelch-meter-hint = Der Balken unter dem Regler ist das Signal. Text geht durch, solange der Balken über den Schieber hinausreicht (grün). Den Schieber knapp über das stellen, was das Rauschen allein erreicht.
-panels-squelch-not-used-here = Der Decoder in diesem Modus entscheidet selbst, ob ein Signal da ist. Die Rauschsperre wirkt hier nicht.
 panels-message-repeats-long-transmit-held = Die Meldung wiederholt sich, solange Senden gehalten wird — ein Meteor fängt den Teil ein, der gerade vorbeikommt.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}TX EIN{"  "}

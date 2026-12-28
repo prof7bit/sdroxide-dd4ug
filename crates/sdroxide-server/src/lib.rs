@@ -307,8 +307,8 @@ pub(crate) struct Latest {
     /// only sent again when something in it changes.
     pub freedv_stations: Vec<sdroxide_types::FreeDvStation>,
     /// The bar beside the digital squelch slider. Replayed on connect because
-    /// it is only sent again when it changes, and without it a client takes
-    /// the slider to do nothing in this mode. `None` where it does nothing.
+    /// it is only sent again when it changes, and without it a client has no
+    /// bar to show. `None` where the mode has none.
     pub digi_squelch_level: Option<f32>,
     pub ism_status: Option<sdroxide_types::IsmStatus>,
     /// The ISM receive ledger's book as the statuses have built it up, by

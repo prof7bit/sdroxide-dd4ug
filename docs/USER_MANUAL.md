@@ -5107,7 +5107,9 @@ panel is a live **messaging area** instead of a QSO sequencer.
 - The **SQL** slider in the panel header is a decode squelch: raise it until the
   window stops filling with garbage when no signal is present, lower it (to the
   left) to copy weaker signals. It applies to every keyboard mode
-  (PSK/RTTY/Olivia/THOR/FSQ).
+  (PSK/RTTY/Olivia/THOR/FSQ). It is greyed out where the decoder decides by
+  itself whether a signal is there: in PSK with error correction or several
+  carriers, in JS8 and in WEFAX.
 - **CLEAR RX** in the panel header empties the receive window. Nothing that is
   on the air stops and the decoder keeps copying — it only tears off the page,
   which is what you want before answering a CQ on a frequency you have been

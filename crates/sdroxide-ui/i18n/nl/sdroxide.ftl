@@ -2546,7 +2546,6 @@ panels-squelch-psk = PSK-poort: hoe zeker de decoder moet zijn voordat er tekst 
 panels-squelch-rtty = RTTY-poort: hoe zeker de decoder moet zijn voordat er tekst verschijnt. Helemaal links staat hij uit: elk teken met een geldige stopbit komt door, ook onzin – handig bij zwakke signalen. Verder naar rechts moeten meer tekens achter elkaar netjes ingekaderd zijn.
 panels-squelch-rtty-meter = De balk toont hoe zeker de decoder nu is. Er verschijnt tekst zolang de balk de schuif bereikt.
 panels-squelch-meter-hint = De balk onder de schuif is het signaal. Tekst komt door zolang de balk voorbij de knop reikt (groen). Zet de knop net boven wat ruis alleen bereikt.
-panels-squelch-not-used-here = De decoder in deze modus bepaalt zelf of er een signaal is. De squelch heeft hier geen effect.
 panels-message-repeats-long-transmit-held = Het bericht herhaalt zolang zenden ingedrukt wordt — een meteoor vangt het deel dat op dat moment voorbijkomt.
 panels-w1abc-w9xyz-fn42 = W1ABC W9XYZ FN42
 panels-tx = {"  "}ZENDEN AAN{"  "}
