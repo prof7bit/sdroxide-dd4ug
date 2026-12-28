@@ -131,6 +131,16 @@ enum Control {
     None,
 }
 
+impl Control {
+    /// Tell the CAT link which sideband RADE is on. The gateway needs no
+    /// telling: it is sent RADE as plain LSB or USB.
+    fn set_forced_sideband(&self, lower: Option<bool>) {
+        if let Control::Serial(cat) = self {
+            cat.set_forced_sideband(lower);
+        }
+    }
+}
+
 pub struct EladSource {
     handle: EladHandle,
     control: Control,
@@ -913,6 +923,10 @@ impl IqSource for EladSource {
         Ok(())
     }
 
+    fn set_forced_sideband(&mut self, lower: Option<bool>) {
+        self.control.set_forced_sideband(lower);
+    }
+
     /// Only over the CAT link, which puts the mode through `digi_mode` and the
     /// dial (see `commanded_mode`). The gateway writes a mode frame straight to
     /// the radio from a table with no frequency in it, so there SSTV and RADE
@@ -1182,6 +1196,49 @@ mod meter_tests {
         assert!(rig_meter_is_the_passband(192_000.0));
         for wide in [384_000.0, 768_000.0, 1_536_000.0] {
             assert!(!rig_meter_is_the_passband(wide), "{wide}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod sideband_tests {
+    use std::io::{BufRead, BufReader, Write};
+    use std::time::Duration;
+
+    use sdroxide_types::{CatConfig, CatFamily, DigiMode, Mode};
+
+    use super::Control;
+
+    /// RADE on the lower sideband has to arrive at the rig as LSB. A small
+    /// rigctld stands in for the radio, as the serial port cannot be had here.
+    #[test]
+    fn rade_goes_to_the_rig_on_the_chosen_sideband() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let cat = CatConfig {
+            family: CatFamily::Rigctld,
+            rigctld_addr: server.local_addr().unwrap().to_string(),
+            digi_mode: DigiMode::Usb,
+            ..CatConfig::default()
+        };
+        let (said, modes) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (stream, _) = server.accept().unwrap();
+            let mut answer = stream.try_clone().unwrap();
+            for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                let _ = answer.write_all(b"RPRT 0\n");
+                if line.contains("M ") {
+                    let _ = said.send(line);
+                }
+            }
+        });
+        let link = sdroxide_cat::spawn(cat);
+        let control = Control::Serial(Box::new(link));
+        for (lower, want) in [(Some(true), "LSB"), (None, "USB")] {
+            control.set_forced_sideband(lower);
+            let Control::Serial(cat) = &control else { unreachable!() };
+            cat.set_mode(Mode::Rade);
+            let line = modes.recv_timeout(Duration::from_secs(10)).expect("a mode command");
+            assert!(line.contains(want), "{line}");
         }
     }
 }

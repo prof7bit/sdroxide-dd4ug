@@ -938,7 +938,12 @@ pub trait IqSource: Send {
     /// Only for a source that works the sideband out itself
     /// ([`Self::resolves_band_sideband`]); every other one is handed the
     /// result as the mode. Sent ahead of every [`Self::set_control_mode`].
-    fn set_forced_sideband(&mut self, _lower: Option<bool>) {}
+    fn set_forced_sideband(&mut self, lower: Option<bool>) {
+        // Such a source has to have its own: without it the rig stays on USB.
+        if lower == Some(true) && self.resolves_band_sideband() {
+            tracing::error!("this radio is not told that RADE is on the lower sideband");
+        }
+    }
 
     /// Command the rig's own receive filter to the passband the operator picked
     /// here, as audio-band edges in Hz either side of the dial.

@@ -20,6 +20,8 @@ tag into the release text.
   a loaded profile or another radio of the station changes it.
 - The band buttons in RADE go to the calling frequency for your sideband:
   on 40 m 7.174 MHz on USB, 7.177 MHz on LSB.
+- **ELAD** radios on a CAT cable: the LSB/USB switch for RADE reaches the
+  radio now. Not tested on a real one.
 - **Logbook:** a new entry in RADE on LSB has the right frequency now. It
   was about 3 kHz too high.
 - My own RADE V2 code is replaced by the original's. The TX filter, the
