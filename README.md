@@ -1,26 +1,23 @@
 > ## ⚠️ About sdroxide-dd4ug
 >
-> This is **not an official SDR Oxide release**. It is **sdroxide-dd4ug**, my private, experimental build of SDR Oxide, based on version 1.8.1. It started as a way to try out **FreeDV RADE V2** and now carries more of my changes. Some of them may later go to the original project as pull requests; many earlier ones already have.
-> Expect rough edges and possible incompatibilities (RADE V2 itself is still in development), and please don't report problems with it to the upstream project; the rest of this README describes the official program.
+> This is **not an official SDR Oxide release**. It is **sdroxide-dd4ug**, my private, experimental build of SDR Oxide, based on version 1.9.0. It started as a way to try out **FreeDV RADE V2**, which the original has now too, and carries more of my changes. Some of them may later go to the original project as pull requests; many earlier ones already have.
+> Expect rough edges and possible incompatibilities, and please don't report problems with it to the upstream project; the rest of this README describes the official program.
 >
-> - **RADE V2** next to V1, switchable on the RADE panel, also from remote and web clients
-> - **LSB/USB** switch for RADE, following the sideband of reported stations
+> - **RADE V1** next to V2, switchable on the RADE panel, also from remote and web clients. The original has only V2 now
+> - **LSB/USB** switch for RADE (V2 is normally on USB, V1 follows the band), also following the sideband of reported stations
 > - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
 > - **FreeDV Reporter:** additionally uses the RADE V2 test server; V1/V2 markers on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions
 > - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
 > - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side; **KEEP ZOOM** (FFT → Waterfall box) keeps the zoom and the view on a mode change, except in FT8, FT4, JS8 and WSPR
-> - **Operating:** in the text modes a click on a signal moves the cursor to it, and the dial only if the signal would leave 300–2700 Hz (also far beside the passband), the same on the waterfall, a skimmer box or an RSID box; CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
+> - **Operating:** in the text modes a click on a signal moves the cursor to it, and the dial only if the signal would leave 300–2700 Hz (also far beside the passband), the same on the waterfall, a skimmer box or an RSID box; CW skimmer boxes show the speed, and a digital-mode panel you never moved opens two thirds of the way
 > - **Transmit text** in the keyboard modes and CW, reworked: type ahead while the station sends, what is sent turns green and stays fixed, the rest can still be edited; an RX mark (Ctrl+R or the RX chip) says where to go back to receive; CALL CQ and, with SEND ON RETURN, the message buttons go back to receive by themselves; switching TX off stops at once
 > - **{DX} and {NAME}** for the message buttons: click a callsign in the received text to make it the DX station (and open a log entry); right-click any word to take it as the call or the name
 > - **Skimmer boxes in the digital modes too** (not in FT8, FT4, JS8, WSPR and the other slotted modes): while you work RTTY, you see the PSK and other RTTY signals next to it; PSK and RTTY boxes name their mode at the front
-> - **RSID** (fldigi's mode ID): bursts anywhere on the waterfall show up as boxes there, a click switches to the mode; **TXID** sends one before each transmission
-> - **PSK and RTTY skimmers:** no frequency windows cut out, also in the FT2/FT8/JS8 areas; they listen in the PSK and RTTY windows of all three IARU regions, so RTTY on 7.080 is found in Region 1 too; the PSK windows lie where the signals are; the outer edge of the IQ band is left out; short RTTY contest exchanges show from the first character; boxes fade out after the signal ends. The windows live in `bandplan.json`, which keeps the old ones: if you never edited it, delete it once and it is written fresh at the next start
+> - **PSK and RTTY skimmers:** no frequency windows cut out, also in the FT2/FT8/JS8 areas; they listen in the PSK and RTTY windows of all three IARU regions, so RTTY on 7.080 is found in Region 1 too; the outer edge of the IQ band is left out; short RTTY contest exchanges show from the first character; boxes fade out after the signal ends. The windows live in `bandplan.json`, which keeps the old ones: if you never edited it, delete it once and it is written fresh at the next start
 > - **PSK and RTTY panels:** the SQL slider sets how sure the decoder must be, all the way left lets everything through; a bar beside it shows how sure the decoder is; the mouse wheel moves the slider
 > - **Own settings folder** (`~/.config/sdroxide-dd4ug` on Linux): on the first start it is copied from the official program's folder, then the two stay separate, logbook included. So the official program never sees settings it does not know
 > - **Not compatible** with official remote clients and servers: use this build on both ends
->
-> **New in 1.8.1 (from the original):** a server open to the network needs a password now. Older versions wrote `server_bind = "0.0.0.0"` into `config.toml`; with that setting and no password, `--server` no longer starts. Set a password in the settings (sign-in), or set `server_bind = "127.0.0.1"` if you use it on this machine only.
 >
 > What changed in each build: [CHANGES-dd4ug.md](CHANGES-dd4ug.md). Download: [Releases](https://github.com/prof7bit/sdroxide-dd4ug/releases) for Linux (x86_64 and ARM64, glibc 2.35 or newer), Windows and macOS. Only Linux x86_64 is tested; all other builds are **untested**.
 >
