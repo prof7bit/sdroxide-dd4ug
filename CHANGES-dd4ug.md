@@ -20,6 +20,8 @@ tag into the release text.
   a loaded profile or another radio of the station changes it.
 - The band buttons in RADE go to the calling frequency for your sideband:
   on 40 m 7.174 MHz on USB, 7.177 MHz on LSB.
+- **Ctrl+R in the browser** sets the RX mark and no longer reloads the
+  page. F5 still does.
 - **Squelch slider** in PSK and RTTY: a client that connects while the
   band is quiet can use it at once. It was greyed out until a signal came.
 - **First start:** a file that cannot be copied from the official program's
