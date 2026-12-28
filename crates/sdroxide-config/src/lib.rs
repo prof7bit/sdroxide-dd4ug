@@ -740,17 +740,28 @@ fn adopt_official_config(dir: &Path) {
     }
 }
 
-/// Copy a folder with all files and folders in it.
+/// Copy a folder with all files and folders in it. What cannot be read is
+/// left out and named in the log, so that one bad file does not cost all the
+/// others. An error means that nothing can be written, or that `from` itself
+/// cannot be read.
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    let entries = std::fs::read_dir(from)?;
     std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
+    for entry in entries {
         let entry = entry?;
-        let kind = entry.file_type()?;
-        let target = to.join(entry.file_name());
-        if kind.is_dir() {
-            copy_dir(&entry.path(), &target)?;
-        } else if kind.is_file() {
-            std::fs::copy(entry.path(), &target)?;
+        let (source, target) = (entry.path(), to.join(entry.file_name()));
+        let copied = match std::fs::metadata(&source) {
+            // A linked folder is left out: it could lead back to this one.
+            Ok(m) if m.is_dir() && entry.file_type()?.is_symlink() => {
+                Err(std::io::Error::other("a link to a folder"))
+            }
+            Ok(m) if m.is_dir() => copy_dir(&source, &target),
+            Ok(m) if m.is_file() => std::fs::copy(&source, &target).map(|_| ()),
+            Ok(_) => continue,
+            Err(e) => Err(e),
+        };
+        if let Err(e) = copied {
+            tracing::warn!("not copied: {}: {e}", source.display());
         }
     }
     Ok(())
@@ -2827,6 +2838,25 @@ mod tests {
         copy_dir(&from, &to).unwrap();
         assert_eq!(fs::read_to_string(to.join("config.toml")).unwrap(), "a");
         assert_eq!(fs::read_to_string(to.join("radio-1").join("radio.json")).unwrap(), "b");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// One file that cannot be copied does not stop the others.
+    #[cfg(unix)]
+    #[test]
+    fn copy_dir_leaves_out_what_it_cannot_read() {
+        let root = std::env::temp_dir().join(format!("sdroxide-copy-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (from, to) = (root.join("from"), root.join("to"));
+        fs::create_dir_all(&from).unwrap();
+        fs::write(from.join("config.toml"), "a").unwrap();
+        fs::write(from.join("radio.json"), "b").unwrap();
+        // A link to nothing cannot be read, whoever runs the test.
+        std::os::unix::fs::symlink(root.join("missing"), from.join("logbook.json")).unwrap();
+        copy_dir(&from, &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join("config.toml")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(to.join("radio.json")).unwrap(), "b");
+        assert!(!to.join("logbook.json").exists());
         fs::remove_dir_all(&root).unwrap();
     }
 
