@@ -28,9 +28,10 @@ tag into the release text.
   and in WEFAX. Before, a client that connected while the band was quiet
   could not move it until a signal came. Such a client shows the bar beside
   it at once now.
-- **First start:** a file that cannot be copied from the official program's
+- **First start:** a file that cannot be read in the official program's
   settings is left out and named in the log. Before, one such file meant
-  starting with no settings at all.
+  starting with no settings at all. If the copy cannot be written, for
+  example on a full disk, the program says so and ends.
 - **ELAD** radios on a CAT cable: the LSB/USB switch for RADE reaches the
   radio now. Not tested on a real one.
 - **Logbook:** a new entry in RADE on LSB has the right frequency now. It

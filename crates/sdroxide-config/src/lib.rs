@@ -711,6 +711,7 @@ const APP_NAME: &str = "sdroxide-dd4ug";
 /// On the first start, copy the official program's configuration folder, so
 /// that all settings, radios and the logbook are there. Only when this
 /// build's folder does not exist yet. After that the two folders are separate.
+/// Ends the program when the copy cannot be written.
 fn adopt_official_config(dir: &Path) {
     if dir.exists() {
         return;
@@ -721,6 +722,10 @@ fn adopt_official_config(dir: &Path) {
         return;
     };
     if !old.is_dir() {
+        return;
+    }
+    if let Err(e) = std::fs::read_dir(&old) {
+        tracing::warn!("cannot read the configuration in {}: {e}", old.display());
         return;
     }
     // Copy into a side folder first and rename it at the end. So a copy that
@@ -734,34 +739,58 @@ fn adopt_official_config(dir: &Path) {
             tracing::info!("copied the configuration from {} to {}", old.display(), dir.display())
         }
         Err(e) => {
-            tracing::warn!("could not copy the configuration from {}: {e}", old.display());
+            // Without a folder to write to there is no use in going on: no
+            // setting and no log entry could be saved. The next start tries
+            // again. On stderr too, as the log may not be set up yet.
             let _ = std::fs::remove_dir_all(&part);
+            let why = format!("cannot write the configuration to {}: {e}", dir.display());
+            tracing::error!("{why}");
+            eprintln!("sdroxide-dd4ug: {why}");
+            std::process::exit(1);
         }
     }
 }
 
 /// Copy a folder with all files and folders in it. What cannot be read is
 /// left out and named in the log, so that one bad file does not cost all the
-/// others. An error means that nothing can be written, or that `from` itself
-/// cannot be read.
+/// others. An error means that the copy could not be written.
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
-    let entries = std::fs::read_dir(from)?;
     std::fs::create_dir_all(to)?;
+    let left_out = |path: &Path, e: std::io::Error| {
+        tracing::warn!("not copied: {}: {e}", path.display());
+    };
+    let entries = match std::fs::read_dir(from) {
+        Ok(entries) => entries,
+        Err(e) => {
+            left_out(from, e);
+            return Ok(());
+        }
+    };
     for entry in entries {
-        let entry = entry?;
-        let (source, target) = (entry.path(), to.join(entry.file_name()));
-        let copied = match std::fs::metadata(&source) {
-            // A linked folder is left out: it could lead back to this one.
-            Ok(m) if m.is_dir() && entry.file_type()?.is_symlink() => {
-                Err(std::io::Error::other("a link to a folder"))
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(e) => {
+                left_out(from, e);
+                continue;
             }
-            Ok(m) if m.is_dir() => copy_dir(&source, &target),
-            Ok(m) if m.is_file() => std::fs::copy(&source, &target).map(|_| ()),
-            Ok(_) => continue,
-            Err(e) => Err(e),
         };
-        if let Err(e) = copied {
-            tracing::warn!("not copied: {}: {e}", source.display());
+        let (source, target) = (entry.path(), to.join(entry.file_name()));
+        match std::fs::metadata(&source) {
+            // A linked folder is left out: it could lead back to this one.
+            Ok(m) if m.is_dir() && source.is_symlink() => {
+                left_out(&source, std::io::Error::other("a link to a folder"));
+            }
+            Ok(m) if m.is_dir() => copy_dir(&source, &target)?,
+            // Read it once before the copy. If that works and the copy fails,
+            // the fault is in the writing.
+            Ok(m) if m.is_file() => match std::fs::read(&source) {
+                Ok(_) => {
+                    std::fs::copy(&source, &target)?;
+                }
+                Err(e) => left_out(&source, e),
+            },
+            Ok(_) => {}
+            Err(e) => left_out(&source, e),
         }
     }
     Ok(())
@@ -2857,6 +2886,20 @@ mod tests {
         assert_eq!(fs::read_to_string(to.join("config.toml")).unwrap(), "a");
         assert_eq!(fs::read_to_string(to.join("radio.json")).unwrap(), "b");
         assert!(!to.join("logbook.json").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A copy that cannot be written is an error, also inside a folder.
+    #[test]
+    fn copy_dir_fails_when_it_cannot_write() {
+        let root = std::env::temp_dir().join(format!("sdroxide-copy-full-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (from, to) = (root.join("from"), root.join("to"));
+        fs::create_dir_all(from.join("radio-1")).unwrap();
+        fs::write(from.join("radio-1").join("radio.json"), "b").unwrap();
+        // A folder where the file has to go.
+        fs::create_dir_all(to.join("radio-1").join("radio.json")).unwrap();
+        assert!(copy_dir(&from, &to).is_err());
         fs::remove_dir_all(&root).unwrap();
     }
 
