@@ -5,6 +5,22 @@ official SDR Oxide version it is based on; its release notes are linked in
 each release. Newest first. The release workflow puts the section of the
 tag into the release text.
 
+## dd4ug-1.9.0-1
+
+- **RADE V1 stays.** The original dropped it with 1.9.0 and has only V2
+  now. Here you still choose between the two on the RADE panel.
+- **V2 is the default** and normally on the upper sideband on every band,
+  as in FreeDV 3.0. V1 still uses LSB on 160, 80 and 40 m. Your LSB/USB
+  choice lasts until you change the band or the version.
+- The band buttons in RADE go to the calling frequency of the selected
+  version: on 40 m 7.174 MHz for V2, 7.177 MHz for V1.
+- My own RADE V2 code is replaced by the original's. The TX filter, the
+  complete end of a transmission, the station list and the second
+  FreeDV Reporter server are still there.
+- A digital-mode panel now opens where you left it in that mode, as in the
+  original. If you never moved it, it opens two thirds of the way.
+- Remote clients and servers must use this build too: protocol 65250.
+
 ## dd4ug-1.8.1-4
 
 - No new changes of my own. This build is based on the original's newer
