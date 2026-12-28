@@ -840,10 +840,10 @@ pub struct RadioState {
     /// position.
     #[serde(default)]
     pub pa_enable: Option<bool>,
-    /// RADE: the sideband the operator chose against the band's usual one,
-    /// `true` for the lower. `None` follows the band, as
-    /// [`Mode::is_lower_sideband_at`] has it. Dropped on leaving the band it
-    /// was chosen on. Appended last: postcard numbers fields by position.
+    /// RADE: `Some(true)` puts it on the lower sideband, for V1 on the low
+    /// bands or because the operator chose it. `None` is the upper one, as
+    /// [`Mode::is_lower_sideband_at`] has it for RADE. The engine keeps it up
+    /// to date with dial, version and choice. Appended last: postcard numbers fields by position.
     #[serde(default)]
     pub rade_lsb: Option<bool>,
 }
@@ -964,13 +964,13 @@ impl Default for RadioState {
 }
 
 impl RadioState {
-    /// The operator's own sideband where it applies to `mode` — RADE only —
+    /// The sideband RADE is put on where that applies to `mode` — RADE only —
     /// as [`Self::rade_lsb`].
     pub fn forced_lsb(&self, mode: Mode) -> Option<bool> {
         self.rade_lsb.filter(|_| mode.is_rade())
     }
 
-    /// [`Mode::is_lower_sideband_at`], with the operator's choice for RADE.
+    /// [`Mode::is_lower_sideband_at`], with what [`Self::rade_lsb`] says for RADE.
     /// What anything working this radio has to ask.
     pub fn is_lower_sideband(&self, mode: Mode, dial_hz: f64) -> bool {
         self.forced_lsb(mode).unwrap_or_else(|| mode.is_lower_sideband_at(dial_hz))

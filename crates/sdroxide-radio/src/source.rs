@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -223,8 +224,8 @@ pub trait IqSource: Send {
     /// The engine keeps the LO on the VFO's side (see [`lo_centres`]).
     ///
     /// Default: none.
-    fn preselector_edges(&self) -> &'static [f64] {
-        &[]
+    fn preselector_edges(&self) -> Cow<'static, [f64]> {
+        Cow::Borrowed(&[])
     }
 
     /// Blocking read. Returns the number of samples written to `buf`;
@@ -585,6 +586,17 @@ pub trait IqSource: Send {
     fn tx_telemetry(&mut self) -> Option<sdroxide_types::TxTelemetry> {
         None
     }
+    /// Latest raw forward/reverse power-detector readings, where available.
+    /// Values remain in the detector's native units (ADC counts, volts, etc.);
+    /// they are calibration inputs, not wattage measurements.
+    fn power_detector_readings(&self) -> Option<(f32, f32)> {
+        None
+    }
+    /// Highest forward detector reading captured since the previous meter
+    /// interval, where the backend can provide interval peak capture.
+    fn power_detector_peak_reading(&self) -> Option<f32> {
+        None
+    }
     /// The radio's own temperature in degrees Celsius, where it measures one.
     ///
     /// Polled on the meter tick in receive as well as transmit, because the
@@ -839,6 +851,38 @@ pub trait IqSource: Send {
         false
     }
 
+    /// Whether the engine's front-end decimation (the DEC chip) applies to
+    /// this source. Default: true.
+    ///
+    /// False where the source decimates itself and offers the choice in its own
+    /// settings — the sound-card receiver's /2, /4, /8 — so a second, separate
+    /// factor on top would only narrow the span behind the operator's back.
+    // Why: opt-in from the source, like `recentre_on_dwell`, rather than a
+    //      driver name in the engine.
+    fn front_end_decimation(&self) -> bool {
+        true
+    }
+
+    /// The centre this source takes for a request of `hz`. Default: `hz`.
+    ///
+    /// A source whose span can sit only in part of what it receives moves the
+    /// request to the nearest centre it can take — the sound-card receiver's
+    /// /4 and /8 spans inside 0…fs/2, and its /2 centre that does not move at
+    /// all — so a dial near the edge is reached by the closest span instead of
+    /// being refused. The engine asks this before every retune and judges the
+    /// answer against the published range.
+    fn nearest_center_hz(&self, hz: f64) -> f64 {
+        hz
+    }
+
+    /// The dial to start on when it is not the centre: a source opened on a
+    /// dial its span reaches but does not centre on (the sound-card
+    /// receiver's fixed /2 centre). Default: none — the dial starts on
+    /// [`Self::center_hz`].
+    fn start_dial_hz(&self) -> Option<f64> {
+        None
+    }
+
     /// Where a transceiver's I/Q lands when the radio is in CW: on the
     /// frequency its VFO displays (true), or a sidetone pitch below it (false).
     ///
@@ -890,8 +934,8 @@ pub trait IqSource: Send {
         Ok(())
     }
 
-    /// The operator's own sideband for RADE (`true` the lower), or `None` to
-    /// follow the band. Only for a source that works the sideband out itself
+    /// The sideband RADE is on: `Some(true)` the lower, for V1 on the low
+    /// bands or by the operator's choice, otherwise the upper. Only for a source that works the sideband out itself
     /// ([`Self::resolves_band_sideband`]); every other one is handed the
     /// result as the mode. Sent ahead of every [`Self::set_control_mode`].
     fn set_forced_sideband(&mut self, _lower: Option<bool>) {}
@@ -1079,7 +1123,7 @@ pub trait IqSource: Send {
     /// `digi_mode`, the operator's choice between the plain sideband and the
     /// rig's DATA position, and that choice has to survive on both sidebands —
     /// a translation to plain LSB spends it (issue #313). Such a radio answers
-    /// true and is sent [`Mode::Sstv`] or [`Mode::Rade`] itself, dial and all.
+    /// true and is sent [`Mode::Sstv`] itself, dial and all.
     fn resolves_band_sideband(&self) -> bool {
         false
     }
@@ -1621,6 +1665,18 @@ impl IqSource for ConvertedSource {
         self.step.rf_out
     }
 
+    fn playback_status(&self) -> Option<sdroxide_types::PlaybackStatus> {
+        self.inner.playback_status()
+    }
+
+    fn playback_control(&mut self, cmd: &sdroxide_types::PlaybackCommand) -> Result<()> {
+        self.inner.playback_control(cmd)
+    }
+
+    fn audio_stereo(&self) -> bool {
+        self.inner.audio_stereo()
+    }
+
     fn describe(&self) -> String {
         let boxes = self.plan.steps().len();
         if boxes > 1 {
@@ -1633,6 +1689,29 @@ impl IqSource for ConvertedSource {
     /// the answer is the hardware's.
     fn recentre_on_dwell(&self) -> bool {
         self.inner.recentre_on_dwell()
+    }
+
+    fn front_end_decimation(&self) -> bool {
+        self.inner.front_end_decimation()
+    }
+
+    fn nearest_center_hz(&self, hz: f64) -> f64 {
+        let off = self.plan.step_for(hz).rx_offset_hz;
+        self.inner.nearest_center_hz(hz + off) - off
+    }
+
+    fn start_dial_hz(&self) -> Option<f64> {
+        self.inner.start_dial_hz().map(|h| self.down(h))
+    }
+
+    /// The filters switch where the *tuner* crosses an edge, so on the dial the
+    /// edges sit a converter offset away.
+    fn preselector_edges(&self) -> Cow<'static, [f64]> {
+        let edges = self.inner.preselector_edges();
+        if edges.is_empty() {
+            return edges;
+        }
+        Cow::Owned(edges.iter().map(|&e| self.down(e)).collect())
     }
 
     fn wide_spectrum_db(&mut self, out: &mut Vec<f32>) -> Option<(f64, f64)> {
@@ -1871,6 +1950,14 @@ impl IqSource for ConvertedSource {
         self.inner.tx_telemetry()
     }
 
+    fn power_detector_readings(&self) -> Option<(f32, f32)> {
+        self.inner.power_detector_readings()
+    }
+
+    fn power_detector_peak_reading(&self) -> Option<f32> {
+        self.inner.power_detector_peak_reading()
+    }
+
     fn pa_temp_c(&mut self) -> Option<f32> {
         self.inner.pa_temp_c()
     }
@@ -2025,6 +2112,35 @@ impl IqSource for ConvertedSource {
     fn release(&mut self) {
         self.inner.release();
     }
+}
+
+/// The [`IqSource`] methods `wrapper`'s implementation in `source` does not
+/// have and `left_out` does not excuse, read from the source text. For the
+/// tests of the wrappers, where a method left to its default compiles and
+/// quietly does nothing (issue #1082).
+#[doc(hidden)]
+pub fn unforwarded(
+    trait_source: &str,
+    source: &str,
+    wrapper: &str,
+    left_out: &[&str],
+) -> Vec<String> {
+    fn methods(source: &str, head: &str) -> Vec<String> {
+        source
+            .lines()
+            .skip_while(|l| !l.starts_with(head))
+            .skip(1)
+            .take_while(|l| *l != "}")
+            .filter_map(|l| l.strip_prefix("    fn "))
+            .filter_map(|l| l.split(['(', '<']).next())
+            .map(str::to_string)
+            .collect()
+    }
+    let has = methods(source, &format!("impl IqSource for {wrapper} "));
+    methods(trait_source, "pub trait IqSource")
+        .into_iter()
+        .filter(|m| !has.contains(m) && !left_out.contains(&m.as_str()))
+        .collect()
 }
 
 /// Paces reads so a non-hardware source delivers samples in real time.
@@ -2290,6 +2406,15 @@ impl IqSource for FileSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_converter_forwards_every_method() {
+        let me = include_str!("source.rs");
+        assert!(unforwarded(me, me, "SigGenSource", &[]).len() > 50, "reads the trait");
+        // `set_dial_hz` is what the converter itself calls on the inner source.
+        let missing = unforwarded(me, me, "ConvertedSource", &["set_dial_hz"]);
+        assert!(missing.is_empty(), "not forwarded: {missing:?}");
+    }
 
     #[test]
     fn the_lo_stays_behind_the_vfos_preselector() {

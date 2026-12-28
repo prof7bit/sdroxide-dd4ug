@@ -646,11 +646,10 @@ pub struct CwStatus {
 /// so both ends of a contact have to agree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum RadeVersion {
-    /// RADE V1, the released waveform.
-    #[default]
+    /// RADE V1, what FreeDV up to 2.x sends. FreeDV 3.0 dropped it.
     V1,
-    /// RADE V2. **Experimental**: FreeDV is still developing it, and a later
-    /// revision need not be compatible with this one.
+    /// RADE V2, what FreeDV 3.0 sends.
+    #[default]
     V2,
 }
 
@@ -672,6 +671,13 @@ impl RadeVersion {
             RadeVersion::V1 => (450.0, 2500.0),
             RadeVersion::V2 => (850.0, 2100.0),
         }
+    }
+
+    /// Whether this waveform is usually sent on the lower sideband at
+    /// `dial_hz`. V1 keeps phone practice, as SSTV does: the lower one on 160,
+    /// 80 and 40 m. V2 is on the upper one everywhere.
+    pub fn is_usually_lsb_at(self, dial_hz: f64) -> bool {
+        self == RadeVersion::V1 && crate::Mode::Sstv.is_lower_sideband_at(dial_hz)
     }
 
     /// What FreeDV Reporter calls this waveform.
@@ -721,10 +727,16 @@ pub struct RadeStatus {
     /// Samples dropped between the engine and the decode thread. Should stay
     /// at zero; anything else means the machine can't keep up.
     pub dropped: u64,
-    /// V2 tuning indicator: it only syncs within about 31 Hz, and while a
-    /// signal sits further off than that this is +1 when its audio is too
-    /// high and -1 when too low. Otherwise, and always on V1, 0.
+    /// Tuning indicator. V2 corrects only ±31 Hz of offset; a signal further
+    /// off (up to ~±94 Hz) is detected but never syncs, and this says which
+    /// way: `+1` it is too high in audio frequency, `-1` too low, `0` no
+    /// indication (no signal, in sync, or not enough evidence yet).
+    #[serde(default)]
     pub mistune: i8,
+    /// Combined sample-clock offset of both stations in ppm, held after the
+    /// over ends. Beyond ±125 ppm one end's sound card or radio is out of spec.
+    #[serde(default)]
+    pub clock_offset_ppm: f32,
 }
 
 /// The speed a packet station is running.
@@ -3162,6 +3174,12 @@ pub struct DigiConfig {
     /// one; see [`crate::rsid_name`].
     #[serde(default)]
     pub rsid_tx: bool,
+    /// The CW decoder switched off: nothing is copied and no processor time
+    /// spent on it, for an operator who reads Morse by ear (#1074). Sending,
+    /// the straight key's read-back and the CW skimmer are not affected.
+    ///
+    /// Appended last: postcard carries this struct by position.
+    pub cw_rx_off: bool,
 }
 
 fn default_tnc_host_port() -> u16 {
@@ -3436,6 +3454,7 @@ impl Default for DigiConfig {
             rade_tx_filter: rade_tx_filter_default(),
             hold_when_dx_busy: true,
             rsid_tx: false,
+            cw_rx_off: false,
         }
     }
 }

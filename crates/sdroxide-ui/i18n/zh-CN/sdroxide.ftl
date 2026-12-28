@@ -677,7 +677,6 @@ settings-net-tls-wss = TLS（wss://）
 settings-net-not-yet-implemented-freedv-gui = 尚未实现——FreeDV 图形界面也使用普通的 ws://。
 settings-net-reporting = 报告
 settings-net-report-stations-i-decode = 报告我解码的电台
-settings-net-sends-rx-report-each-callsign = 对从 RADE 帧尾（End-of-Over）中恢复的每个呼号，发送一条 rx_report。
 settings-net-show-other-reporter-stations-spots = 将其他报告站显示为信号
 settings-net-adds-them-panadapter-overlay-world = 在 FREEDV 过滤器下，把它们加入全景图叠加、世界地图和 SPOTS 窗口。
 settings-net-set-your-callsign-grid-general-2 = ⚠ 请在“常规”选项卡中设置你的呼号和网格定位。两者缺一，连接就只能查看：你能看到其他电台，但自己不会出现在列表中。
@@ -2270,11 +2269,12 @@ topbar-recent-empty =
 topbar-mode = 模式
 topbar-recent-more = 另外 { $n } 个
 topbar-recent-less = 收起
-topbar-mode-tab-voice = 语音
+topbar-mode-tab-voice = 语音 / CW
 topbar-mode-tab-broadcast = 广播
 topbar-mode-tab-keyboard = 键盘
 topbar-mode-tab-weak = 弱信号
 topbar-mode-tab-utility = 业务
+topbar-mode-tab-all = 全部
 topbar-mode-legend-tx = 可发射
 topbar-mode-legend-rx = 仅接收
 topbar-digi-image = 图像
@@ -4518,21 +4518,28 @@ hfdl-dbfs = — dBFS
 ## RADE（src/app/panels/rade.rs）
 
 rade-rade = RADE
-rade-freedv-v1-digital-voice = FreeDV V1 数字话音
+rade-freedv-digital-voice = FreeDV RADEV2 数字话音
 rade-tx = ● 发射
 rade-mute-analog = 静音模拟信号
 rade-mute-demodulated-audio-so-only = 静音解调音频，使只能听到解码出的语音。在其他情况下，每当调制解调器没有可播放的内容时，原始信号都会被直接传出——正是这种嘶嘶声让你能在同步之前找到一次发射，因此调谐时请保持此项关闭。
 rade-sync = 同步
 rade-how-far-received-signal-sits = 接收到的信号与调制解调器所期望的位置相差多远。数值大的仍能解码——捕获环路会跟踪它们——但稍微移动表盘使其接近零，可获得最佳余量。
 rade-snr = 信噪比 —
+rade-stop-talking = 停止说话
+rade-talk-ptt = 说话（PTT）
+rade-open-close-rade-over-modem = 开始或结束一次 RADE 通话。调制解调器在第一帧发出之前需要约 40 ms 的语音，并在你停止时发送一个通话结束帧，因此发射会在按钮松开后再持续一小段时间。
+rade-freedv-v1-digital-voice = FreeDV V1 数字话音
+rade-rade-v1-occupies-roughly-1060 = RADE V1 占用通带中约 750–2200 Hz——上边带，或在 160、80 和 40 米上为下边带，RADE 在这些频段上保留了电话练习，sdroxide 会为你切换。将信号置于瀑布图上的阴影频带之内；调制解调器便会从那里找到它。
 rade-callsign-station-put-end-over =
     电台在其通话结束（End-of-Over）帧中放入的呼号——这是 RADE 通话中唯一发送它的时机。它也是报告给 FreeDV Reporter 的内容，因此你所收听到的电台会在 qso.freedv.org 上显示为由你收听到。
 
     信号消失后保持一分钟，并在你开始自己的通话时清除：它指的是当前频率上的电台，而不是接收机曾经听到过的所有电台。
-rade-stop-talking = 停止说话
-rade-talk-ptt = 说话（PTT）
-rade-open-close-rade-over-modem = 开始或结束一次 RADE 通话。调制解调器在第一帧发出之前需要约 120 ms 的语音，并在你停止时发送一个通话结束帧，因此发射会在按钮松开后再持续一小段时间。
-rade-rade-v1-occupies-roughly-1060 = RADE V1 占用通带中约 750–2200 Hz——上边带，或在 160、80 和 40 米上为下边带，RADE 在这些频段上保留了电话练习，sdroxide 会为你切换。将信号置于瀑布图上的阴影频带之内；调制解调器便会从那里找到它。
+rade-open-close-rade-over-modem-v1 = 开始或结束一次 RADE 通话。调制解调器在第一帧发出之前需要约 120 ms 的语音，并在你停止时发送一个通话结束帧，因此发射会在按钮松开后再持续一小段时间。
+rade-sideband-tip = RADE 使用的边带。切换时频率不变。V2 通常在所有波段使用上边带；V1 在 160、80 和 40 米使用下边带，其余波段使用上边带。此处的选择在离开该波段或更换版本之前有效。
+rade-version-tip = 接收和发射使用哪种 RADE 波形。两者不兼容：只能听到使用相同版本的电台。FreeDV 3.0 只发射 V2，FreeDV 2.x 发射 V1。发射时无法更改。
+rade-signal-too-high = ⚠ 信号过高
+rade-signal-too-low = ⚠ 信号过低
+rade-mistune-lsb-tip = 有 RADE 信号，但频率偏差过大，无法同步：调制解调器只能校正 ±31 Hz。在下边带，信号过高时调低频率，过低时调高频率。
 
 ## 框架（src/app/frame.rs）
 

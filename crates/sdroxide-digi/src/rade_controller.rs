@@ -1,4 +1,4 @@
-//! `RadeController` — FreeDV **RADE V1** digital voice.
+//! `RadeController` — FreeDV **RADE** digital voice, V2 or V1.
 //!
 //! Structurally this is the keyboard-modem controller with speech in place of
 //! text: transmit is a continuous over the operator opens and closes rather
@@ -38,8 +38,8 @@ const OUT_RATE: f64 = 48_000.0;
 const PRESENCE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How long a decoded callsign stays on the panel once the signal that carried
-/// it has gone. Long enough to read after the over it closed, short enough that
-/// a receiver left running does not go on naming a station that left the band.
+/// it has gone. Long enough to read after the over ends, short enough that a
+/// receiver left running does not go on naming a station that left the band.
 const DX_CALL_HOLD: std::time::Duration = std::time::Duration::from_secs(60);
 
 pub struct RadeController {
@@ -52,10 +52,6 @@ pub struct RadeController {
     version: RadeVersion,
     /// The demod tap rate, kept to start a new worker on a version change.
     tap_rate: f64,
-    /// V2 only: the station we are in sync with has named itself, so no
-    /// anonymous reception report may follow.
-    named: bool,
-    eoo_seen: u64,
 
     tx_active: bool,
     keyed: bool,
@@ -65,9 +61,13 @@ pub struct RadeController {
     /// Dial frequency at the last poll, so a decoded callsign can be reported
     /// at an absolute frequency.
     dial_hz: f64,
-    /// The last callsign decoded from a remote End-of-Over frame, shown until
-    /// our next over starts or [`DX_CALL_HOLD`] passes off sync.
+    /// The last callsign decoded from a remote station's text channel, shown
+    /// until our next over starts or [`DX_CALL_HOLD`] passes off sync.
     last_dx_call: Option<String>,
+    /// The callsign decoded since sync was last gained, which the paced
+    /// presence report then carries (FreeDV GUI's `syncedCallsign_`). Cleared
+    /// whenever sync drops, unlike `last_dx_call`, which is for the operator.
+    synced_call: Option<String>,
     /// When that callsign was decoded, so a station heard once and gone is not
     /// still named on the panel an hour later.
     dx_call_at: Option<SystemTime>,
@@ -90,13 +90,12 @@ impl RadeController {
             worker,
             version,
             tap_rate,
-            named: false,
-            eoo_seen: 0,
             tx_active: false,
             keyed: false,
             tx_done: false,
             dial_hz: 0.0,
             last_dx_call: None,
+            synced_call: None,
             dx_call_at: None,
             presence_at: None,
             last_status,
@@ -135,9 +134,8 @@ impl RadeController {
         self.tx_done = false;
         self.last_dx_call = None;
         self.dx_call_at = None;
+        self.synced_call = None;
         self.presence_at = None;
-        self.named = false;
-        self.eoo_seen = 0;
         self.status_dirty = true;
     }
 }
@@ -235,16 +233,17 @@ impl DigiEngine for RadeController {
             actions.push(DigiAction::KeyTx);
         }
 
-        // Callsigns the far end put in its End-of-Over frame. At most one per
-        // received over, so this is empty on nearly every poll.
+        // Callsigns the far end streams through its over. The worker passes on
+        // one per callsign per period of sync, a few seconds in, so this is
+        // empty on nearly every poll.
         let mut identified = false;
         if let Some(w) = self.worker.as_ref() {
             for t in w.poll_text() {
                 self.last_dx_call = Some(t.call.clone());
+                self.synced_call = Some(t.call.clone());
                 self.dx_call_at = Some(now);
                 self.status_dirty = true;
                 identified = true;
-                self.named = self.version == RadeVersion::V2;
                 actions.push(DigiAction::RadeCallsign {
                     call: t.call,
                     snr_db: t.snr_db,
@@ -254,43 +253,38 @@ impl DigiEngine for RadeController {
         }
 
         let rade = self.worker.as_ref().map(stats_of);
-        // In sync but not yet identified: report that we are hearing
-        // *something*, so the transmitting station can see it is being heard
-        // before either end knows the other's callsign. Paced, because a
-        // station in sync for a minute would otherwise send a report every
-        // poll. FreeDV GUI does the same, with an empty callsign.
+        // In sync: keep reporting that we hear the station, so it can see it
+        // is being heard — by name once it has identified itself this period
+        // of sync, and as *something* before, while neither end knows the
+        // other's callsign yet. Paced, because a station in sync for a minute
+        // would otherwise send a report every poll. FreeDV GUI does the same.
         if let Some(st) = rade {
-            // The end of that station's over, or of our hearing it.
-            if !st.sync || self.keyed || st.eoo_count != self.eoo_seen {
-                self.eoo_seen = st.eoo_count;
-                // A callsign decoded on this very pass belongs to what is
-                // being heard now.
-                self.named &= identified;
-            }
             if st.sync && !self.keyed {
                 let due = self
                     .presence_at
                     .is_none_or(|t| now.duration_since(t).unwrap_or_default() >= PRESENCE_INTERVAL);
-                // Never behind a callsign decoded on this same pass. The two
-                // are one report on the far end's line, and the empty one
-                // would land on top of the name and take it off again —
-                // FreeDV GUI sends the unidentified form only where it has no
-                // callsign to send, and so do we. The pacing still moves on,
-                // so the named report stands for this interval.
+                // Never right behind a callsign decoded on this same pass: the
+                // named report just went out, and the pacing moves on so it
+                // stands for this interval.
                 if identified {
                     self.presence_at = Some(now);
-                } else if due && !self.named {
+                } else if due {
                     self.presence_at = Some(now);
-                    actions.push(DigiAction::RadePresence { snr_db: st.snr_db });
+                    actions.push(DigiAction::RadePresence {
+                        snr_db: st.snr_db,
+                        call: self.synced_call.clone(),
+                    });
                 }
             } else {
-                // Out of sync, or our own over: nothing is being received.
+                // Out of sync, or our own over: nothing is being received, and
+                // whoever is heard next has to identify themselves again.
                 self.presence_at = None;
+                self.synced_call = None;
             }
-            // A callsign only ever arrives at the end of an over, so it long
-            // outlives the sync that carried it. Held for a while so it can be
-            // read, then let go: "heard" is about the station on frequency
-            // now, and an hour-old name is a worse answer than none.
+            // The callsign outlives the sync that carried it, so it can be
+            // read after the over ends, then is let go: "heard" is about the
+            // station on frequency now, and an hour-old name is a worse answer
+            // than none.
             if !st.sync
                 && self.last_dx_call.is_some()
                 && self
@@ -447,8 +441,9 @@ fn stats_of(w: &RadeWorker) -> RadeStatus {
         freq_offset_hz: s.freq_offset_hz,
         rx_level: s.rx_level,
         eoo_count: s.eoo_count,
-        dropped: s.dropped,
         mistune: s.mistune,
+        clock_offset_ppm: s.clock_offset_ppm,
+        dropped: s.dropped,
     }
 }
 
@@ -464,9 +459,6 @@ mod tests {
         LOCK.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Issue #614: microphone audio kept arriving through the end-of-over tail,
-    /// into a ring the worker no longer read. It opened the next over and grew
-    /// until it overflowed into the "samples dropped" warning.
     /// A version change replaces the modem while receiving, and waits while
     /// an over of ours is on the air.
     #[test]
@@ -479,7 +471,7 @@ mod tests {
         let with = |v| DigiConfig { rade_version: v, ..DigiConfig::default() };
 
         // Back and forth while receiving: each one must come up.
-        for v in [RadeVersion::V2, RadeVersion::V1, RadeVersion::V2, RadeVersion::V1] {
+        for v in [RadeVersion::V1, RadeVersion::V2, RadeVersion::V1] {
             c.set_config(with(v));
             assert_eq!(c.version, v);
             assert!(c.worker.is_some(), "no modem after switching to {v:?}");
@@ -504,6 +496,9 @@ mod tests {
         assert!(c.worker.is_some());
     }
 
+    /// Issue #614: microphone audio kept arriving through the end-of-over tail,
+    /// into a ring the worker no longer read. It opened the next over and grew
+    /// until it overflowed into the "samples dropped" warning.
     #[test]
     fn mic_audio_after_release_is_not_queued_for_the_next_over() {
         let _g = exclusive();

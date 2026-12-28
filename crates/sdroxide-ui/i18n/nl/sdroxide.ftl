@@ -675,7 +675,6 @@ settings-net-tls-wss = TLS (wss://)
 settings-net-not-yet-implemented-freedv-gui = Nog niet geïmplementeerd — de FreeDV-GUI gebruikt ook gewoon ws://.
 settings-net-reporting = Melden
 settings-net-report-stations-i-decode = Stations die ik decodeer melden
-settings-net-sends-rx-report-each-callsign = Stuurt een rx_report voor elke roepletter die uit een RADE End-of-Over-frame is gehaald.
 settings-net-show-other-reporter-stations-spots = Andere meldende stations als spots tonen
 settings-net-adds-them-panadapter-overlay-world = Voegt ze toe aan de panadapter-overlay, de wereldkaart en het venster SPOTS onder het filter FREEDV.
 settings-net-set-your-callsign-grid-general-2 = ⚠ Stel je roepletters en locatievak in op het tabblad Algemeen. Zonder beide is de verbinding alleen-kijken: je ziet andere stations maar verschijnt zelf niet.
@@ -2293,11 +2292,12 @@ topbar-recent-empty =
 topbar-mode = MODUS
 topbar-recent-more = { $n } MEER
 topbar-recent-less = MINDER
-topbar-mode-tab-voice = Spraak
+topbar-mode-tab-voice = Spraak / CW
 topbar-mode-tab-broadcast = Omroep
 topbar-mode-tab-keyboard = Toetsenbord
 topbar-mode-tab-weak = Zwakke signalen
 topbar-mode-tab-utility = Diensten
+topbar-mode-tab-all = Alle
 topbar-mode-legend-tx = zendt
 topbar-mode-legend-rx = alleen ontvangst
 topbar-digi-image = Beeld
@@ -4548,21 +4548,28 @@ hfdl-dbfs = — dBFS
 ## rade (src/app/panels/rade.rs)
 
 rade-rade = RADE
-rade-freedv-v1-digital-voice = FreeDV V1 digitale stem
+rade-freedv-digital-voice = FreeDV RADEV2 digitale stem
 rade-tx = ● TX
 rade-mute-analog = ANALOOG DEMPEN
 rade-mute-demodulated-audio-so-only = Het gedemoduleerde geluid dempen, zodat alleen gedecodeerde spraak te horen is. Het ruwe signaal wordt anders doorgelaten zodra de modem niets heeft om af te spelen — dat gesis is hoe je een zending vindt voordat die synchroniseert, dus laat dit uit tijdens het afstemmen.
 rade-sync = SYNC
 rade-how-far-received-signal-sits = Hoe ver het ontvangen signaal ligt van waar de modem het verwacht. Grote waarden decoderen nog steeds — de acquisitielus volgt ze — maar de dial een beetje bijstellen tot dit dichtbij nul komt, geeft de beste marge.
 rade-snr = SNR —
+rade-stop-talking = STOP MET PRATEN
+rade-talk-ptt = PRATEN (PTT)
+rade-open-close-rade-over-modem = Een RADE-zending openen of sluiten. De modem heeft ~40 ms spraak nodig voordat het eerste frame uitgaat, en stuurt een end-of-over-frame wanneer je stopt, dus de zending loopt een klein stukje door na de knop.
+rade-freedv-v1-digital-voice = FreeDV V1 digitale stem
+rade-rade-v1-occupies-roughly-1060 = RADE V1 beslaat ongeveer 750–2200 Hz van de doorlaatband — bovenste zijband, of onderste op 160, 80 en 40 m, waar RADE de spraakpraktijk houdt en sdroxide voor je schakelt. Zet het signaal binnen de gearceerde band op de waterval; de modem vindt het vanaf daar.
 rade-callsign-station-put-end-over =
     De roepletters die het station in zijn End-of-Over-frame zette — het enige moment in een RADE-zending waarop er een wordt verstuurd. Het is ook wat aan FreeDV Reporter gemeld wordt, dus een station dat je hoort, verschijnt op qso.freedv.org als gehoord door jou.
 
     Een minuut vastgehouden nadat het signaal weg is, en laten vallen wanneer je zelf een zending begint: het noemt het station op de frequentie, niet elk station dat de ontvanger ooit heeft gehoord.
-rade-stop-talking = STOP MET PRATEN
-rade-talk-ptt = PRATEN (PTT)
-rade-open-close-rade-over-modem = Een RADE-zending openen of sluiten. De modem heeft ~120 ms spraak nodig voordat het eerste frame uitgaat, en stuurt een end-of-over-frame wanneer je stopt, dus de zending loopt een klein stukje door na de knop.
-rade-rade-v1-occupies-roughly-1060 = RADE V1 beslaat ongeveer 750–2200 Hz van de doorlaatband — bovenste zijband, of onderste op 160, 80 en 40 m, waar RADE de spraakpraktijk houdt en sdroxide voor je schakelt. Zet het signaal binnen de gearceerde band op de waterval; de modem vindt het vanaf daar.
+rade-open-close-rade-over-modem-v1 = Een RADE-zending openen of sluiten. De modem heeft ~120 ms spraak nodig voordat het eerste frame uitgaat, en stuurt een end-of-over-frame wanneer je stopt, dus de zending loopt een klein stukje door na de knop.
+rade-sideband-tip = De zijband voor RADE. Omschakelen verplaatst de frequentie niet. V2 zit normaal overal op de bovenste zijband, V1 op de onderste op 160, 80 en 40 m en elders op de bovenste. Een keuze hier geldt tot je de band verlaat of van versie wisselt.
+rade-version-tip = Welke RADE-golfvorm wordt ontvangen en gezonden. De twee zijn niet compatibel: je hoort alleen stations met dezelfde versie. FreeDV 3.0 zendt alleen V2, FreeDV 2.x zendt V1. Tijdens het zenden kun je niet wisselen.
+rade-signal-too-high = ⚠ SIGNAAL TE HOOG
+rade-signal-too-low = ⚠ SIGNAAL TE LAAG
+rade-mistune-lsb-tip = Er is een RADE-signaal, maar te ver ernaast om te synchroniseren: het modem corrigeert maar ±31 Hz. Op de onderste zijband: stem lager af als het te hoog is en hoger als het te laag is.
 
 ## frame (src/app/frame.rs)
 

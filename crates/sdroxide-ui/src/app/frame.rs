@@ -261,6 +261,13 @@ impl eframe::App for SdroxideApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
+        // The channel plans follow the callsign, which arrives with the
+        // station and may change in the settings.
+        {
+            let live = self.digi_status.as_ref().map(|s| s.config.my_call.as_str());
+            let call = live.filter(|c| !c.is_empty()).unwrap_or(&self.digi_cfg_edit.my_call);
+            crate::widgets::channels::set_country(self.ui_settings.country, call);
+        }
         // The rate every animation in the tree paces itself to. Published here,
         // before anything draws, so a change in Settings → UI reaches the
         // needle and the waterfall on the same frame it reaches the scheduler.
@@ -382,9 +389,9 @@ impl eframe::App for SdroxideApp {
         }
 
         let mut cmds = Vec::new();
-        // An FDM-DUO's power buttons and the AMP panel need the radio's
-        // settings from the first frame, not from when Settings is opened.
-        self.load_radio_cfg_for_duo();
+        // The main TX meter needs the HPSDR detector calibration from the
+        // first frame, and the FDM-DUO presets / AMP panel need the same config.
+        self.load_radio_cfg();
         // A channel list chosen in the memories window: parsed here and sent
         // to the engine, which owns the list and the numbering in it.
         self.poll_chirp_import(&mut cmds);
@@ -828,10 +835,16 @@ impl eframe::App for SdroxideApp {
             let min_frac = curtain_min_fraction(usable, ui.spacing().interact_size.y);
             let now_t = ui.input(|i| i.time);
             // Entering a digital mode (or another one): the curtain rises over
-            // the panadapter, two thirds of the way, so that some waterfall
-            // stays in view.
+            // the panadapter, to where the operator left it in this mode, or
+            // two thirds of the way where they never moved it, so that some
+            // waterfall stays in view.
             if split && mode_changed {
-                self.view.digi_panel_fraction = CURTAIN_ENTRY_FRACTION;
+                self.view.digi_panel_fraction = self
+                    .view
+                    .digi_panel_by_mode
+                    .get(mode.label())
+                    .copied()
+                    .unwrap_or(CURTAIN_ENTRY_FRACTION);
                 self.curtain_rise_at = Some(now_t);
             }
             let mut frac = self.view.digi_panel_fraction.clamp(min_frac, 1.0);
@@ -915,6 +928,7 @@ impl eframe::App for SdroxideApp {
                     self.curtain_rise_at = None;
                     let d = hresp.drag_delta().y / usable.max(1.0);
                     self.view.digi_panel_fraction = (frac - d).clamp(min_frac, 1.0);
+                    self.note_curtain(mode);
                 }
                 // A double-click flips: all the way up, or back down to where
                 // it was.
@@ -926,6 +940,7 @@ impl eframe::App for SdroxideApp {
                         self.digi_curtain_prev = frac;
                         self.view.digi_panel_fraction = 1.0;
                     }
+                    self.note_curtain(mode);
                 }
                 hresp.on_hover_text(tr!("frame-curtain-handle-tip"));
             }
@@ -1009,6 +1024,7 @@ impl eframe::App for SdroxideApp {
             // takes the whole pane.
             let pan_out = self.panadapter_window_wanted();
             let panel_here = cw_mode && !self.panel_in_a_window(Mode::Cw);
+            let cw_fixed = self.digi_cfg_edit.cw_rx_off;
             let (wf_h, panel_h, show_wf, show_panel) = if !panel_here {
                 (ui.available_height(), 0.0, layers && !pan_out, false)
             } else if phone {
@@ -1032,7 +1048,11 @@ impl eframe::App for SdroxideApp {
                 // digital panels' floor is a few rows short of it on a small
                 // window. The waterfall pays, down to nothing if it must.
                 let usable = w + p;
-                let p = p.max(self.cw_panel_floor.min(usable));
+                let floor = self.cw_panel_floor.min(usable);
+                // With the decoder off there is no receive pane to give room
+                // to: the panel is as tall as its rows, and the waterfall has
+                // the rest.
+                let p = if cw_fixed && floor > 0.0 { floor } else { p.max(floor) };
                 (usable - p, p, true, true)
             };
             let width = ui.available_width();
@@ -1058,7 +1078,7 @@ impl eframe::App for SdroxideApp {
                         egui::vec2(width, 7.0),
                         Some(crate::theme::PANEL()),
                     );
-                    if hresp.dragged() {
+                    if hresp.dragged() && !cw_fixed {
                         let d = hresp.drag_delta().y / ui.available_height().max(1.0);
                         self.view.digi_panel_fraction =
                             (self.view.digi_panel_fraction - d).clamp(0.2, 0.82);
@@ -1597,6 +1617,13 @@ impl SdroxideApp {
             );
             paint_panadapter_clock(ui, ui.max_rect(), self.ui_settings.panadapter_clock);
         });
+    }
+
+    /// Remember where the operator put the panel in this mode.
+    fn note_curtain(&mut self, mode: Mode) {
+        self.view
+            .digi_panel_by_mode
+            .insert(mode.label().to_string(), self.view.digi_panel_fraction);
     }
 
     /// The mode's operating panel, drawn into `ui` — the **shared body** of the
@@ -2143,6 +2170,9 @@ impl SdroxideApp {
                 RadioEvent::Vdl2Status(st) => self.vdl2_status = Some(st),
                 RadioEvent::AisStatus(st) => self.ais_status = Some(st),
                 RadioEvent::Qo100Status(st) => self.qo100_status = Some(st),
+                RadioEvent::Qo100Spectrum(f) => {
+                    self.qo100_frame = Some((std::sync::Arc::new(f), ctx.input(|i| i.time)));
+                }
                 RadioEvent::HfdlStatus(st) => {
                     // Feed the map's plot table before the log scrolls anything
                     // out of its rolling window: the table keeps an aircraft
@@ -3157,6 +3187,46 @@ mod tests {
             }
         }
         assert!(over.is_empty(), "{over:#?}");
+    }
+
+    /// The curtain comes back to where the operator left it in the mode, and
+    /// two thirds up in one they never moved it in.
+    ///
+    /// Run it alone: `cargo test -p sdroxide-ui --lib the_curtain_comes_back -- --ignored`.
+    #[test]
+    #[ignore = "draws the whole app, which changes process-wide settings"]
+    fn the_curtain_comes_back_to_where_each_mode_had_it() {
+        use eframe::egui;
+        let ctx = egui::Context::default();
+        let mut app =
+            crate::app::SdroxideApp::new_tab(&ctx, None, None, Box::new(NullCtrl), 0, false);
+        app.ui_settings.layout = sdroxide_types::LayoutMode::Desktop;
+        app.view.digi_panel_by_mode.insert(Mode::Ft8.label().into(), 0.5);
+        let mut frame = eframe::Frame::_new_kittest();
+        let mut t = 0.0;
+        let fresh = super::CURTAIN_ENTRY_FRACTION;
+        for (mode, want) in
+            [(Mode::Ft8, 0.5), (Mode::Psk, fresh), (Mode::Usb, fresh), (Mode::Ft8, 0.5)]
+        {
+            app.state.rx[0].mode = mode;
+            for _ in 0..8 {
+                t += 0.1;
+                ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1290.0, 724.0),
+                        )),
+                        time: Some(t),
+                        predicted_dt: 0.1,
+                        ..Default::default()
+                    },
+                    |ui| eframe::App::ui(&mut app, ui, &mut frame),
+                )
+                .drop_without_applying_deltas();
+            }
+            assert_eq!(app.view.digi_panel_fraction, want, "in {}", mode.label());
+        }
     }
 
     /// The JS8 controls — the composer and both rows of chips — sit inside

@@ -123,7 +123,7 @@ or connects to a remote sdroxide server.
   map; click to tune and pre-fill a log entry.
 - **FreeDV Reporter** — report your station to
   [qso.freedv.org](https://qso.freedv.org/) and see who else is on FreeDV,
-  including RADE callsign exchange.
+  including the callsign exchange RADE carries.
 - **Callsign lookup and QSL upload** — QRZ/HamQTH name/QTH/grid auto-fill, and
   one-click (or automatic) upload to eQSL, QRZ Logbook, HamQTH, Club Log and
   World Radio League,
@@ -358,12 +358,13 @@ Regions 1 and 3 and amateur in Region 2).
 **Channel tiles.** The licence-free channel services are national law, so
 they follow the **Country** on the General tab
 ([6.1](#61-general-station-audio-and-remote-access)) rather than the region —
-by default the country the computer is set to. In **Germany**, the strip adds blocks for **CB 41–80** (26.565–26.955
+by default your callsign's country. In **Germany**, the strip adds blocks for **CB 41–80** (26.565–26.955
 MHz, beside the CEPT CB block of channels 1–40), **Freenet** (149.025–149.1125
 MHz) and **PMR446** (446.00625–446.19375 MHz), and wherever one of these is in
 view at a span of 2.5 MHz or less, a row of tiles just inside the strip marks
 every channel with its number: teal for voice, amber for the CB data channels
 6, 7, 24, 25, 52, 53, 76 and 77, a short hairline at each channel's centre.
+In **Austria** it marks the 40 CEPT CB channels and PMR446.
 Numbers thin out (every 2nd, 5th, 10th) as the channels narrow on screen;
 9 and 19 keep theirs down to every second. In a country without plans, or
 with **—** picked, nothing of this is drawn.
@@ -418,19 +419,21 @@ popup with three sections:
   [§3.1](#31-general-considerations).
 - **MODE:** every mode, sorted onto seven tabs, one tab showing at a time. The
   popup opens on the tab of the mode you are in; a tab you pick stays until the
-  mode changes.
+  mode changes. An eighth tab, **All**, shows every mode at once under the
+  other tabs' names; once picked it stays, across mode changes and restarts,
+  until you pick another tab. A phone has no room for it.
 
   | Tab | Modes |
   |---|---|
-  | **Voice** | LSB, USB, CW, AM, SAM, SAM-MRC, NFM, DSB, ISB, RADE |
-  | **Broadcast** | WFM, DRM, HD RADIO, SPEC |
+  | **Voice / CW** | LSB, USB, CW, AM, SAM, SAM-MRC, NFM, DSB, ISB, RADE |
+  | **Broadcast** | AM, SAM, SAM-MRC, WFM, DRM, HD RADIO, SPEC |
   | **Keyboard** | PSK, RTTY, RTTY-FM, OLIVIA, CONTESTIA, THOR, DOMINOEX, MFSK, MT63, FSQ, JTTY, HELL, ATCHAT |
   | **Weak signal** | FT8, FT4, FT2, JS8, WSPR, PI4, FST4, Q65, JT65, JT9, MSK144, FSK441 |
   | **Image** | SSTV, SSTV-FM, RIFP, RFPAINT |
   | **Data** | DIGU, DIGL, PACKET, PACKET-HF, APRS, MERCURY, DATA2G |
   | **Utility** | *Aviation* (ADS-B, VDL2, ACARS, HFDL), *Sea* (AIS, NAVTEX, WEFAX) and *Probes* (ISM, RADIOSONDES, SAT, WEATHER SATELLITES, QO-100), whose chips open their windows directly |
 
-  **SAM-MRC**, the chip behind **SAM** on the **Voice** tab, is SAM with
+  **SAM-MRC**, the chip behind **SAM** on the **Voice / CW** tab, is SAM with
   MRC on. MRC stands for maximal-ratio combining, a diversity
   combiner from the literature: Kahn (1954) weighted each receiving branch
   by its signal-to-noise ratio, and Brennan (1959) gave the method its
@@ -828,8 +831,10 @@ menu. Ordinary dragging and keyboard adjustment still work.
     VOICE again carries on where it stopped. When it cannot run — no usable
     GPU, a download that failed, or a GPU too slow to keep up (a quarter of
     its steps late over ten seconds) — the picker moves to **RNN** at the same
-    strength, which is what was running in its place, and a notice says why;
-    selecting VOICE again tries once more. A build without the `voili`
+    strength, which is what was running in its place, and a notice says why,
+    in the graphics driver's own words where it was the GPU; the log has the
+    whole message and which GPU was picked. Selecting VOICE again tries once
+    more. A build without the `voili`
     feature (the web client, for one) offers it but always falls back.
   - **SPEC** — a Rust port of **libspecbleach**'s adaptive denoiser. Spectral,
     but with a psychoacoustic model deciding where suppression would be audible,
@@ -2262,6 +2267,18 @@ showing you. The list shows what is stored beside the mode, so two memories on
 one dial read as the different channels they are. See
 [2.18 Repeater operation](#218-repeater-operation-duplex-and-tone).
 
+#### Ready-made HF memories
+
+**HF SET** fills an empty list for you: the usual frequencies on every HF
+amateur band from 160 m to 10 m, in a folder per band. (60 m is left out: what is
+allowed there differs from country to country.) Each band gets CW and SSB
+(the QRP centres of activity, the one spot the band plans name for either),
+FT8, FT4, JS8, WSPR, PSK, RTTY and SSTV where the mode has a frequency there.
+They follow your **IARU region** ([6.1](#61-general-station-audio-and-remote-access)),
+so check them against your own licence before you transmit. A frequency and mode
+already on the list is left as it is, and a second click only puts back what you
+have deleted.
+
 #### Importing and exporting a channel list
 
 **IMPORT** reads a channel list from a **CHIRP CSV** file (`.csv`) — the format
@@ -2685,6 +2702,10 @@ characters as well, or it will drop out between them however the text arrives.
 - **FW** — Farnsworth: send the characters at full speed and stretch only the
   gaps between them, so they are heard at the right rhythm but arrive slowly
   enough to write down. Choose the overall speed to stretch to, or Off.
+- **DECODE** — the decoder itself. Click it off if you read Morse by ear: the
+  receive window goes, the panel shrinks to its transmit rows, the waterfall gets
+  the space, and the decoder takes no processor time. Sending, the straight key's
+  read-back and the CW skimmer are not affected.
 - **LOCK** — decode at your own speed instead of reading the speed off the
   signal. Worth turning on for a signal too weak for the speed search to settle
   when you already know how fast the other station sends.
@@ -4013,9 +4034,12 @@ its beacon-sync step.
   tracker also reaches down toward the centre so it can follow the beacon there
   after the loop has corrected it.
 - **mini waterfall** — the slice of spectrum around the beacon, with the target
-  line and, once the decoder locks, the measured frequency marked. Purely a
-  picture: if the receiver is on another band the strip is blank but the plugin
-  keeps working. **Double-click** it to hand-mark the beacon for APPLY.
+  line and, once the decoder locks, the measured frequency marked. While **ON**
+  or **TELEMETRY** is lit it comes from the beacon's own receiver, so it stays
+  whatever the main panadapter is zoomed to, FT8's fixed view included, as long
+  as the beacon is inside the width the radio captures. With both off, and from
+  a remote client, it is cut out of the main panadapter's view. Purely a
+  picture: if the receiver is on another band the strip is blank. **Double-click** it to hand-mark the beacon for APPLY.
 - **TRACKER / SHAPE** — where the tracker puts the carrier, and how convincing
   the shape was (`null` depth, lobe `sym`metry, `snr`).
 - **DRIFT** — the LNB's measured drift rate, and its curvature as it warms.
@@ -4321,8 +4345,8 @@ after:
 
 | Tab | Group | Modes |
 |---|---|---|
-| **Voice** | | LSB, USB, CW, AM, SAM, NFM, DSB, ISB, RADE |
-| **Broadcast** | | WFM, DRM, HD RADIO, SPEC |
+| **Voice / CW** | | LSB, USB, CW, AM, SAM, NFM, DSB, ISB, RADE |
+| **Broadcast** | | AM, SAM, WFM, DRM, HD RADIO, SPEC |
 | **Keyboard** — conversation at typing speed | | PSK, RTTY, RTTY-FM, OLIVIA, CONTESTIA, THOR, DOMINOEX, MFSK, MT63, FSQ, JTTY, HELL, ATCHAT |
 | **Weak signal** — fixed messages in timed slots | | FT8, FT4, FT2, JS8, WSPR, PI4, FST4, Q65, JT65, JT9, MSK144, FSK441 |
 | **Image** | | SSTV, SSTV-FM, RIFP, RFPAINT |
@@ -4358,7 +4382,9 @@ transmit buttons (Call CQ, Stop TX) stay
 in view. Only once it is pulled below the height the panel needs does its
 bottom slide past the window's edge. Its header row always stays in view to pull it up
 again, and a double-click on the handle sends it all the way up or back to
-where it was. Click the lit mode chip again to leave it: the
+where it was. Each mode remembers where you left its panel, across restarts
+too: come back to FT8 and the waterfall is as tall as it was. In a mode where
+you never moved it, the panel rises two thirds of the way. Click the lit mode chip again to leave it: the
 curtain falls and the mode you were in before comes back.
 
 While in a digital mode the **BAND** row of the Band/Mode popup doubles as a
@@ -7128,6 +7154,14 @@ hertz off is fine too: the decoder follows the tones up to ±350 Hz away.
   nothing selected and nothing arriving it shows everything decoded, message or
   not, which is the honest view when a header has been missed.
 
+Too little room for a whole message? Drag the `— — —` handle on the panel's top
+edge up, or double-click it for the full height.
+
+**When a station fades out or the next one takes over**, the decoder looks for
+the tones and the character timing afresh by itself, so a message is picked up
+again after a gap and the next station's header is read from its first
+character. There is no need to change mode and back.
+
 **The time a message states** is shown beside its heading, where the body names
 one — `1200 UTC`, `0900Z`, `06:30 UTC`. It is read out of the text, not a field
 of the format: a gale warning states when it was issued, a station's time
@@ -7146,9 +7180,9 @@ over the next few hours instead of appearing four times half-copied.
 **The two numbers beside SYNC** are what the mode's error correction actually
 did. NAVTEX has no checksum: every character is sent twice, five character times
 apart, in an alphabet where exactly four of seven bits are marks — so a single
-bit error makes a code that cannot exist, and the repeat is what replaces it.
-*Repaired* counts the characters taken from the repeat and *lost* the ones where
-both copies were bad; a lost character stands in the text as `*`, marked rather
+bit error makes a code that cannot exist. Where the first copy is damaged, the
+two are weighed together bit by bit. *Repaired* counts the characters recovered
+that way and *lost* the ones neither copy could settle; a lost character stands in the text as `*`, marked rather
 than hidden, because half a gale warning has to look like half a gale warning.
 
 **REV** swaps the mark and space tones, for a signal received on the other
@@ -7521,7 +7555,7 @@ names come back as the room does (issue #408).
 | Drop from list after | 1800 s | Seconds with nothing heard at all before it leaves the list. Half an hour, so a ship is not dropped just before it says what it is called. |
 | Trail length | 10 min | How much history to draw behind each target — **in minutes, not in points**, because AIS reporting rates span two orders of magnitude and a fixed count would be eighty seconds of a ferry and two hours of an anchored tanker, drawn identically. Zero switches trails off. |
 | Speed vector | 6 min | How far ahead the vector reaches. Zero switches vectors off. |
-| Slot threshold | 8 dB | How far above the channel's learned noise floor a slot has to be before it is demodulated. |
+| Slot threshold | 8 dB | How far above the channel's learned noise floor a slot has to be before the slot receiver demodulates it. Weaker transmissions are not lost: a second, coherent receiver follows both channels all the time and reads ships several decibels below this. |
 | Track at most | 500 | The ceiling on the vessel table. The stations heard longest ago go first. |
 
 Everything here is saved to `ais.json` and restored at startup.
@@ -9177,12 +9211,14 @@ sees the band plan of the radio they are driving rather than of wherever they
 happen to be sitting. It takes effect immediately — no APPLY, no restart.
 
 **Country** — under the IARU region: whose licence-free channel plans the
-waterfall marks (see *Channel tiles* in [2.3](#23-tuning)). **Like this
-computer**, the default, takes the country from the operating system's (or
-the browser's) preferred locale and names the result — `de_DE` and `en-DE`
-both come to Germany. **—** draws none; **Germany** draws CB channels 1–80
-(BNetzA Vfg. 21/2021), Freenet (Vfg. 45/2025) and PMR446 (ECC Decision
-(15)05). It is this screen's setting, kept with the other `[ui]` choices.
+waterfall marks (see *Channel tiles* in [2.3](#23-tuning)). **By callsign**,
+the default, takes the country your callsign belongs to and names the result;
+a portable call counts for where it is, so `DL/OE7…` comes to Germany. With no
+callsign set it goes by the operating system's (or the browser's) preferred
+locale. Pick a country from the list to override it. **—** draws none;
+**Austria** draws the 40 CEPT CB channels and PMR446 (ECC Decision (15)05);
+**Germany** draws CB channels 1–80 (BNetzA Vfg. 21/2021), Freenet (Vfg.
+45/2025) and PMR446. It is this screen's setting, kept with the other `[ui]` choices.
 
 #### The band plan file
 
@@ -9429,6 +9465,19 @@ radio. Everything below the selector changes to match the choice:
   a walkie, a USB dongle rig. Its audio comes in on one sound card, transmit
   audio goes out on another, and the radio keys itself on VOX. See
   [6.2.21](#6221-usb-audio-radio-sound-card-only).
+- **Sound card receiver (direct sampling, VLF/LF)** — no radio at all: an
+  antenna (usually through a preamp) on the **line input** of a sound card,
+  sampled straight off the wire from 0 Hz to half the card's rate. Pick the
+  card, the **Channel** (left or right) and the **Sample rate** (48–384 kHz);
+  a 192 kHz card covers 0–96 kHz, which takes in the VLF time and navy
+  transmitters (DCF77 on 77.5 kHz, the 20–25 kHz MSK stations) and the bottom
+  of LF. **Decimation** /2 shows the whole 0…half-rate span at a fixed centre —
+  tune by clicking or typing a frequency inside it; /4 and /8 (offered from
+  192 kHz up) show a half or a quarter of it at finer resolution, and the span
+  follows the dial. A dial the card cannot hear (anything above half its
+  rate) is refused with a notice rather than shown over silence. Receive only.
+  The VLF/LF broadcast and time-signal transmitters appear as **BC** spots, and
+  the frequency axis reads in kHz whenever the view starts below 1 MHz.
 
 There is no auto-detect: you pick the interface, and an interface that cannot be
 opened falls back to a silent source rather than guessing at another one.
@@ -10205,10 +10254,12 @@ only.
   `Sound card (MCW)`; it overrides **Mode control** for those, because the
   sideband a digital mode needs is not a matter of taste.
 
-  SSTV and **RADE** are the two modes whose sideband follows the band — both are
-  phone emissions and keep phone practice, LSB on 160, 80 and 40 m and USB on
-  60 m, 30 m and above — so there `DIGI` means the rig's DATA position on *that*
-  sideband (LSB-D / DATA-LSB on the low bands, USB-D above them). **SSTV-FM** is
+  SSTV is the one mode whose sideband follows the band — a phone emission that
+  keeps phone practice, LSB on 160, 80 and 40 m and USB on 60 m, 30 m and
+  above — so there `DIGI` means the rig's DATA position on *that* sideband
+  (LSB-D / DATA-LSB on the low bands, USB-D above them). **RADE V1** does the
+  same; RADE V2 (FreeDV 3.0) is USB on every band, like the other digital modes,
+  unless you choose LSB on its panel. **SSTV-FM** is
   not part of this: it modulates an FM carrier, so the rig is put in FM (with the
   data input selected where the family has one) whatever this is set to.
 - **CW keying** — where CW you send comes from, `Rig keyer (CAT)` or
@@ -10879,6 +10930,41 @@ involved:
   Only a Hermes Lite 2 has a front-end gain sdroxide can command, so this is a
   Hermes Lite feature today; the loop itself knows nothing about the board and
   will follow any front end that grows one.
+- **Transmit power calibration** — on a Hermes-Lite 2, this section turns the
+  forward detector's raw reading into watts for the transmit meter. It is
+  intended for a measured detector path, including an external bridge: the
+  detector need not be linear, because the saved curve interpolates between
+  measured points. Other radio interfaces do not show this HL2-specific
+  calibration section.
+
+  Select **Start calibration** to open the wizard. First set TX output to zero,
+  key the transmitter and record the **zero-watt reference** — the detector is
+  only read while keyed. This captures the detector's actual no-RF baseline;
+  it is not assumed to be ADC count or voltage zero. Then transmit into a
+  suitable dummy load and, at each calibration level, enter the independently
+  measured RF output and record the live **Forward detector** reading. Use
+  either watts or dBm referenced to 50 ohms for the measured power. Keep the
+  points in increasing detector-reading order, with power staying level or
+  increasing. The wizard rejects invalid or out-of-order points and readings
+  above 125% of the selected full scale.
+
+  Choose the display **Full scale** to match the meter range you want to use.
+  The supported ranges are 10, 20, 50, 100, 200, 500 and 1000 W. At least three
+  points, including the zero reference, are required before **Write table**
+  becomes available. Writing the table saves the calibration to the radio
+  configuration. The table shown afterwards lists the raw forward-detector
+  readings and their corresponding watts. A detector reading below the
+  measured zero baseline is unavailable; readings above the last calibration
+  point hold at the greater of the last calibrated power and the selected full
+  scale rather than extrapolating a new wattage.
+
+- **Use logarithmic detectors for SWR** — tick this when the HL2's forward and
+  reverse bridge detectors have logarithmic outputs, such as AD8307 detector
+  voltages. Leave it off for the ordinary linear SWR bridge. This selects the
+  logarithmic-detector SWR calculation; it is separate from the forward
+  power-to-watts calibration above. The setting takes effect when you select
+  **Apply / reconnect**, because the radio must reconnect to use the new SWR
+  calculation.
 - **Filter board** — how the board's seven open-collector outputs are driven.
   On a Hermes Lite 2 these are the J16 header; every other openHPSDR board has
   them too, **Protocol 2 boards included** (Odyssey 2, ANAN-G2, Saturn — before
@@ -11665,7 +11751,7 @@ while you talk is how you check your own audio, your drive and your frequency.
 It works for anything else split across two bands too — a crossband repeater
 watch, or simply hearing the frequency you are about to unkey onto.
 
-Three things to know before you switch it on:
+Four things to know before you switch it on:
 
 - **An over asks the link for twice the sample rate.** 2.5 Msps is 10 MB/s each
   way, so 20 MB/s while you are keyed. Gigabit has room; 100BASE-TX and the USB
@@ -11675,6 +11761,11 @@ Three things to know before you switch it on:
 - **The panadapter still shows your transmission during an over**, not the
   receiver: the wideband display is fed the modulated I/Q as it goes out, which
   is the transmit monitor. It is the *audio* that keeps coming.
+- **The receive gain stands still while you are keyed.** Under an automatic
+  **AGC** mode the gain is held where the band had put it when the key went down
+  and given back when it comes up, so the transmitter's own leakage does not
+  make the receiver flutter. Should the leakage drive the converter to its limit,
+  the held gain steps down 6 dB at a time until it does not.
 - **A board in TDD cannot do it at all.** sdroxide asks the AD9361 which duplex
   it is configured for when you enable this and says so on connect if it is TDD; a
   stock Pluto boots in FDD, so this is only a concern on a board somebody has
@@ -11906,7 +11997,11 @@ unplug the receiver and plug it back in.
   From a rate wider than 2 Msps it goes to 2 Msps at the low IF and
   remembers the wide rate; the click back to **IF 0** returns to it. An
   RSPduo running both tuners is at the low IF anyway, and the chip shows
-  IF 1.62M greyed. Takes effect on **Apply / reconnect**.
+  IF 1.62M greyed. Takes effect on **Apply / reconnect**. The service hands
+  over a single tuner's samples 12 dB lower at the low IF; sdroxide allows for
+  that in the S-meter and aims the AGC 12 dB higher to make up for it. With
+  the AGC off, give the IF slider about 12 dB more gain than at IF 0. If you
+  had set the S-meter calibration to +12 dB for this, take it out again.
 - **SR chip** — the sample rate, on the RX box beside the IF chip, as SDRuno
   keeps SR on its main panel: **SR 2M**, **SR 8M** … Click for the next wider
   rate, right-click for the next narrower; either saves it and reopens the
@@ -14951,7 +15046,8 @@ tab itself is:
   one that both list with the same callsign and locator, within 1 kHz, appears
   once. Leave the field empty to use only the first server.
 - **Reporting → Report stations I decode** sends a reception report for each
-  callsign recovered from a received End-of-Over frame. **Show other reporter
+  callsign recovered from a received RADE station's text channel, and keeps
+  saying it is heard while it stays in sync. **Show other reporter
   stations as spots** adds them to the panadapter, world map and SPOTS window
   under the **FREEDV** filter.
 - The status lines underneath show exactly how you are being reported
@@ -15540,6 +15636,33 @@ copy; two radios sending to one port arrive interleaved.
 
 It sends only while the radio is in CW with the panel decoding; the skimmer's
 spots are not part of it.
+
+**I/Q for MAP65 and QMAP**, also on this page with its own switch, sends a
+96 kHz slice of the band to **MAP65** or **QMAP**, the wideband decoders EME
+(moonbounce) operators use to copy every JT65 and Q65 signal in it at once. It
+uses Linrad's network format (*timf2*), which both programs read directly, so no
+virtual sound card is needed.
+
+- **Send to** — `127.0.0.1` for this machine; a LAN address for another one.
+  Over a network, use a cable: the stream is about 6 Mbit/s, and a lost
+  packet is not sent again.
+- **Port** — 50004, the default of both programs. If yours is set to another
+  port, 50003 for example, enter that one here.
+- **Centre** — the middle of the window, in kHz, such as 144125. The window
+  then stays there wherever you tune; if the receiver's span does not cover it,
+  a message says so and sending pauses until it does. **follow dial** (0) places
+  the window around the dial and moves it only when the dial comes within
+  8 kHz of its edge.
+- **Level** — adjust until the decoder shows about 30 dB of receiver noise with
+  no signals.
+
+In MAP65 or QMAP, select **network** input and a 96 kHz sample rate. Both
+programs time signals by their own computer's clock, so keep that synchronised.
+
+It needs a radio that delivers I/Q. One that delivers only audio, such as a
+transceiver on a sound card, has nothing to send. A receiver running below
+96 kHz fills only the middle of the window. One polarisation is sent; MAP65's
+dual-polarisation (*xpol*) input is not supported.
 
 #### 6.8.4 Mode-S Beast output (ADS-B)
 
@@ -17608,26 +17731,33 @@ hidden only when none of them is. The settings on the FreeDV tab are likewise
 the station's, so applying them from any radio's window changes the one session
 rather than opening a second under the same callsign.
 
-**Callsign exchange.** RADE V1 carries a callsign in the frame at the end of each
-over. SDRoxide transmits the callsign from your digital-mode configuration there,
-so other FreeDV stations can identify you, and decodes the far end's, showing it
-as the DX call and reporting it. This uses the same over-the-air format as
-FreeDV GUI, so the two interoperate.
+**Callsign exchange.** RADE V2 streams a callsign alongside the speech, one bit
+per 40 ms modem frame, repeating every 4.5 s for as long as the station
+transmits (a compound call such as `VE3/KG6AOV/MM` takes two or more cycles —
+up to 32 characters). SDRoxide transmits the callsign from your digital-mode
+configuration there, so other FreeDV stations can identify you, and decodes the
+far end's a few seconds into its over, showing it as the DX call and reporting
+it. While the signal stays in sync the station is reported as heard every few
+seconds, by name once it has identified itself. This is the same over-the-air
+format as FreeDV GUI 3.0 (freedv-backend v2.0.0), so the two interoperate. Your
+`freq_change` reports also carry the sideband.
 
-**RADE V2 (experimental).** The **V1** and **V2** chips at the top of the RADE
-panel choose the waveform for both receive and transmit. V1 is the default; the
-choice is saved with the digital-mode configuration, and it cannot be changed
-while transmitting. The two are not compatible, and there is no automatic
-detection: you only hear stations on the version you have selected.
+RADE V1 carries the callsign only once, in the frame at the end of each over, and
+only 8 characters of it. It appears when the station stops talking.
 
-FreeDV is still developing V2, advises against using it on the air for now, and
-may change it in ways that are not backwards compatible, so this build works
-only with others made from a matching revision. In practice:
+**V1 and V2.** The **V1** and **V2** chips at the top of the RADE panel choose the
+waveform for both receive and transmit. V2 is the default; the choice is saved
+with the digital-mode configuration, and it cannot be changed while
+transmitting. The two are not compatible, and there is no automatic detection:
+you only hear stations on the version you have selected. FreeDV 3.0 has V2 only;
+V1 is for stations that still use FreeDV 2.x or an older SDRoxide.
+
+What is different on V2:
 
 - **Tune closely.** V2 syncs only within about 31 Hz. When it detects a signal
-  further off, the panel shows **SIGNAL TOO HIGH** or **SIGNAL TOO LOW** (of its
-  audio pitch: on upper sideband tune up when it is too high, on lower sideband
-  tune down).
+  further off, the panel shows arrows for the way to tune. On the lower sideband
+  it shows **SIGNAL TOO HIGH** or **SIGNAL TOO LOW** instead (of its audio pitch:
+  tune down when it is too high, up when it is too low).
 - **The callsign** is streamed alongside the speech and repeats every few
   seconds, so it appears while the station is still talking. It needs at least
   about 4.5 s of good signal. Only A–Z, 0–9 and `/` are sent, up to 32
@@ -17636,20 +17766,22 @@ only with others made from a matching revision. In practice:
   `RADEV2`. By default you are reported to FreeDV's server for V2 testing as well
   ([§6.6](#66-freedv-freedv-reporter)).
 
-**Sideband.** RADE normally takes its sideband from the band: lower on 160, 80
-and 40 m, upper elsewhere, 60 m included. The **LSB** and **USB** chips in the
-RADE panel override that, for stations that work the other one. The dial stays
+**Sideband.** V2 is normally on the upper sideband on every band, as in FreeDV
+3.0. V1 takes its sideband from the band: lower on 160, 80 and 40 m, upper
+elsewhere, 60 m included. The **LSB** and **USB** chips in the RADE panel override
+that, for stations that work the other one. The dial stays
 where it is, so a signal found on one sideband needs retuning on the other, by
 about 3 kHz. The waterfall view is mirrored about the dial, keeping your zoom, so
 that the passband stays in sight. Receive, transmit, the waterfall and the mode commanded
 to a CAT rig all follow. The choice lasts while you tune within the band and is
-dropped when you leave it; choosing the usual sideband drops it too. It cannot
-be changed while transmitting.
+dropped when you leave it or change between V1 and V2. It cannot be changed
+while transmitting.
 
 FreeDV Reporter carries the sideband with each frequency, though many stations
 do not send it. Yours is sent. Clicking a RADE station's marker or its row in
 the SPOTS window tunes to the frequency it reports, switches to RADE and takes
-its sideband, or the band's usual one if it sends none. It does not change between V1 and V2.
+its sideband, or the usual one if it sends none. It does not change between V1
+and V2.
 
 **Transmit filter.** The **TX FILTER** chip in the RADE panel narrows the
 audio you transmit to little more than the signal's carriers: flat from 650 to
@@ -18194,7 +18326,7 @@ and not the station's.
 | `winlink/` | directory | The Winlink mailbox: `inbox/`, `outbox/`, `sent/` and `archive/`, one `.b2f` file per message holding it exactly as it rides the wire ([§11](#11-winlink-radio-email)). The account settings live in `net.json`, password included, in plaintext. |
 | `tciserver.json` | JSON | Built-in TCI server: enabled, bind address, port, advertised device name, whether clients may transmit, and the client limit. Also the outbound TCI Client: whether it dials another TCI server (590Ctrl) and that server's `host:port`. The client sends and follows the VFO only. |
 | `rigctld.json` | JSON | Built-in Hamlib rigctld server: enabled, bind address, port, reported rig name, whether clients may transmit, and the client limit. |
-| `wsjtx.json` | JSON | WSJT-X UDP broadcast: enabled, destination host and port, and the name clients see. |
+| `wsjtx.json` | JSON | WSJT-X UDP broadcast: enabled, destination host and port, and the name clients see. Also the N1MM+, decoded-CW and MAP65 I/Q outputs. |
 | `scanner.json` | JSON | The scanner: memories or a range, the range and channel step, the level that counts as busy, the dwell, how it resumes, and which memories to skip. |
 | `renderer-fallback.txt` | text | Written only when a panic came from the graphics driver: the next start renders through OpenGL and says so. Delete it to go back to the default renderer ([14](#14-troubleshooting)). |
 | `skimmer.json` | JSON | Skimmers: which of CW / PSK / RTTY run, and each one's spot squelch in dB. Restored at startup; a narrowband (audio-mode) radio still forces them off without disturbing what you picked. |
@@ -18545,6 +18677,12 @@ re-enables transmit, and the trip is also shown on Settings → General. Check t
 antenna first — if the fault is still there the next transmission stops too.
 Turning the guard off clears a standing trip as well, which is the answer while
 you are tuning a manual ATU.
+
+**The CAT radio does something other than what was asked.**
+Start sdroxide from a terminal with `RUST_LOG=info,sdroxide_cat=trace`: every
+frame sent to the radio is printed as `CAT >` and every answer as `CAT <`, text
+for the families that speak text and hex for CI-V. That is the log to attach to
+a report.
 
 **The CAT radio does not change mode.**
 On the **Radio** tab, set **Mode control** to **CAT**. For the modes sdroxide
@@ -19695,7 +19833,7 @@ using. Bind them under **Speech** on the Controls tab:
 | SSTV-FM | The same picture on an FM carrier, the way slow-scan is sent on VHF and UHF. |
 | RIFP | Radio Image Framing Protocol (draft-dulaunoy-rifp-00): packetised images over continuous-phase FSK. Centred on the dial, ~25 kHz wide — 70 cm, 2 m/6 m all-modes, or 10 m FM. |
 | RFPAINT | RF Paint — transmit-only spectrum painting of text and images onto the waterfall. |
-| RADE | FreeDV RADE — digital voice, V1 or the experimental V2 (switched on the RADE panel, see [10.5](#105-freedv-reporter-qsofreedvorg)): a neural codec (Radio Autoencoder) over an OFDM waveform about 900 Hz wide, decoded speech in place of what the receiver hears. On a sideband, and which one follows the band the way phone does — LSB on 160, 80 and 40 m, USB on 60 m, 30 m and above. |
+| RADE | FreeDV RADE — digital voice, V2 or V1 (switched on the RADE panel, see [10.5](#105-freedv-reporter-qsofreedvorg)): a neural codec (Radio Autoencoder) over an OFDM waveform, decoded speech in place of what the receiver hears. V2 is about 900 Hz wide and on the upper sideband on every band, as FreeDV 3.0 sends it. The modem pulls in ±31 Hz of mistuning; further off, the panel shows which way to tune. V1 (FreeDV 2.x) is about 1500 Hz wide and follows the band the way phone does — LSB on 160, 80 and 40 m, USB above and on 60 m. The two do not interoperate. The band buttons tune to the calling frequency of the selected version: on 40 m 7.174 MHz USB for V2, 7.177 MHz LSB for V1. |
 | PACKET / PACKET-HF | AX.25 packet radio: 1200 baud Bell 202 or 9600 baud G3RUH on VHF/UHF FM, 300 baud AFSK on HF sideband. Carries Winlink sessions and offers the modem as a KISS TNC. See [11](#11-winlink-radio-email). |
 | MERCURY | **Experimental.** Rhizomatica's HF ARQ data modem (codec2 OFDM with an MFSK floor), 500 or 2300 Hz wide. Carries Winlink sessions and keyboard chat, and serves Pat, BPQ or VarAC on a TCP host port. See [3.27](#327-mercury-and-data2g). |
 | DATA2G | **Experimental.** An OFDM HF ARQ data modem with LDPC/polar codes and a learned speed shifter, 500, 1200 or 2300 Hz wide; beta, protocol 15. Driven like MERCURY. See [3.27](#327-mercury-and-data2g). |

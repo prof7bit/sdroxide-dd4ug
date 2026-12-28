@@ -50,7 +50,7 @@ use self::radio::{
     settings_icomnet_tab, settings_kiwisdr_tab, settings_lime_tab, settings_perseus_tab,
     settings_pluto_tab, settings_rtlsdr_tab, settings_rtltcp_tab, settings_rx888_tab,
     settings_sdrplay_tab, settings_smartsdr_tab, settings_soapy_devices, settings_soapy_tab,
-    settings_spyserver_tab, settings_tci_tab, settings_usb_audio_tab,
+    settings_soundcard_tab, settings_spyserver_tab, settings_tci_tab, settings_usb_audio_tab,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use self::remote::settings_remote_tab;
@@ -850,6 +850,8 @@ fn iface_opts(soapy_supported: bool) -> Vec<sdroxide_types::Backend> {
     // Nothing to install and nothing to enumerate free — the radio is the two
     // device names picked here.
     opts.push(sdroxide_types::Backend::UsbAudio);
+    // The sound card itself as the receiver — same device list, no radio.
+    opts.push(sdroxide_types::Backend::SoundCard);
     // Case-folded so HackRF lands under H beside HPSDR rather than after
     // it, which a byte-order sort would do.
     opts.sort_by_key(|b| b.label().to_ascii_lowercase());
@@ -870,6 +872,7 @@ fn free_device_probe(backend: sdroxide_types::Backend) -> Option<sdroxide_types:
     Some(match backend {
         B::Cat => P::RadioAudio,
         B::UsbAudio => P::RadioAudio,
+        B::SoundCard => P::RadioAudio,
         B::RtlSdr => P::RtlSdr,
         B::Rx888 => P::Rx888,
         B::AirspyHf => P::AirspyHf,
@@ -1801,8 +1804,6 @@ impl SdroxideApp {
                 self.set_map_relief(self.ui_settings.map_relief);
             }
             persist_ui_settings(&self.ui_settings);
-            // The channel plans follow on this frame, like the region below.
-            crate::widgets::channels::set_country(self.ui_settings.country);
         }
         if &speech_edit != self.speech.settings() {
             // Live too: rate and volume reach the running worker, and only a
@@ -2032,14 +2033,15 @@ impl SdroxideApp {
                         ui.label(tr!("settings-country"));
                         let fixed = |c: Country| match c {
                             Country::Germany => tr!("settings-country-germany"),
+                            Country::Austria => tr!("settings-country-austria"),
                             Country::Off | Country::System => tr!("settings-country-off"),
                         };
-                        // "Like this computer" names what it comes to, so the
+                        // "By callsign" names what it comes to, so the
                         // operator sees which plans that is without picking.
                         let name = |c: Country| match c {
                             Country::System => tr!(
                                 "settings-country-system",
-                                country = fixed(resolve(Country::System))
+                                country = fixed(resolve(Country::System, &io.digi_edit.my_call))
                             ),
                             c => fixed(c),
                         };
@@ -2510,14 +2512,21 @@ impl SdroxideApp {
                             io.can_probe,
                         );
                     }
-                    Backend::Hpsdr => settings_hpsdr_tab(
-                        ui,
-                        &self.hpsdr_devices,
-                        io.radio_edit,
-                        io.hpsdr_discover,
-                        io.can_probe,
-                        cmds,
-                    ),
+                    Backend::Hpsdr => {
+                        let detector_readings = self.meters.as_ref().and_then(|meters| {
+                            let tx = meters.tx.as_ref()?;
+                            Some((tx.fwd_detector?, tx.rev_detector?))
+                        });
+                        settings_hpsdr_tab(
+                            ui,
+                            &self.hpsdr_devices,
+                            io.radio_edit,
+                            io.hpsdr_discover,
+                            io.can_probe,
+                            detector_readings,
+                            cmds,
+                        )
+                    }
                     Backend::Cat => settings_cat_tab(
                         ui,
                         &self.serial_ports,
@@ -2537,6 +2546,13 @@ impl SdroxideApp {
                         self.radio_audio_devices
                             .as_ref()
                             .map(|(i, o)| (i.as_slice(), o.as_slice())),
+                        io.radio_edit,
+                        io.apply_iface,
+                        io.can_probe,
+                    ),
+                    Backend::SoundCard => settings_soundcard_tab(
+                        ui,
+                        self.radio_audio_devices.as_ref().map(|(i, _)| i.as_slice()),
                         io.radio_edit,
                         io.apply_iface,
                         io.can_probe,

@@ -1223,13 +1223,13 @@ impl IqSource for IcomNetSource {
         // so the rig's USB report matches what was commanded.
         let mode = match mode {
             Mode::Cw if matches!(self.cw_keying, CwKeying::Audio) => Mode::Usb,
-            // Analog SSTV's sideband follows the band, and RADE's does too, and
+            // Analog SSTV's sideband follows the band, and RADE's can be either, and
             // the engine leaves that to us (see `IqSource::resolves_band_sideband`)
             // because `mode_to_civ` is a table with no dial in it. DATA on both
             // sidebands: the picture — or the over — is modulated here and
             // arrives at the radio's data input, which is what these modes
             // already ask this family for on the bands where they ride USB.
-            m if m.sideband_follows_band()
+            m if (m.sideband_follows_band() || m.is_rade())
                 && self
                     .forced_lsb
                     .filter(|_| m.is_rade())

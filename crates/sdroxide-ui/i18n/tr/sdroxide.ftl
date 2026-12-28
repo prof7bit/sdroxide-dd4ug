@@ -680,7 +680,6 @@ settings-net-tls-wss = TLS (wss://)
 settings-net-not-yet-implemented-freedv-gui = Henüz uygulanmadı — FreeDV GUI de düz ws:// kullanır.
 settings-net-reporting = Bildirim
 settings-net-report-stations-i-decode = Çözdüğüm istasyonları bildir
-settings-net-sends-rx-report-each-callsign = Bir RADE Over Sonu çerçevesinden kurtarılan her çağrı işareti için bir rx_report gönderir.
 settings-net-show-other-reporter-stations-spots = Diğer bildirici istasyonları spot olarak göster
 settings-net-adds-them-panadapter-overlay-world = Bunları FREEDV filtresi altında panadaptör katmanına, dünya haritasına ve SPOTS penceresine ekler.
 settings-net-set-your-callsign-grid-general-2 = ⚠ Çağrı işaretinizi ve lokatörünüzü Genel sekmesinde ayarlayın. İkisi de olmadan bağlantı yalnızca görüntüleme içindir: diğer istasyonları görürsünüz ama kendiniz görünmezsiniz.
@@ -2292,11 +2291,12 @@ topbar-recent-empty =
 topbar-mode = MOD
 topbar-recent-more = { $n } DAHA
 topbar-recent-less = DAHA AZ
-topbar-mode-tab-voice = Ses
+topbar-mode-tab-voice = Ses / CW
 topbar-mode-tab-broadcast = Yayın
 topbar-mode-tab-keyboard = Klavye
 topbar-mode-tab-weak = Zayıf sinyal
 topbar-mode-tab-utility = Hizmetler
+topbar-mode-tab-all = Tümü
 topbar-mode-legend-tx = gönderir
 topbar-mode-legend-rx = yalnızca alım
 topbar-digi-image = Görüntü
@@ -4546,21 +4546,28 @@ hfdl-dbfs = — dBFS
 ## rade (src/app/panels/rade.rs)
 
 rade-rade = RADE
-rade-freedv-v1-digital-voice = FreeDV V1 dijital ses
+rade-freedv-digital-voice = FreeDV RADEV2 dijital ses
 rade-tx = ● TX
 rade-mute-analog = ANALOG'U SUSTUR
 rade-mute-demodulated-audio-so-only = Demodüle edilmiş sesi susturun; böylece yalnızca çözülmüş konuşma duyulur. Aksi halde modemin çalacak bir şeyi olmadığında ham sinyal geçirilir — o tıslama, bir yayını senkron olmadan önce bulmanın yoludur; bu yüzden ayarlarken bunu kapalı bırakın.
 rade-sync = SENKRON
 rade-how-far-received-signal-sits = Alınan sinyalin modemin beklediği yerden ne kadar uzakta durduğu. Büyük değerler yine çözülür — edinme döngüsü onları izler — ama bunu sıfıra yakın getirmek için skalayı biraz oynatmak en iyi payı verir.
 rade-snr = SNR —
+rade-stop-talking = KONUŞMAYI DURDUR
+rade-talk-ptt = KONUŞ (PTT)
+rade-open-close-rade-over-modem = Bir RADE yayını açın ya da kapatın. Modem, ilk çerçeve gitmeden önce yaklaşık 40 ms konuşmaya ihtiyaç duyar ve durduğunuzda bir over sonu çerçevesi gönderir; bu yüzden yayın, düğmenin biraz ötesinde sürer.
+rade-freedv-v1-digital-voice = FreeDV V1 dijital ses
+rade-rade-v1-occupies-roughly-1060 = RADE V1, geçiş bandının yaklaşık 750–2200 Hz'ini kaplar — üst yan bant, ya da RADE'in telefon pratiği yaptığı ve sdroxide'ın sizin için değiştirdiği 160, 80 ve 40 m'de alt yan bant. Sinyali şelaledeki gölgeli bandın içine koyun; modem onu oradan bulur.
 rade-callsign-station-put-end-over =
     İstasyonun Over Sonu çerçevesine koyduğu çağrı işareti — bir RADE yayınında bir tane gönderilen tek nokta. Ayrıca FreeDV Reporter'a bildirilen de budur; böylece duyduğunuz bir istasyon qso.freedv.org üzerinde sizin tarafınızdan duyulmuş olarak görünür.
 
     Sinyal gittikten sonra bir dakika tutulur ve kendi yayınınızı başlattığınızda düşer: alıcının şimdiye dek duyduğu her istasyonu değil, frekanstaki istasyonu adlandırır.
-rade-stop-talking = KONUŞMAYI DURDUR
-rade-talk-ptt = KONUŞ (PTT)
-rade-open-close-rade-over-modem = Bir RADE yayını açın ya da kapatın. Modem, ilk çerçeve gitmeden önce yaklaşık 120 ms konuşmaya ihtiyaç duyar ve durduğunuzda bir over sonu çerçevesi gönderir; bu yüzden yayın, düğmenin biraz ötesinde sürer.
-rade-rade-v1-occupies-roughly-1060 = RADE V1, geçiş bandının yaklaşık 750–2200 Hz'ini kaplar — üst yan bant, ya da RADE'in telefon pratiği yaptığı ve sdroxide'ın sizin için değiştirdiği 160, 80 ve 40 m'de alt yan bant. Sinyali şelaledeki gölgeli bandın içine koyun; modem onu oradan bulur.
+rade-open-close-rade-over-modem-v1 = Bir RADE yayını açın ya da kapatın. Modem, ilk çerçeve gitmeden önce yaklaşık 120 ms konuşmaya ihtiyaç duyar ve durduğunuzda bir over sonu çerçevesi gönderir; bu yüzden yayın, düğmenin biraz ötesinde sürer.
+rade-sideband-tip = RADE için yan bant. Değiştirmek frekansı kaydırmaz. V2 normalde her yerde üst yan banttadır; V1, 160, 80 ve 40 m'de alt, diğer bantlarda üst yan banttadır. Buradaki seçim, banttan ayrılana veya sürümü değiştirene kadar geçerlidir.
+rade-version-tip = Hangi RADE dalga biçiminin alınıp gönderileceği. İkisi uyumlu değildir: yalnızca aynı sürümü kullanan istasyonları duyarsınız. FreeDV 3.0 yalnızca V2, FreeDV 2.x ise V1 gönderir. Gönderim sırasında değiştirilemez.
+rade-signal-too-high = ⚠ SİNYAL ÇOK YÜKSEK
+rade-signal-too-low = ⚠ SİNYAL ÇOK ALÇAK
+rade-mistune-lsb-tip = Bir RADE sinyali var ama eşzamanlanamayacak kadar kaymış: modem yalnızca ±31 Hz düzeltir. Alt yan bantta, sinyal çok yüksekse frekansı düşürün, çok alçaksa yükseltin.
 
 ## frame (src/app/frame.rs)
 

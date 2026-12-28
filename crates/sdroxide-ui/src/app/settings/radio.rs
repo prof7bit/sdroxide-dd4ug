@@ -13,6 +13,18 @@ use crate::app::SdroxideApp;
 use crate::app::settings::{device_combo, enum_combo};
 use crate::chrome::StyledCombo;
 
+/// Temporary, staged state for the HPSDR detector calibration wizard. The
+/// points are not copied into radio.json until the operator selects Write Table.
+#[derive(Clone, Default)]
+struct HpsdrPowerCalibrationWizard {
+    active: bool,
+    points: Vec<sdroxide_types::PowerCalibrationPoint>,
+    power_entry: String,
+    use_dbm: bool,
+    full_scale_w: f32,
+    status: String,
+}
+
 /// Why a discovery or test control is greyed out.
 ///
 /// One wording rather than a dozen: every one of these buttons asks a question
@@ -764,6 +776,83 @@ pub(in crate::app) fn settings_usb_audio_tab(
     });
 }
 
+/// Sound card as a direct-sampling receiver: the input the antenna is wired
+/// to, which of its channels, and the rate (the receiver covers 0…rate/2).
+pub(in crate::app) fn settings_soundcard_tab(
+    ui: &mut egui::Ui,
+    inputs: Option<&[String]>,
+    radio_edit: &mut Option<sdroxide_types::RadioConfig>,
+    apply: &mut bool,
+    can_probe: bool,
+) {
+    use sdroxide_types::{SoundCardChannel, SoundCardConfig};
+    let Some(cfg) = radio_edit.as_mut() else {
+        ui.label(tr!("settings-radio-waiting-configuration-machine-radio-attached"));
+        return;
+    };
+    let ci = cfg.radio_audio_in.clone();
+    egui::Grid::new("soundcard-grid").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        // Only the device list needs the station to answer; channel, rate and
+        // decimation are plain settings and can be changed before it has.
+        ui.label(tr!("settings-soundcard-input"))
+            .on_hover_text(tr!("settings-soundcard-input-hover"));
+        match inputs {
+            Some(inputs) => probe_only(ui, can_probe, |ui| {
+                device_combo(ui, "sc-in", inputs, &ci, |n| cfg.radio_audio_in = n)
+            }),
+            None => {
+                ui.label(
+                    RichText::new(tr!("settings-radio-waiting-sound-cards-machine-radio")).weak(),
+                );
+            }
+        }
+        ui.end_row();
+        ui.label(tr!("settings-soundcard-channel"));
+        enum_combo(
+            ui,
+            "sc-ch",
+            &mut cfg.soundcard.channel,
+            &SoundCardChannel::ALL,
+            SoundCardChannel::tr,
+        );
+        ui.end_row();
+        ui.label(tr!("settings-soundcard-rate"))
+            .on_hover_text(tr!("settings-soundcard-rate-hover"));
+        enum_combo(ui, "sc-rate", &mut cfg.soundcard.rate_hz, &SoundCardConfig::RATES, |r| {
+            format!("{} kHz  (0–{} kHz)", r / 1000, r / 2000)
+        });
+        ui.end_row();
+        // Only the factors this rate allows: past /2 the span must stay at
+        // least one receiver channel wide.
+        let rate = cfg.soundcard.rate_hz;
+        cfg.soundcard.decim = cfg.soundcard.decim_for(rate);
+        let decims = SoundCardConfig::decims_for(rate);
+        ui.label(tr!("settings-soundcard-decim"))
+            .on_hover_text(tr!("settings-soundcard-decim-hover"));
+        enum_combo(ui, "sc-decim", &mut cfg.soundcard.decim, &decims, |d| {
+            let span = f64::from(rate / d) / 1000.0;
+            let span = format!("{span:.0}");
+            if d == 2 {
+                tr!("settings-soundcard-decim-fixed", span = span)
+            } else {
+                tr!("settings-soundcard-decim-tunable", decim = d, span = span)
+            }
+        });
+        ui.end_row();
+    });
+    ui.add_space(4.0);
+    ui.label(RichText::new(tr!("settings-soundcard-note")).weak());
+    ui.horizontal(|ui| {
+        if ui
+            .button(tr!("settings-radio-apply-reconnect"))
+            .on_hover_text(tr!("settings-radio-reopen-radio-these-sound-cards"))
+            .clicked()
+        {
+            *apply = true;
+        }
+    });
+}
+
 /// HPSDR interface: network device discovery / manual IP / sample rate (the
 /// interface itself is chosen by the selector in `settings_body`).
 pub(in crate::app) fn settings_hpsdr_tab(
@@ -772,6 +861,7 @@ pub(in crate::app) fn settings_hpsdr_tab(
     radio_edit: &mut Option<sdroxide_types::RadioConfig>,
     discover: &mut bool,
     can_probe: bool,
+    detector_readings: Option<(f32, f32)>,
     cmds: &mut Vec<Command>,
 ) {
     use sdroxide_types::HpsdrConfig;
@@ -779,6 +869,24 @@ pub(in crate::app) fn settings_hpsdr_tab(
         ui.label(tr!("settings-radio-waiting-configuration-machine-radio-attached"));
         return;
     };
+    let board_ip = cfg.hpsdr.manual_ip.as_deref().or(cfg.hpsdr.selected_ip.as_deref());
+    let board_is_hermes_lite = board_ip
+        .and_then(|ip| devices.iter().find(|device| device.ip == ip))
+        .is_some_and(|device| device.board.starts_with("Hermes-Lite"));
+    // Discovery is a transient settings-dialog result, not a reliable record
+    // of the board already configured and in use. Preserve access to an
+    // existing HL2 calibration when the device list is empty or stale.
+    let show_power_calibration = board_is_hermes_lite
+        || !cfg.hpsdr.power_meter.points.is_empty()
+        || cfg.hpsdr.logarithmic_swr;
+    let wizard_id = ui.make_persistent_id("hpsdr-power-calibration-wizard");
+    let mut wizard = ui
+        .ctx()
+        .data(|data| data.get_temp::<HpsdrPowerCalibrationWizard>(wizard_id))
+        .unwrap_or_default();
+    if wizard.full_scale_w == 0.0 {
+        wizard.full_scale_w = cfg.hpsdr.power_meter.full_scale_w;
+    }
     egui::Grid::new("hpsdr-grid").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
         ui.label(tr!("settings-radio-devices"));
         // The scan goes out on this machine's LAN; the radio is on the
@@ -980,6 +1088,21 @@ pub(in crate::app) fn settings_hpsdr_tab(
             });
         ui.end_row();
 
+        if board_is_hermes_lite {
+            ui.label(tr!("settings-radio-live-power-detector-readings"));
+            if let Some((fwd, rev)) = detector_readings {
+                ui.horizontal(|ui| {
+                    ui.monospace(format!("FWD {fwd:.0}"));
+                    ui.monospace(format!("REV {rev:.0}"));
+                });
+            } else {
+                ui.label(
+                    RichText::new(tr!("settings-radio-key-transmitter-to-obtain-readings")).weak(),
+                );
+            }
+            ui.end_row();
+        }
+
         ui.label(tr!("settings-radio-power-amplifier"));
         crate::chrome::checkbox(
             ui,
@@ -1064,6 +1187,242 @@ pub(in crate::app) fn settings_hpsdr_tab(
         });
         ui.end_row();
     });
+    // ── Forward-detector power calibration (Hermes-Lite 2, Protocol 1) ──
+    if show_power_calibration {
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(tr!("settings-radio-hl2-transmit-power-calibration"))
+                .size(14.0)
+                .strong()
+                .color(crate::theme::CYAN()),
+        );
+        ui.label(RichText::new(tr!("settings-radio-hl2-calibration-intro")).weak());
+        ui.checkbox(
+            &mut cfg.hpsdr.logarithmic_swr,
+            tr!("settings-radio-hl2-use-logarithmic-detectors"),
+        )
+        .on_hover_text(tr!("settings-radio-hl2-log-swr-help"));
+        ui.label(RichText::new(tr!("settings-radio-hl2-log-swr-apply-note")).weak());
+        ui.add_space(3.0);
+        if !wizard.active {
+            ui.horizontal(|ui| {
+                let points = &cfg.hpsdr.power_meter.points;
+                ui.label(format!(
+                    "{} — {} {} · {:.0} W {}",
+                    if points.is_empty() {
+                        tr!("settings-radio-hl2-not-calibrated")
+                    } else {
+                        tr!("settings-radio-hl2-calibration-stored")
+                    },
+                    points.len(),
+                    tr!("settings-radio-hl2-calibration-points"),
+                    cfg.hpsdr.power_meter.full_scale_w,
+                    tr!("settings-radio-hl2-full-scale-lower"),
+                ));
+                if ui.button(tr!("settings-radio-hl2-start-calibration")).clicked() {
+                    wizard.active = true;
+                    // The first point is a measured detector baseline at zero RF
+                    // output. It is not assumed to be ADC count zero: detectors such
+                    // as the AD8307 have a non-zero output at their noise floor.
+                    wizard.points.clear();
+                    wizard.power_entry.clear();
+                    wizard.use_dbm = true;
+                    wizard.full_scale_w = cfg.hpsdr.power_meter.full_scale_w;
+                    wizard.status = tr!("settings-radio-hl2-zero-reference-instructions");
+                }
+            });
+            if !cfg.hpsdr.power_meter.points.is_empty() {
+                egui::Grid::new("hpsdr-power-calibration-existing")
+                    .num_columns(2)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(tr!("settings-radio-hl2-forward-detector")).weak());
+                        ui.label(RichText::new(tr!("settings-radio-hl2-power-watts")).weak());
+                        ui.end_row();
+                        for point in &cfg.hpsdr.power_meter.points {
+                            ui.monospace(format!("{:.0}", point.reading));
+                            ui.monospace(format!("{:.3}", point.power_w));
+                            ui.end_row();
+                        }
+                    });
+            }
+        } else {
+            ui.label(tr!("settings-radio-hl2-wizard-procedure"));
+            if wizard.points.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.label(tr!("settings-radio-hl2-zero-watt-reference"));
+                    let fwd = detector_readings.map(|(fwd, _)| fwd);
+                    ui.label(match fwd {
+                        Some(v) => {
+                            format!("{}: {v:.0}", tr!("settings-radio-hl2-forward-detector"))
+                        }
+                        None => tr!("settings-radio-hl2-detector-unavailable-key-tx").to_string(),
+                    });
+                    if ui
+                        .add_enabled(
+                            fwd.is_some(),
+                            egui::Button::new(tr!("settings-radio-hl2-record-zero-reference")),
+                        )
+                        .clicked()
+                        && let Some(reading) = fwd
+                    {
+                        wizard
+                            .points
+                            .push(sdroxide_types::PowerCalibrationPoint { reading, power_w: 0.0 });
+                        wizard.status = format!(
+                            "{} {reading:.0}. {}",
+                            tr!("settings-radio-hl2-zero-reference-recorded"),
+                            tr!("settings-radio-hl2-zero-reference-next-step")
+                        );
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                ui.label(tr!("settings-radio-hl2-measured-power-unit"));
+                ComboBox::from_id_salt("hpsdr-power-cal-units")
+                    .selected_text(if wizard.use_dbm {
+                        tr!("settings-radio-hl2-dbm-50-ohm")
+                    } else {
+                        tr!("settings-radio-hl2-watts")
+                    })
+                    .show_styled(ui, |ui| {
+                        if ui
+                            .selectable_label(wizard.use_dbm, tr!("settings-radio-hl2-dbm-50-ohm"))
+                            .clicked()
+                        {
+                            wizard.use_dbm = true;
+                        }
+                        if ui
+                            .selectable_label(!wizard.use_dbm, tr!("settings-radio-hl2-watts"))
+                            .clicked()
+                        {
+                            wizard.use_dbm = false;
+                        }
+                    });
+                ui.label(tr!("settings-radio-hl2-full-scale"));
+                ComboBox::from_id_salt("hpsdr-power-cal-fullscale")
+                    .selected_text(format!("{:.0} W", wizard.full_scale_w))
+                    .show_styled(ui, |ui| {
+                        for scale in sdroxide_types::POWER_METER_FULL_SCALES_W {
+                            if ui
+                                .selectable_label(
+                                    wizard.full_scale_w == scale,
+                                    format!("{scale:.0} W"),
+                                )
+                                .clicked()
+                            {
+                                wizard.full_scale_w = scale;
+                            }
+                        }
+                    });
+            });
+            ui.horizontal(|ui| {
+                ui.label(if wizard.use_dbm {
+                    tr!("settings-radio-hl2-tinysa-power-dbm")
+                } else {
+                    tr!("settings-radio-hl2-measured-power-watts")
+                });
+                ui.add(
+                    egui::TextEdit::singleline(&mut wizard.power_entry)
+                        .desired_width(100.0)
+                        .hint_text(if wizard.use_dbm {
+                            tr!("settings-radio-hl2-dbm-placeholder")
+                        } else {
+                            tr!("settings-radio-hl2-watts-placeholder")
+                        }),
+                );
+                let fwd = detector_readings.map(|(fwd, _)| fwd);
+                ui.label(match fwd {
+                    Some(v) => format!("{}: {v:.0}", tr!("settings-radio-hl2-forward-detector")),
+                    None => tr!("settings-radio-hl2-detector-unavailable-key-tx").to_string(),
+                });
+                if ui
+                    .add_enabled(fwd.is_some(), egui::Button::new(tr!("settings-radio-hl2-record")))
+                    .clicked()
+                {
+                    match (wizard.power_entry.trim().parse::<f32>(), fwd) {
+                        (Ok(value), Some(reading)) if value.is_finite() => {
+                            let power_w = if wizard.use_dbm {
+                                10.0_f32.powf((value - 30.0) / 10.0)
+                            } else {
+                                value
+                            };
+                            let previous = wizard.points.last().copied();
+                            if wizard.points.first().is_none_or(|p| p.power_w != 0.0) {
+                                wizard.status = tr!("settings-radio-hl2-record-zero-first");
+                            } else if !power_w.is_finite() || power_w <= 0.0 {
+                                wizard.status = tr!("settings-radio-hl2-positive-finite-power");
+                            } else if previous
+                                .is_some_and(|p| reading <= p.reading || power_w < p.power_w)
+                            {
+                                wizard.status = tr!("settings-radio-hl2-point-must-increase");
+                            } else if power_w > wizard.full_scale_w * 1.25 {
+                                wizard.status = tr!("settings-radio-hl2-over-125-percent");
+                            } else {
+                                wizard.points.push(sdroxide_types::PowerCalibrationPoint {
+                                    reading,
+                                    power_w,
+                                });
+                                wizard.power_entry.clear();
+                                wizard.status = format!(
+                                    "{} {}. {}",
+                                    tr!("settings-radio-hl2-recorded-point"),
+                                    wizard.points.len(),
+                                    tr!("settings-radio-hl2-next-point")
+                                );
+                            }
+                        }
+                        (Ok(_), _) => wizard.status = tr!("settings-radio-hl2-power-finite"),
+                        (Err(_), _) => wizard.status = tr!("settings-radio-hl2-enter-power-first"),
+                    }
+                }
+            });
+            egui::Grid::new("hpsdr-power-calibration-staged").num_columns(2).striped(true).show(
+                ui,
+                |ui| {
+                    ui.label(RichText::new(tr!("settings-radio-hl2-forward-detector")).weak());
+                    ui.label(RichText::new(tr!("settings-radio-hl2-power-watts")).weak());
+                    ui.end_row();
+                    for point in &wizard.points {
+                        ui.monospace(format!("{:.0}", point.reading));
+                        ui.monospace(format!("{:.4}", point.power_w));
+                        ui.end_row();
+                    }
+                },
+            );
+            ui.horizontal(|ui| {
+                if ui.button(tr!("settings-radio-hl2-cancel")).clicked() {
+                    wizard.active = false;
+                    wizard.points.clear();
+                    wizard.status.clear();
+                }
+                let calibration = sdroxide_types::PowerMeterCalibration {
+                    full_scale_w: wizard.full_scale_w,
+                    points: wizard.points.clone(),
+                };
+                let valid = wizard.points.len() >= 3 && calibration.validate().is_ok();
+                if ui
+                    .add_enabled(valid, egui::Button::new(tr!("settings-radio-hl2-write-table")))
+                    .clicked()
+                {
+                    cfg.hpsdr.power_meter = calibration;
+                    cmds.push(Command::SetRadioConfig {
+                        cfg: Box::new(cfg.clone()),
+                        reopen: false,
+                    });
+                    wizard.active = false;
+                    wizard.status = tr!("settings-radio-hl2-calibration-written");
+                }
+            });
+            if !wizard.status.is_empty() {
+                ui.add(egui::Label::new(RichText::new(&wizard.status).weak()).wrap());
+            }
+        }
+        ui.ctx().data_mut(|data| data.insert_temp(wizard_id, wizard));
+    }
+
     hpsdr_oc_table(ui, cfg);
     ui.add_space(6.0);
     ui.label(RichText::new(tr!("settings-radio-manual-ip-overrides-discovery-press")).weak());

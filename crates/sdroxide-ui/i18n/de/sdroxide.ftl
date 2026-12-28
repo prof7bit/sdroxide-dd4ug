@@ -517,9 +517,10 @@ settings-region-note = Wo die Station steht. Legt jeden Bandplan fest: die Bandg
     }. Wirkt sofort und gilt für jedes Funkgerät an dieser Station.
 settings-country = Land
 settings-country-off = — (keine Kanalraster)
-settings-country-system = Wie dieser Rechner: { $country }
+settings-country-system = Nach Rufzeichen: { $country }
+settings-country-austria = Österreich
 settings-country-germany = Deutschland
-settings-country-note = Welche Jedermannfunk-Kanäle der Wasserfall zeigt; das regelt das Land, nicht die IARU-Region. Deutschland: CB-Kanäle 1–80 (41–80 nur FM, Datenkanäle bernsteinfarben), Freenet 149,025–149,1125 MHz und PMR446 446,00625–446,19375 MHz, je als Block im Bandplan-Streifen und als Kanal-Kacheln darüber. Gilt für diesen Bildschirm; die Vorgabe folgt dem Land, auf das der Rechner eingestellt ist.
+settings-country-note = Welche Jedermannfunk-Kanäle der Wasserfall zeigt; das regelt das Land, nicht die IARU-Region. Deutschland: CB-Kanäle 1–80 (41–80 nur FM, Datenkanäle bernsteinfarben), Freenet 149,025–149,1125 MHz und PMR446 446,00625–446,19375 MHz, je als Block im Bandplan-Streifen und als Kanal-Kacheln darüber. Österreich: die 40 CEPT-CB-Kanäle und PMR446. Gilt für diesen Bildschirm; die Vorgabe folgt dem Rufzeichen, ohne Rufzeichen dem Land, auf das der Rechner eingestellt ist.
 settings-rx-grid-reported = Empfänge über dieses Funkgerät werden von { $grid } aus gemeldet, nicht von Ihrem eigenen Locator.
 settings-rx-grid-invalid = { $grid } ist kein Maidenhead-Locator, daher wird nichts gemeldet, was dieses Funkgerät hört. Vier oder sechs Zeichen: zwei Buchstaben, zwei Ziffern und optional zwei weitere Buchstaben.
 settings-bypassed = überbrückt
@@ -706,7 +707,6 @@ settings-net-tls-wss = TLS (wss://)
 settings-net-not-yet-implemented-freedv-gui = Noch nicht umgesetzt — die FreeDV-GUI nutzt ebenfalls einfaches ws://.
 settings-net-reporting = Meldung
 settings-net-report-stations-i-decode = Stationen melden, die ich dekodiere
-settings-net-sends-rx-report-each-callsign = Sendet einen rx_report für jedes Rufzeichen, das aus einem RADE-End-of-Over-Rahmen gewonnen wurde.
 settings-net-show-other-reporter-stations-spots = Andere Melderstationen als Spots anzeigen
 settings-net-adds-them-panadapter-overlay-world = Fügt sie der Überlagerung im Panorama, der Weltkarte und dem Fenster SPOTS unter dem Filter FREEDV hinzu.
 settings-net-set-your-callsign-grid-general-2 = ⚠ Stellen Sie Ihr Rufzeichen und Ihren Locator im Reiter Allgemein ein. Ohne beides ist die Verbindung nur zum Ansehen: Sie sehen andere Stationen, erscheinen selbst aber nicht.
@@ -925,6 +925,14 @@ settings-servers-decoded-cw-over-udp = Dekodiertes CW über UDP
 settings-servers-cw-panel-s-copy-plain = Die Mitschrift des CW-Panels als Klartext, ein UDP-Datagramm pro Stück, sobald es feststeht — für einen Stationscontroller, das CW-Fenster eines Loggers oder ein Skript. Kein Protokoll: Ein Empfänger hängt einfach an, was ankommt (probieren Sie nc -ul 9999). Nur festgelegter Text wird gesendet, nie der Schwanz, den der Decoder noch überarbeitet. Jedes Funkgerät hat seinen eigenen Schalter.
 settings-servers-t-127-0-0-1-reaches-3 = 127.0.0.1 erreicht Programme auf diesem Rechner; eine LAN-Adresse oder die Broadcast-Adresse dieses Subnetzes erreicht andere.
 settings-servers-t-9999-default = Standardmäßig 9999
+settings-servers-map65 = I/Q für MAP65 und QMAP
+settings-servers-map65-about = Ein 96 kHz breiter Ausschnitt des Bandes als I/Q, für die breitbandigen JT65- und Q65-Decoder, die für EME verwendet werden. Wählen Sie in MAP65 oder QMAP den Netzwerkeingang mit 96 kHz und denselben Port. Setzt einen Empfänger voraus, der I/Q liefert. Jedes Funkgerät hat seinen eigenen Schalter.
+settings-servers-map65-port-tip = 50004 ist die Voreinstellung von MAP65 und QMAP. Der Port muss mit dem UDP-Port in deren Einstellungen übereinstimmen.
+settings-servers-map65-center = Mitte
+settings-servers-map65-center-dial = folgt der Frequenz
+settings-servers-map65-center-tip = Die Mitte des 96-kHz-Fensters, zum Beispiel 144125 kHz. Bei 0 folgt das Fenster der eingestellten Frequenz und wandert erst, wenn diese sich seinem Rand nähert.
+settings-servers-map65-level = Pegel
+settings-servers-map65-level-tip = So einstellen, dass MAP65 oder QMAP ohne Signale etwa 30 dB Empfängerrauschen anzeigt.
 settings-servers-apply = {" "}ÜBERNEHMEN{" "}
 settings-servers-persist-re-open-broadcast-sockets = Speichern und die Broadcast-Sockets (erneut) öffnen
 settings-servers-hamlib-rigctld-server = Hamlib-rigctld-Server
@@ -2390,11 +2398,12 @@ topbar-recent-empty =
 topbar-mode = BETRIEBSART
 topbar-recent-more = { $n } MEHR
 topbar-recent-less = WENIGER
-topbar-mode-tab-voice = Sprache
+topbar-mode-tab-voice = Sprache / CW
 topbar-mode-tab-broadcast = Rundfunk
 topbar-mode-tab-keyboard = Tastatur
 topbar-mode-tab-weak = Schwachsignal
 topbar-mode-tab-utility = Dienste
+topbar-mode-tab-all = Alle
 topbar-mode-legend-tx = sendet
 topbar-mode-legend-rx = nur Empfang
 topbar-digi-image = Bild
@@ -3307,6 +3316,8 @@ windows-read-channel-list-chirp-csv =
 
     Jeder Kanal bringt seine Frequenz, Betriebsart, seinen Relais-Versatz und seinen CTCSS- oder DCS-Ton mit. Kanäle, die schon auf dieser Liste stehen — gleiche Frequenz, gleiche Betriebsart —, werden übersprungen, daher fügt ein erneutes Importieren eines aktualisierten Verzeichnisses hinzu, was neu ist, statt zu verdoppeln, was es nicht ist.
 windows-chirp-csv = CHIRP-CSV
+windows-standard-memories = KW-SATZ
+windows-standard-memories-tip = Die üblichen KW-Amateurfunkfrequenzen hinzufügen: CW, SSB, FT8, FT4, JS8, WSPR, PSK, RTTY und SSTV, ein Ordner je Band, passend zur IARU-Region. Was schon in der Liste steht, bleibt unverändert.
 windows-export = EXPORTIEREN
 windows-write-list-out-chirp-csv = Diese Liste als CHIRP-CSV-Datei schreiben, zum Laden in ein Handfunkgerät oder als Sicherung.
 windows-clear = LEEREN
@@ -3767,6 +3778,8 @@ cw-cw-messages = CW-NACHRICHTEN
 cw-clear-rx = {" "}EMPFANG LEEREN{" "}
 cw-empty-receive-window-straight-key = Das Empfangsfenster und die Rückmeldung der Handtaste leeren. Nichts, was auf Sendung ist, hört auf.
 cw-lock = SPERREN
+cw-decoder-chip = DECODER
+cw-decoder-chip-tip = Das Morsesignal am Cursor mitlesen. Aus: kein Empfangsfenster, und der Decoder braucht keine Rechenzeit. Senden und der CW-Skimmer laufen unverändert weiter.
 cw-decode-speed-set-here-instead = Mit der hier eingestellten Geschwindigkeit dekodieren statt sie aus dem Signal abzulesen. Hilft bei einem Signal, das für die Geschwindigkeitssuche zu schwach ist, um sich festzulegen.
 cw-farnsworth-send-characters-full-speed = Farnsworth: die Zeichen mit voller Geschwindigkeit senden und nur die Pausen dazwischen dehnen, damit sie im richtigen Rhythmus gehört werden, aber langsam genug ankommen, um sie mitzuschreiben.
 cw-off-normal-spacing = Aus — normaler Abstand
@@ -4967,31 +4980,40 @@ hfdl-dbfs = — dBFS
 ## rade (src/app/panels/rade.rs)
 
 rade-rade = RADE
-rade-freedv-v1-digital-voice = FreeDV V1 digitale Sprache
+rade-freedv-digital-voice = FreeDV RADEV2 digitale Sprache
 rade-tx = ● TX
 rade-mute-analog = ANALOG STUMM
 rade-mute-demodulated-audio-so-only = Das demodulierte Audio stummschalten, sodass nur dekodierte Sprache zu hören ist. Sonst wird das rohe Signal durchgereicht, wann immer das Modem nichts zu spielen hat — dieses Rauschen ist, wie man eine Aussendung findet, bevor sie synchronisiert; daher beim Abstimmen ausgeschaltet lassen.
 rade-sync = SYNC
 rade-how-far-received-signal-sits = Wie weit das empfangene Signal von dort liegt, wo das Modem es erwartet. Große Werte dekodieren trotzdem — die Akquisitionsschleife folgt ihnen —, aber die Skala so nachzustellen, dass dies nahe null kommt, gibt die beste Reserve.
 rade-snr = SNR —
+rade-stop-talking = SPRECHEN STOPPEN
+rade-talk-ptt = SPRECHEN (PTT)
+rade-open-close-rade-over-modem = Eine RADE-Aussendung öffnen oder schließen. Das Modem braucht etwa 40 ms Sprache, bevor der erste Rahmen hinausgeht, und sendet beim Aufhören einen End-of-Over-Rahmen, daher läuft das Senden ein wenig über den Knopf hinaus.
+rade-tx-filter = TX-FILTER
+rade-tx-filter-tip = Begrenzt das Sende-Audio auf wenig mehr als die Träger des Signals: 650–2300 Hz bei V1, 950–2000 Hz bei V2. Weniger Störungen neben deinem Signal. Ausgeschaltet geht das Audio so hinaus, wie der Codec es erzeugt.
+rade-freedv-v1-digital-voice = FreeDV V1 digitale Sprache
+rade-rade-v1-occupies-roughly-1060 = RADE V1 belegt etwa 750–2200 Hz des Durchlassbereichs — oberes Seitenband, oder unteres auf 160, 80 und 40 m, wo RADE die Sprechübung behält und sdroxide für Sie umschaltet. Das Signal in das schattierte Band auf dem Wasserfall legen; das Modem findet es von dort aus.
 rade-callsign-station-put-end-over =
     Das Rufzeichen, das die Station in ihren End-of-Over-Rahmen gelegt hat — die einzige Stelle in einer RADE-Aussendung, an der eines gesendet wird. Es ist außerdem das, was an FreeDV Reporter gemeldet wird, daher erscheint eine Station, die Sie hören, auf qso.freedv.org als von Ihnen gehört.
 
     Eine Minute lang gehalten, nachdem das Signal weg ist, und verworfen, wenn Sie eine eigene Aussendung beginnen: Es nennt die Station auf der Frequenz, nicht jede Station, die der Empfänger je gehört hat.
-rade-stop-talking = SPRECHEN STOPPEN
-rade-talk-ptt = SPRECHEN (PTT)
-rade-open-close-rade-over-modem = Eine RADE-Aussendung öffnen oder schließen. Das Modem braucht etwa 120 ms Sprache, bevor der erste Rahmen hinausgeht, und sendet beim Aufhören einen End-of-Over-Rahmen, daher läuft das Senden ein wenig über den Knopf hinaus.
-rade-rade-v1-occupies-roughly-1060 = RADE V1 belegt etwa 750–2200 Hz des Durchlassbereichs — oberes Seitenband, oder unteres auf 160, 80 und 40 m, wo RADE die Sprechübung behält und sdroxide für Sie umschaltet. Das Signal in das schattierte Band auf dem Wasserfall legen; das Modem findet es von dort aus.
-rade-freedv-v2-digital-voice = FreeDV V2 digitale Sprache (experimentell)
-rade-tx-filter = TX-FILTER
-rade-tx-filter-tip = Begrenzt das Sende-Audio auf wenig mehr als die Träger des Signals: 650–2300 Hz bei V1, 950–2000 Hz bei V2. Weniger Störungen neben deinem Signal. Ausgeschaltet geht das Audio so hinaus, wie der Codec es erzeugt.
-rade-sideband-tip = Das Seitenband für RADE. Die Frequenz bleibt beim Umschalten stehen. Normalerweise folgt das Seitenband dem Band: unteres auf 160, 80 und 40 m, sonst oberes. Eine Wahl hier gilt, bis du das Band verlässt.
-rade-version-tip = Welche RADE-Wellenform empfangen und gesendet wird. Die beiden sind nicht kompatibel: Zu hören sind nur Stationen mit derselben Version. V2 ist experimentell. Beim Senden lässt sich nicht umschalten.
+rade-open-close-rade-over-modem-v1 = Eine RADE-Aussendung öffnen oder schließen. Das Modem braucht etwa 120 ms Sprache, bevor der erste Rahmen hinausgeht, und sendet beim Aufhören einen End-of-Over-Rahmen, daher läuft das Senden ein wenig über den Knopf hinaus.
+rade-sideband-tip = Das Seitenband für RADE. Die Frequenz bleibt beim Umschalten stehen. V2 ist normalerweise überall im oberen Seitenband, V1 auf 160, 80 und 40 m im unteren und sonst im oberen. Eine Wahl hier gilt, bis du das Band verlässt oder die Version wechselst.
+rade-version-tip = Welche RADE-Wellenform empfangen und gesendet wird. Die beiden sind nicht kompatibel: Zu hören sind nur Stationen mit derselben Version. FreeDV 3.0 sendet nur V2, FreeDV 2.x sendet V1. Beim Senden lässt sich nicht umschalten.
 rade-signal-too-high = ⚠ SIGNAL ZU HOCH
 rade-signal-too-low = ⚠ SIGNAL ZU TIEF
-rade-mistune-tip = V2 synchronisiert nur innerhalb von etwa 31 Hz. Es wurde ein Signal erkannt, das weiter danebenliegt: abstimmen, bis sich sein Ton in die andere Richtung verschiebt. Im oberen Seitenband bei „zu hoch“ die Frequenz erhöhen, im unteren verringern.
-rade-callsign-station-sends-v2 = Das Rufzeichen, das die Station neben der Sprache mitsendet; es wiederholt sich beim Senden alle paar Sekunden. Es wird auch an den FreeDV Reporter gemeldet.
-rade-v2-experimental-note = ⚠ RADE V2 ist experimentell: FreeDV entwickelt es noch, rät derzeit vom Betrieb on air ab, und eine spätere Fassung muss nicht kompatibel sein. Es belegt etwa 1030–1910 Hz, und zum Synchronisieren muss die Frequenz auf etwa 31 Hz stimmen.
+rade-mistune-lsb-tip = Ein RADE-Signal ist da, liegt aber zu weit daneben: Das Modem gleicht nur ±31 Hz aus. Im unteren Seitenband die Frequenz verringern, wenn es zu hoch ist, und erhöhen, wenn es zu tief ist.
+rade-callsign-station-streams =
+    Das Rufzeichen, das die Station neben der Sprache mitsendet — nur so nennt sich eine RADE-Station. Es wiederholt sich alle 4,5 s (bei einem längeren Rufzeichen, bis 32 Zeichen, seltener) und erscheint daher ein paar Sekunden nach Beginn der Aussendung. Es wird auch an den FreeDV Reporter gemeldet, daher erscheint eine Station, die du hörst, auf qso.freedv.org als von dir gehört.
+
+    Eine Minute lang gehalten, nachdem das Signal weg ist, und verworfen, wenn du selbst zu senden beginnst.
+rade-occupies-roughly-1060 = RADE V2 belegt etwa 1060–1880 Hz des Durchlassbereichs, auf allen Bändern im oberen Seitenband, wie es FreeDV 3.0 festlegt; mit RADE V1 (FreeDV 2.x) ist es nicht kompatibel. Das Signal in das schattierte Band auf dem Wasserfall legen: Das Modem gleicht ±30 Hz aus, und bei größerer Abweichung zeigen die Pfeile, wohin du abstimmen musst.
+rade-mistune-high = ZU HOCH — HÖHER ABSTIMMEN >>>
+rade-mistune-low = <<< ZU TIEF — TIEFER ABSTIMMEN
+rade-mistune-tip = Ein RADE-Signal ist da, liegt aber zu weit daneben: Das Modem gleicht nur ±31 Hz aus. In Pfeilrichtung abstimmen, bis es synchronisiert.
+rade-clock-ppm = Takt { $ppm } ppm
+rade-clock-tip = Taktabweichung der Soundkarten oder Funkgeräte beider Stationen zusammen, während der Aussendung geschätzt (braucht etwa 30 s). RADE V2 verträgt ±250 ppm; über ±125 ppm ist die Hardware auf einer Seite außerhalb der Toleranz.
 
 ## frame (src/app/frame.rs)
 

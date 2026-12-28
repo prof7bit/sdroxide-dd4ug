@@ -21,8 +21,9 @@ use num_complex::Complex32;
 use sdroxide_dsp::MonoResampler;
 use tracing::{info, warn};
 
-use crate::text_v2::TextV2;
+use crate::text::{TextRx, TextTx};
 use crate::tx_filter::TxFilter;
+use crate::v1::EooText;
 use crate::{
     MODEM_RATE, RX_REAL_SCALE, Rade, RadeError, RadeVersion, SPEECH_RATE, TX_REAL_SCALE,
     VocoderDec, VocoderEnc,
@@ -32,10 +33,14 @@ use crate::{
 /// anywhere shows up as dropped samples rather than unbounded growth.
 const RING_SECS: f64 = 1.0;
 /// How long the worker blocks waiting for a control message before servicing
-/// the rings again. RADE frames are 120 ms, so this is comfortably fine-grained.
+/// the rings again. RADE V2 frames are 40 ms, so this is comfortably
+/// fine-grained.
 const POLL: Duration = Duration::from_millis(5);
 /// Speech level decays this fast per output block, so the UI meter falls back.
 const LEVEL_DECAY: f32 = 0.85;
+/// The same on transmit, per 10 ms vocoder frame: [`LEVEL_DECAY`] once per
+/// 120 ms.
+const TX_LEVEL_DECAY: f32 = 0.987;
 /// The block the transmit resampler converts in, at its input rate: what it
 /// has less of than this stays in it. See [`MonoResampler`].
 const RESAMPLER_BLOCK: usize = 1024;
@@ -46,14 +51,11 @@ const RESAMPLER_BLOCK: usize = 1024;
 const TX_TAIL_SECS: f64 = 0.1;
 /// Below this a sample at the end of an over counts as silence.
 const TX_SILENCE: f32 = 1e-4;
-/// The same fall-back on transmit, per 10 ms vocoder frame: [`LEVEL_DECAY`]
-/// once per 120 ms.
-const TX_LEVEL_DECAY: f32 = 0.987;
 
 enum Ctl {
     SetTx(bool),
-    /// The callsign to transmit: in V1's End-of-Over frame, or V2's data
-    /// symbols. Re-encoded on change so keying up costs nothing.
+    /// The callsign to stream on the text channel. Re-encoded on change so
+    /// keying up costs nothing.
     SetCallsign(String),
     /// Narrow the transmit audio. Takes effect from the next over.
     SetTxFilter(bool),
@@ -63,15 +65,18 @@ enum Ctl {
     Stop,
 }
 
-/// A remote station's callsign: recovered from its End-of-Over frame on V1, or
-/// from its data symbols on V2, where it arrives again every few seconds.
+/// A remote station's callsign, recovered from the text channel it streams
+/// throughout its over.
 ///
 /// This is the only station identification RADE carries, and it is what a
-/// FreeDV Reporter reception report is built from.
+/// FreeDV Reporter reception report is built from. Reported once per callsign
+/// per period of sync, although the far end repeats it every few seconds.
+///
+/// V1 sends it once instead, in the End-of-Over frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RadeTextRx {
     pub call: String,
-    /// The SNR the receiver was reporting while the over was still in sync.
+    /// The SNR the receiver was reporting when the callsign decoded.
     pub snr_db: f32,
 }
 
@@ -81,9 +86,10 @@ struct Shared {
     snr_mdb: AtomicI32,
     foff_mhz: AtomicI32,
     level_q16: AtomicI32,
-    mistune: AtomicI32,
     eoo_count: AtomicU64,
     dropped: AtomicU64,
+    mistune: AtomicI32,
+    clock_ppm_milli: AtomicI32,
     /// Set once the end-of-over frame has been generated and the TX chain has
     /// nothing further to emit.
     tx_finished: AtomicBool,
@@ -105,8 +111,12 @@ pub struct RadeStats {
     pub eoo_count: u64,
     /// Samples dropped at a ring boundary since start.
     pub dropped: u64,
-    /// See [`Rade::mistune`].
+    /// Tuning indicator: `+1` while a signal is too high in audio frequency to
+    /// sync (beyond ±31 Hz), `-1` too low, `0` otherwise.
     pub mistune: i8,
+    /// Combined sample-clock offset of both stations, in ppm. Held after sync
+    /// is lost; beyond ±125 ppm one end's hardware is out of spec.
+    pub clock_offset_ppm: f32,
 }
 
 /// Handle to the RADE worker thread.
@@ -126,9 +136,9 @@ pub struct RadeWorker {
 }
 
 impl RadeWorker {
-    /// [`RadeWorker::with_version`] for V1.
+    /// [`RadeWorker::with_version`] for V2.
     pub fn new(rx_rate: f64, audio_rate: f64) -> Result<Self, RadeError> {
-        Self::with_version(RadeVersion::V1, rx_rate, audio_rate)
+        Self::with_version(RadeVersion::V2, rx_rate, audio_rate)
     }
 
     /// Spawn the worker.
@@ -143,7 +153,7 @@ impl RadeWorker {
     ) -> Result<Self, RadeError> {
         // Construct the C state on this thread so a failure is reported to the
         // caller instead of killing the worker at startup.
-        let rade = Rade::open(version)?;
+        let rade = Rade::open_version(version)?;
         let enc = VocoderEnc::new()?;
         let dec = VocoderDec::new()?;
 
@@ -155,14 +165,7 @@ impl RadeWorker {
         let (text_tx, text_rx) = unbounded();
         let shared = Arc::new(Shared::default());
 
-        // Never leave the End-of-Over payload at the library's all-zero
-        // default: even with no callsign the frame carries the known sequence
-        // the far end measures its noise floor from.
-        let mut eoo_tx = vec![0.0f32; rade.n_eoo_bits()];
-        if version == RadeVersion::V1 {
-            crate::text::encode("", &mut eoo_tx);
-        }
-        let text_v2 = (version == RadeVersion::V2).then(TextV2::new);
+        let v1_text = EooText::new(&rade);
 
         let inner = Inner {
             rade,
@@ -186,11 +189,11 @@ impl RadeWorker {
             audio: Vec::new(),
             pcm: Vec::new(),
             iq: Vec::new(),
-            eoo_tx,
-            eoo_rx: Vec::new(),
-            text_v2,
             call: String::new(),
-            heard_v2: Vec::new(),
+            text_out: TextTx::new(""),
+            text_in: TextRx::new(),
+            heard: None,
+            v1_text,
             tx_filter: TxFilter::new(version),
             tx_filter_wanted: false,
             tx_filter_on: false,
@@ -210,7 +213,8 @@ impl RadeWorker {
         Ok(RadeWorker { rx_in, rx_out, tx_in, tx_out, ctl, text_rx, shared, thread: Some(thread) })
     }
 
-    /// Set the callsign we transmit. Empty clears it.
+    /// Set the callsign streamed on the text channel while transmitting. Empty
+    /// clears it.
     ///
     /// This is how other FreeDV stations — and, through them, FreeDV Reporter —
     /// learn who we are.
@@ -224,8 +228,9 @@ impl RadeWorker {
         let _ = self.ctl.send(Ctl::SetTxFilter(on));
     }
 
-    /// Drain the callsigns decoded from remote End-of-Over frames since the
-    /// last call. Usually empty: one arrives per received over.
+    /// Drain the callsigns decoded from the far end's text channel since the
+    /// last call. Usually empty: one arrives a few seconds into a received
+    /// over, and again only if the station changes it or sync is lost.
     pub fn poll_text(&self) -> Vec<RadeTextRx> {
         self.text_rx.try_iter().collect()
     }
@@ -274,7 +279,7 @@ impl RadeWorker {
 
     /// Fill `out` with modulated modem audio, padding with silence when the
     /// worker has not produced enough yet (which is normal for the first
-    /// ~120 ms of an over, while the first modem frame is still being built).
+    /// ~40 ms of an over, while the first modem frame is still being built).
     ///
     /// Returns how many leading samples were real. A sound card wants the
     /// whole buffer filled and can ignore this; a caller splicing the result
@@ -309,7 +314,7 @@ impl RadeWorker {
         self.shared.tx_finished.load(Ordering::Acquire) && self.tx_out.is_empty()
     }
 
-    /// Drop receive state (sync, vocoder warm-up, buffered audio).
+    /// Drop receive state (sync, vocoder and text-channel state).
     pub fn reset(&self) {
         let _ = self.ctl.send(Ctl::Reset);
     }
@@ -325,6 +330,7 @@ impl RadeWorker {
             eoo_count: s.eoo_count.load(Ordering::Relaxed),
             dropped: s.dropped.load(Ordering::Relaxed),
             mistune: s.mistune.load(Ordering::Relaxed) as i8,
+            clock_offset_ppm: s.clock_ppm_milli.load(Ordering::Relaxed) as f32 / 1000.0,
         }
     }
 }
@@ -378,27 +384,26 @@ struct Inner {
     pcm: Vec<i16>,
     iq: Vec<Complex32>,
 
-    /// Our callsign, pre-encoded as End-of-Over soft bits so keying down costs
-    /// nothing. Always `rade.n_eoo_bits()` long, so empty on V2.
-    eoo_tx: Vec<f32>,
-    /// Scratch for the End-of-Over bits `rade_rx` hands back.
-    eoo_rx: Vec<f32>,
-    /// The last SNR seen while in sync. `snr_mdb` freezes when sync drops, and
-    /// the End-of-Over frame is the last thing to arrive before that happens,
-    /// so the report needs the latched value rather than a later read.
-    last_sync_snr: f32,
-    text_tx: Sender<RadeTextRx>,
-    /// The V2 text channel; `None` on V1.
-    text_v2: Option<TextV2>,
-    /// Our callsign, to restart V2's text cycle at the start of each over.
+    /// Our callsign, as last set, and its text-channel encoding.
     call: String,
-    heard_v2: Vec<String>,
+    text_out: TextTx,
+    /// The far end's text channel.
+    text_in: TextRx,
+    /// The callsign last reported in this period of sync, so a station
+    /// repeating its cycle every few seconds is reported once.
+    heard: Option<String>,
+    /// V1's callsign channel, in place of the two above. `None` on V2.
+    v1_text: Option<EooText>,
 
     /// The transmit filter, whether it is asked for, and whether the over on
     /// the air uses it.
     tx_filter: TxFilter,
     tx_filter_wanted: bool,
     tx_filter_on: bool,
+
+    /// The last SNR seen while in sync.
+    last_sync_snr: f32,
+    text_tx: Sender<RadeTextRx>,
 
     transmitting: bool,
     was_sync: bool,
@@ -411,7 +416,15 @@ impl Inner {
             match ctl.recv_timeout(POLL) {
                 Ok(Ctl::Stop) | Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
                 Ok(Ctl::SetTx(on)) => self.set_tx(on),
-                Ok(Ctl::SetCallsign(c)) => self.set_call(c),
+                Ok(Ctl::SetCallsign(c)) => {
+                    if c != self.call {
+                        self.text_out.set(&c);
+                        if let Some(t) = self.v1_text.as_mut() {
+                            t.set(&c);
+                        }
+                        self.call = c;
+                    }
+                }
                 Ok(Ctl::SetTxFilter(on)) => self.tx_filter_wanted = on,
                 Ok(Ctl::Reset) => self.reset_rx(),
                 Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
@@ -425,14 +438,6 @@ impl Inner {
         info!("RADE worker stopped");
     }
 
-    fn set_call(&mut self, call: String) {
-        match self.text_v2.as_mut() {
-            Some(t) => t.set_message(&call),
-            None => crate::text::encode(&call, &mut self.eoo_tx),
-        }
-        self.call = call;
-    }
-
     fn set_tx(&mut self, on: bool) {
         if on == self.transmitting {
             return;
@@ -444,37 +449,36 @@ impl Inner {
             while self.rx_in.pop().is_ok() {}
             self.buf8.clear();
             self.reset_rx();
+            // Each over starts the encoder from scratch and the callsign cycle
+            // at its first block, as a fresh `rade_text_generate_tx_string`.
+            self.enc.reset();
+            self.text_out.set(&self.call);
             // Fixed for the length of the over: switching inside it would put
             // a step into the signal.
             self.tx_filter_on = self.tx_filter_wanted;
             self.tx_filter.reset();
-            // Start the callsign from its first bit, so a short over still
-            // carries all of it.
-            if let Some(t) = self.text_v2.as_mut() {
-                t.set_message(&self.call);
-            }
         } else {
             // Leaving transmit: flush whatever mic audio is left, then emit the
             // End-of-Over frame the far end uses to close the over.
             self.service_tx();
-            // A modem frame carries 120 ms of speech; zero-pad the last partial
+            // A modem frame carries 40 ms of speech; zero-pad the last partial
             // one so the tail of the over goes out rather than being cut.
             if !self.tx_features.is_empty() {
                 let n = self.rade.n_features();
                 self.tx_features.resize(n, 0.0);
                 let block = std::mem::take(&mut self.tx_features);
                 self.iq.clear();
-                match self.modulate(&block) {
+                self.rade.set_tx_data_symbol(self.text_out.next_symbol());
+                match self.rade.tx(&block, &mut self.iq) {
                     Ok(()) => self.emit_tx_iq(),
                     Err(e) => warn!(?e, "rade_tx failed flushing the over"),
                 }
             }
             self.iq.clear();
-            // Load our callsign into the frame about to go out. Done here
-            // rather than when the callsign changes, so the value is current
-            // even if the operator edited it mid-over.
-            if self.text_v2.is_none()
-                && let Err(e) = self.rade.set_tx_eoo_bits(&self.eoo_tx)
+            // V2's End-of-Over frame carries no data: the callsign already
+            // went out with every frame of the over. V1's does carry it.
+            if let Some(t) = self.v1_text.as_ref()
+                && let Err(e) = t.load(&mut self.rade)
             {
                 warn!(?e, "rade_tx_set_eoo_bits failed");
             }
@@ -493,9 +497,8 @@ impl Inner {
 
     fn reset_rx(&mut self) {
         self.dec.reset();
-        if let Some(t) = self.text_v2.as_mut() {
-            t.reset_rx();
-        }
+        self.text_in.reset();
+        self.heard = None;
         self.shared.sync.store(false, Ordering::Relaxed);
         self.shared.mistune.store(0, Ordering::Relaxed);
         self.set_level(0.0);
@@ -524,46 +527,47 @@ impl Inner {
                 .extend(self.buf8[..nin].iter().map(|&s| Complex32::new(s * RX_REAL_SCALE, 0.0)));
             self.buf8.drain(..nin);
 
-            let out = match self.rade.rx(&self.iq, &mut self.features, &mut self.eoo_rx) {
+            let out = match self.rade.rx(&self.iq, &mut self.features) {
                 Ok(o) => o,
                 Err(e) => {
                     warn!(?e, "rade_rx failed");
                     continue;
                 }
             };
-            // Before the End-of-Over handling, so a frame that arrived while
-            // still in sync refreshes the SNR the report will carry.
             self.publish_rx_state();
-            if out.n_features > 0 {
-                self.receive_text_v2();
-            }
             if out.has_eoo {
                 self.shared.eoo_count.fetch_add(1, Ordering::Relaxed);
-                // Tens of microseconds of belief propagation, once per over,
-                // on this thread — never the audio callback.
-                if self.text_v2.is_none()
-                    && let Some(call) = crate::text::decode(&self.eoo_rx)
-                {
-                    info!(%call, snr_db = self.last_sync_snr, "RADE End-of-Over callsign");
-                    let _ = self.text_tx.send(RadeTextRx { call, snr_db: self.last_sync_snr });
+                if let Some(call) = self.v1_text.as_ref().and_then(|t| t.heard(&self.rade)) {
+                    // Once per over, so each one is news.
+                    self.heard = None;
+                    self.heard_text(call);
                 }
             }
             if out.n_features == 0 {
                 continue;
             }
+            // Up to ~13 belief-propagation attempts per 40 ms frame while a
+            // rotation sweep runs, about a millisecond — on this thread, never
+            // the audio callback.
+            if self.v1_text.is_none()
+                && let Some(call) = self.text_in.push(out.data_symbol)
+            {
+                self.heard_text(call);
+            }
             self.synthesize();
         }
     }
 
-    /// Feed the data symbol of the frame just demodulated to V2's decoder.
-    fn receive_text_v2(&mut self) {
-        let Some(t) = self.text_v2.as_mut() else { return };
-        t.receive(self.rade.rx_data_symbol(), &mut self.heard_v2);
-        // A station with no callsign set sends an empty message.
-        for call in self.heard_v2.drain(..).filter(|c| !c.is_empty()) {
-            info!(%call, snr_db = self.last_sync_snr, "RADE V2 callsign");
-            let _ = self.text_tx.send(RadeTextRx { call, snr_db: self.last_sync_snr });
+    /// A complete message from the far end's text channel. Empty text (a
+    /// station with no callsign set) and a repeat of the callsign already
+    /// reported this period of sync are not news.
+    fn heard_text(&mut self, call: String) {
+        if call.is_empty() || self.heard.as_deref() == Some(call.as_str()) {
+            return;
         }
+        info!(%call, snr_db = self.last_sync_snr, "RADE callsign");
+        let _ = self.text_tx.send(RadeTextRx { call: call.clone(), snr_db: self.last_sync_snr });
+        self.heard = Some(call);
     }
 
     /// Vocode the feature vectors just returned and push the speech out.
@@ -576,7 +580,7 @@ impl Inner {
             }
         }
         if self.pcm.is_empty() {
-            return; // still warming FARGAN up
+            return;
         }
         self.scratch.clear();
         self.scratch.extend(self.pcm.iter().map(|&s| s as f32 / 32768.0));
@@ -607,21 +611,21 @@ impl Inner {
     fn publish_rx_state(&mut self) {
         let sync = self.rade.sync();
         if self.was_sync && !sync {
-            // Losing sync ends the over: start the vocoder's warm-up again so
-            // the next one doesn't continue from stale state.
+            // Losing sync ends the over: prime the vocoder again so the next one
+            // doesn't continue from stale state, and forget the text channel,
+            // whose position in the far end's cycle is now unknown.
             self.dec.reset();
-            if let Some(t) = self.text_v2.as_mut() {
-                t.reset_rx();
-            }
+            self.text_in.reset();
+            self.heard = None;
         }
+        self.shared.mistune.store(i32::from(self.rade.mistune()), Ordering::Relaxed);
+        self.shared
+            .clock_ppm_milli
+            .store((self.rade.clock_offset_ppm() * 1000.0) as i32, Ordering::Relaxed);
         self.was_sync = sync;
         self.shared.sync.store(sync, Ordering::Relaxed);
-        self.shared.mistune.store(self.rade.mistune().into(), Ordering::Relaxed);
         if sync {
             let snr = self.rade.snr_3k_db();
-            // Latched for the End-of-Over report: by the time an over's
-            // callsign is decoded, sync may already have dropped and the
-            // published value stopped moving.
             self.last_sync_snr = snr;
             self.shared.snr_mdb.store((snr * 1000.0) as i32, Ordering::Relaxed);
             self.shared
@@ -659,20 +663,14 @@ impl Inner {
         while self.tx_features.len() >= n {
             self.iq.clear();
             let block: Vec<f32> = self.tx_features.drain(..n).collect();
-            if let Err(e) = self.modulate(&block) {
+            // One text-channel symbol per modem frame.
+            self.rade.set_tx_data_symbol(self.text_out.next_symbol());
+            if let Err(e) = self.rade.tx(&block, &mut self.iq) {
                 warn!(?e, "rade_tx failed");
                 continue;
             }
             self.emit_tx_iq();
         }
-    }
-
-    /// One feature block into a modem frame, in `self.iq`.
-    fn modulate(&mut self, features: &[f32]) -> Result<(), RadeError> {
-        if let Some(t) = self.text_v2.as_mut() {
-            self.rade.set_tx_data_symbol(t.next_symbol());
-        }
-        self.rade.tx(features, &mut self.iq)
     }
 
     /// Take the real part of the modulated IQ, scale it to full-scale audio,

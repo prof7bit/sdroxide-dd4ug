@@ -29,7 +29,7 @@ pub trait Modulator: Send {
 pub fn make_modulator(mode: Mode, rate: f64, passband: (f32, f32)) -> Option<Box<dyn Modulator>> {
     let (lo, hi) = match mode {
         Mode::Lsb | Mode::Usb => passband,
-        m if m.sideband_follows_band() => passband,
+        m if m.sideband_follows_band() || m.is_rade() => passband,
         _ => mode.default_filter(),
     };
     match mode {

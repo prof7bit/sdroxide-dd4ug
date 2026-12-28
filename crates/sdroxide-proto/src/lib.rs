@@ -1922,7 +1922,43 @@ use sdroxide_types::{
 /// 65244: upstream merged up to its v244, which has RSID as its v244, so
 /// what rides on top of it is the RADE additions (61225 to 64225) and the
 /// squelch level meter (65235).
-pub const PROTO_VERSION: u16 = 65_244;
+///
+/// 65250: upstream merged up to its v250 (1.9.0), which has RADE V2 as its
+/// v245. `RadeStatus` is upstream's now. On top of it ride the rest of the
+/// RADE additions, appended behind upstream's fields and commands, and the
+/// squelch level meter (65235).
+///
+/// Upstream's own notes for these versions:
+///
+/// v245: RADE V2. [`sdroxide_types::RadeStatus`] gains `mistune` (the
+/// receiver's tune-up/tune-down indicator) and `clock_offset_ppm` at its tail.
+/// It rides `DigiStatus`, so a v244 peer reads the digital status out of step.
+///
+/// v246: [`sdroxide_types::Backend`] gains `SoundCard`, the computer's sound
+/// card as a direct-sampling (real, 0…fs/2) receiver for VLF/LF, and
+/// [`sdroxide_types::RadioConfig`] gains `soundcard`, appended. A v245 peer
+/// cannot read the backend and reads the radio configuration out of step.
+///
+/// v247: `TxMeters` gains `fwd_detector` / `rev_detector`, and
+/// `HpsdrConfig` gains `power_meter` / `logarithmic_swr`. These fields cross
+/// the client/server link; the HPSDR fields are appended after `oc_table`
+/// because postcard encodes struct fields positionally, so a v246 peer reads
+/// the meters and the radio configuration out of step.
+///
+/// v248: I/Q for MAP65 (issue #1065). [`sdroxide_types::WsjtxConfig`] gains
+/// `map65` ([`sdroxide_types::Map65Config`]) on its tail. It rides
+/// `Command::SetWsjtxConfig` and `StationConfig` whole, so a v247 peer reads
+/// both out of step.
+///
+/// v249: the CW decoder can be switched off (issue #1074).
+/// [`sdroxide_types::DigiConfig`] gains `cw_rx_off` on its tail; it rides
+/// `Command::SetDigiConfig` and every `DigiStatus`, which a v248 peer reads
+/// out of step.
+///
+/// v250: the ready-made HF memories (issue #1016).
+/// [`sdroxide_types::Command`] gains `AddStandardMemories` at its end, which a
+/// v249 station cannot decode.
+pub const PROTO_VERSION: u16 = 65_250;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
@@ -2520,6 +2556,40 @@ pub fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, ProtoError> 
 mod tests {
     use super::*;
     use sdroxide_types::ImageSlotInfo;
+
+    /// The HL2 detector values and calibration options cross the client/server
+    /// link. Keep this round-trip explicit: postcard encodes struct fields by
+    /// position, so the HPSDR options must remain appended after `oc_table`.
+    #[test]
+    fn hl2_meter_wire_fields_roundtrip() {
+        use sdroxide_types::{HpsdrConfig, PowerCalibrationPoint, PowerMeterCalibration, TxMeters};
+
+        let config = HpsdrConfig {
+            logarithmic_swr: true,
+            power_meter: PowerMeterCalibration {
+                full_scale_w: 100.0,
+                points: vec![
+                    PowerCalibrationPoint { reading: 100.0, power_w: 0.0 },
+                    PowerCalibrationPoint { reading: 900.0, power_w: 100.0 },
+                ],
+            },
+            ..HpsdrConfig::default()
+        };
+        let config_back: HpsdrConfig = decode(&encode(&config).unwrap()).unwrap();
+        assert_eq!(config_back, config);
+
+        let meters = TxMeters {
+            fwd_w: Some(42.5),
+            swr: Some(1.3),
+            alc: 0.2,
+            po: None,
+            rfl_w: Some(1.5),
+            fwd_detector: Some(1842.0),
+            rev_detector: Some(731.0),
+        };
+        let meters_back: TxMeters = decode(&encode(&meters).unwrap()).unwrap();
+        assert_eq!(meters_back, meters);
+    }
 
     #[test]
     fn external_ptt_status_roundtrips_independently_of_commanded_ptt() {

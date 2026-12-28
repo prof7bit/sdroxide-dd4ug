@@ -1393,15 +1393,24 @@ pub enum Command {
         gain_db: Option<f32>,
     },
 
-    /// Put RADE on the lower (`true`) or upper sideband. Choosing the band's
-    /// usual one goes back to following the band; either way the choice lasts
-    /// until the dial leaves the band (see [`crate::RadioState::rade_lsb`]).
+    /// Store the ready-made HF set ([`crate::standard_memories`]) in a folder
+    /// per band. The station does it, since it knows its region and which
+    /// folders it has. What is on the list already is left alone, as with
+    /// [`Self::ImportMemories`], so asking again puts back only what is
+    /// missing.
+    ///
+    /// Appended for the usual reason — postcard numbers variants by position.
+    AddStandardMemories,
+
+    /// Put RADE on the lower (`true`) or upper sideband. The choice lasts
+    /// until the dial leaves the band or the RADE version changes; then the
+    /// usual one is back (see [`crate::RadeVersion::is_usually_lsb_at`]).
     /// Ignored outside RADE and while transmitting. Appended for the usual
     /// reason.
     SetRadeSideband(bool),
 
     /// Take the sideband of a station RADE has just been tuned to: `true` the
-    /// lower, `None` where it did not say, which means the band's usual one.
+    /// lower, `None` where it did not say, which means the usual one.
     /// Ignored outside RADE and while transmitting. Appended for the usual
     /// reason.
     FollowRadeSideband(Option<bool>),

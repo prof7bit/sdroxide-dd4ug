@@ -44,7 +44,7 @@ use crate::socketio::{self, Frame};
 
 /// What a station on the roster is taken to run when the server names no mode.
 /// What we report as our own follows [`RadeVersion::reporter_mode`].
-const MODE_STRING: &str = "RADEV1";
+const MODE_STRING: &str = "RADEV2";
 
 /// The public server, used where no host is set.
 pub(crate) const DEFAULT_HOST: &str = "qso.freedv.org";
@@ -1289,7 +1289,7 @@ mod tests {
         assert_eq!(spots[0].kind, SpotKind::FreeDv);
         assert_eq!(spots[0].grid.as_deref(), Some("JN88dd"));
         assert_eq!(spots[0].when_utc, 100);
-        assert_eq!(spots[0].mode, "RADEV1");
+        assert_eq!(spots[0].mode, "RADEV2");
     }
 
     #[test]
@@ -1337,10 +1337,10 @@ mod tests {
         r.on_event("freq_change", &json!({ "sid": "s1", "freq": 14_236_000u64 }));
         assert!(r.on_event(
             "tx_report",
-            &json!({ "sid": "s1", "mode": "RADEV1", "transmitting": true, "last_tx": Value::Null }),
+            &json!({ "sid": "s1", "mode": "RADEV2", "transmitting": true, "last_tx": Value::Null }),
         ));
         let spots = r.spots(0, None);
-        assert_eq!(spots[0].mode, "RADEV1");
+        assert_eq!(spots[0].mode, "RADEV2");
         assert!(spots[0].comment.contains("TX"));
     }
 
@@ -1359,7 +1359,7 @@ mod tests {
                 "receiver_grid_square": "JN88dd",
                 "callsign": "K1ABC",
                 "snr": -3,
-                "mode": "RADEV1",
+                "mode": "RADEV2",
             }),
         ));
         let spots = r.spots(0, None);
@@ -1425,7 +1425,7 @@ mod tests {
             &json!([
                 ["new_connection", connect_ev("s1", "K1ABC", "FN42")],
                 ["freq_change", { "sid": "s1", "freq": 14_236_000u64 }],
-                ["tx_report", { "sid": "s1", "mode": "RADEV1", "transmitting": true }],
+                ["tx_report", { "sid": "s1", "mode": "RADEV2", "transmitting": true }],
             ]),
             0,
         );
@@ -1551,9 +1551,9 @@ mod tests {
             presence.contains("\"callsign\":\"\"") && presence.contains("\"snr\":-7"),
             "presence frame was {presence}"
         );
-        let named = rx_report_frame(RadeVersion::V1, "k1abc", -7);
+        let named = rx_report_frame(RadeVersion::V2, "k1abc", -7);
         assert!(
-            named.contains("\"callsign\":\"K1ABC\"") && named.contains("\"mode\":\"RADEV1\""),
+            named.contains("\"callsign\":\"K1ABC\"") && named.contains("\"mode\":\"RADEV2\""),
             "named frame was {named}"
         );
         assert_ne!(presence, named);
@@ -1659,6 +1659,7 @@ mod tests {
     fn a_v2_only_session_tells_nothing_about_us_on_v1() {
         let mut rep = reporter("OE1TKJ", "JN88dd");
         rep.report_only_on = Some(RadeVersion::V2);
+        rep.version = RadeVersion::V1;
         let auth = rep.auth();
         assert_eq!(auth["role"], "view");
         assert!(auth.get("callsign").is_none() && auth.get("grid_square").is_none());

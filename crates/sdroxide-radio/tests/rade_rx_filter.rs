@@ -79,12 +79,16 @@ fn the_receive_filter_follows_version_and_sideband() {
 
     passband_after(tune(RADE_20M));
     let mode = Command::SetMode { rx: RxId::Main, mode: Mode::Rade };
-    assert_eq!(passband_after(mode), (450.0, 2500.0), "V1, upper");
-    assert_eq!(passband_after(tune(RADE_40M)), (-2500.0, -450.0), "V1, lower");
-    assert_eq!(passband_after(version(RadeVersion::V2)), (-2100.0, -850.0), "V2, lower");
-    assert_eq!(passband_after(Command::SetRadeSideband(false)), (850.0, 2100.0), "own choice");
-    assert_eq!(passband_after(tune(RADE_20M)), (850.0, 2100.0), "V2, upper");
-    assert_eq!(passband_after(version(RadeVersion::V1)), (450.0, 2500.0), "back on V1");
+    assert_eq!(passband_after(mode), (850.0, 2100.0), "V2, upper");
+    assert_eq!(passband_after(tune(RADE_40M)), (850.0, 2100.0), "V2 stays upper on 40 m");
+    assert_eq!(passband_after(Command::SetRadeSideband(true)), (-2100.0, -850.0), "own choice");
+    assert_eq!(passband_after(tune(RADE_20M)), (850.0, 2100.0), "dropped off the band");
+    assert_eq!(passband_after(version(RadeVersion::V1)), (450.0, 2500.0), "V1, upper on 20 m");
+    assert_eq!(passband_after(tune(RADE_40M)), (-2500.0, -450.0), "V1, lower on 40 m");
+    assert_eq!(passband_after(Command::SetRadeSideband(false)), (450.0, 2500.0), "own choice");
+    let unknown = Command::FollowRadeSideband(None);
+    assert_eq!(passband_after(unknown), (-2500.0, -450.0), "the usual one again");
+    assert_eq!(passband_after(version(RadeVersion::V2)), (850.0, 2100.0), "V2 goes to upper");
     // Another mode gets its own passband again.
     let usb = Command::SetMode { rx: RxId::Main, mode: Mode::Usb };
     assert_eq!(passband_after(usb), Mode::Usb.default_filter(), "USB is not narrowed");

@@ -490,19 +490,27 @@ fits a normal SSB channel:
 
 ## RADE digital voice
 
-Selecting **RADE** switches the receiver to **FreeDV RADE V1** (Radio
+Selecting **RADE** switches the receiver to **FreeDV RADE V2** (Radio
 Autoencoder) — a neural speech codec carried on an OFDM waveform, which stays
 intelligible at signal-to-noise ratios where SSB is just noise. It fits inside a
-normal USB channel, occupying roughly 1060–1880 Hz of audio.
+normal USB channel, occupying roughly 1060–1880 Hz of audio, and is upper
+sideband on every band. This is what FreeDV GUI 3.0 sends; it does not
+interoperate with RADE V1 (FreeDV 2.x).
 
 - **Receive** replaces the demodulated audio with the decoded speech as soon as
   the modem locks. Out of sync you still hear the raw signal, so you can tune by
   ear; the panel shows a sync lamp, the SNR estimate and the frequency offset,
-  and the waterfall is marked with the band the waveform occupies.
+  a **tune up / tune down** arrow when a signal is too far off (beyond ±31 Hz)
+  to lock, and the two stations' combined clock offset; the waterfall is
+  marked with the band the waveform occupies.
+- **Callsigns** go out with every frame of an over and repeat every 4.5 s, so
+  the far end's appears a few seconds into its over, and is what gets reported
+  to FreeDV Reporter.
 - **Transmit** with the panel's **TALK** button or the ordinary PTT. The modem 
-  needs ~120 ms of speech before the first frame goes out and appends an 
+  needs ~40 ms of speech before the first frame goes out and appends an
   end-of-over frame when you stop, so transmit runs on slightly past the button.
-- Band buttons tune to the FreeDV calling frequencies (e.g. 20 m = 14.236 MHz).
+- The FreeDV calling frequencies are USB dials, e.g. 20 m = 14.236 MHz and,
+  since FreeDV 3.0 moved the ones below 10 MHz down 3 kHz, 40 m = 7.174 MHz.
 - Decoding is neural-network inference and runs on its own thread; it is far
   faster than real time on a modern CPU, but the panel warns if the machine
   falls behind.
@@ -512,7 +520,7 @@ bench testing without a radio:
 
 ```sh
 cargo run -p sdroxide-rade --bin rade-harness -- \
-    tx --input vendor/rade_c/wav/david_vk5dgr.wav --output modem8k.wav
+    tx --input vendor/rade_c/wav/david_vk5dgr.wav --output modem8k.wav --callsign N0CALL
 cargo run -p sdroxide-rade --bin rade-harness -- \
     rx --input modem8k.wav --speech decoded16k.wav --stats rx.csv
 ```
@@ -1115,6 +1123,13 @@ sdroxide's dial follows. That path is control only: no audio,
 no IQ, and it does not key the transmitter. If 590Ctrl is already listening on
 50001, leave sdroxide's own server off or move it to another port.
 
+## I/Q for MAP65 and QMAP
+
+For EME, sdroxide can feed a 96 kHz slice of the band straight to **MAP65** or
+**QMAP** over UDP in the Linrad (*timf2*) format, with no virtual sound card.
+Switch it on under **I/Q for MAP65 and QMAP** on the WSJT-X UDP page of the
+settings; the default port, 50004, is theirs.
+
 ## Built-in Hamlib rigctld server
 
 Most amateur software reaches a radio through **Hamlib**, over the network
@@ -1287,9 +1302,11 @@ brew install pkg-config cmake autoconf automake libtool opus
   device layer and the MIDI control input both link it. macOS and Windows use
   their own system audio APIs.
 - **CMake**, a **C compiler**, **libclang** (for `bindgen`) and **autoconf /
-  automake / libtool** are for RADE, whose build fetches and compiles a
-  FARGAN-enabled Opus from source. That fetch means the *first* build needs
-  network access; later builds reuse it. It is also the slow part of a clean
+  automake / libtool** are for RADE, whose build fetches the Opus 1.6.1 release
+  tarball from downloads.xiph.org and compiles it with the FARGAN vocoder
+  enabled (`SDROXIDE_OPUS_TARBALL` names a copy fetched beforehand, see
+  `packaging/fetch-opus.sh`). That fetch means the *first* build needs network
+  access; later builds reuse it. It is also the slow part of a clean
   build: RADE's model weights are ~110 MB of generated C.
 - **libopus** is strictly optional, but installing it avoids a CMake 4 problem —
   see below.
@@ -1330,7 +1347,7 @@ Two unrelated Opus builds happen during a full build, which makes this error
 easy to misattribute:
 
 - **RADE's Opus** — the patched, FARGAN-enabled one that `vendor/rade_c` fetches
-  and builds with **autotools**. Every CMake file involved — the vendored ones
+  and builds with its **autotools** `configure`. Every CMake file involved — the vendored ones
   and the wrapper project `crates/sdroxide-rade/build.rs` generates — requires
   3.16 and configures cleanly under CMake 4.
 - **The server's Opus** — audio compression for browser and native remote

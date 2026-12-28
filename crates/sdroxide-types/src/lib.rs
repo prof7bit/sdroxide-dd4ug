@@ -74,6 +74,7 @@ mod spectrum;
 mod speech;
 mod spot;
 mod sstv;
+pub mod standard_memories;
 mod state;
 mod station;
 mod tciserver;
@@ -216,7 +217,10 @@ pub use limerfe::{
     resolve as rfe_resolve, rx_port_check, tx_port_check,
 };
 pub use memory::{BandStackEntry, MemoryChannel, MemoryFolder, MemorySort, RttyMemory};
-pub use meters::{Meters, OVERLOAD_FRACTION, PsMeter, TxMeters, TxTelemetry};
+pub use meters::{
+    Meters, OVERLOAD_FRACTION, POWER_METER_FULL_SCALES_W, PowerCalibrationPoint,
+    PowerMeterCalibration, PsMeter, TxMeters, TxTelemetry,
+};
 pub use mode::{
     AgcMode, CustomFilterPreset, Mode, NrEngine, NrLevel, NrStrength, SlotTiming,
     filter_presets_with,
@@ -270,10 +274,10 @@ pub use radio::{
     RtlSdrAgc, RtlSdrConfig, RtlSdrDevice, RtlSdrHfMode, RtlTcpConfig, Rx888Config, Rx888Device,
     RxSite, SdrPlayAgc, SdrPlayConfig, SdrPlayDevice, SdrPlayDuo, SdrPlayDuoRole, SdrPlayDuoTuner,
     SdrPlayHdrBw, SdrPlayModel, SerialConfig, SmartSdrConfig, SmartSdrDevice, SoapyConfig,
-    SoapyDeviceInfo, SoundFormat, SpyServerConfig, SpyServerFormat, StopBits, TRUSDX_RX_RATE_HZ,
-    TRUSDX_TX_RATE_HZ, TciConfig, TrUsdxAudio, Transverter, cat_iq_offset_max_hz,
-    converter_preset_name, diversity_cost_note, elad_cat_baud, format_freq_ranges,
-    hackrf_serial_matches, hpsdr_alex_oc, hpsdr_n2adr_oc, parse_freq_ranges,
+    SoapyDeviceInfo, SoundCardChannel, SoundCardConfig, SoundFormat, SpyServerConfig,
+    SpyServerFormat, StopBits, TRUSDX_RX_RATE_HZ, TRUSDX_TX_RATE_HZ, TciConfig, TrUsdxAudio,
+    Transverter, cat_iq_offset_max_hz, converter_preset_name, diversity_cost_note, elad_cat_baud,
+    format_freq_ranges, hackrf_serial_matches, hpsdr_alex_oc, hpsdr_n2adr_oc, parse_freq_ranges,
 };
 pub use rds::{
     RdsClock, RdsData, RdsGroupLog, RdsStandard, RdsStats, RtPlus, af_code_hz, pi_callsign,
@@ -372,7 +376,7 @@ pub use winlink::{
     DEFAULT_CMS_ADDRESS, MAIL_PAGE_MAX, MailAttachment, MailDraft, MailEntry, MailFolder,
     MailListing, MailMessage, WinlinkConfig, WinlinkGateway, WinlinkLane, WinlinkStatus,
 };
-pub use wsjtx::{CwTextConfig, N1mmConfig, WsjtxConfig};
+pub use wsjtx::{CwTextConfig, Map65Config, N1mmConfig, WsjtxConfig};
 pub use wspr::{
     BURST_S as WSPR_BURST_S, DEFAULT_TX_HZ as WSPR_DEFAULT_TX_HZ, POWERS_DBM as WSPR_POWERS_DBM,
     POWERS_W as WSPR_POWERS_W, SLOT_S as WSPR_SLOT_S, TX_OFFSET_S as WSPR_TX_OFFSET_S,

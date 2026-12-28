@@ -1127,6 +1127,7 @@ impl SdroxideApp {
                                 shown,
                                 smeter::TraceOpts::of(&self.ui_settings),
                                 snr.as_ref(),
+                                self.smeter_power_full_scale_w(),
                             )
                             .on_hover_text(hover);
                             if resp.clicked() {
@@ -1962,6 +1963,19 @@ impl SdroxideApp {
         format!("{hz:.6} MHz", hz = hz / 1e6)
     }
 
+    /// The selected full scale for the calibrated HPSDR forward-power meter.
+    /// Empty or invalid calibration deliberately leaves the backend's native
+    /// TX meter unchanged.
+    fn smeter_power_full_scale_w(&self) -> Option<f32> {
+        let cfg = self.radio_cfg.as_ref()?;
+        if cfg.backend != sdroxide_types::Backend::Hpsdr {
+            return None;
+        }
+        let calibration = &cfg.hpsdr.power_meter;
+        (calibration.is_configured() && calibration.validate().is_ok())
+            .then_some(calibration.full_scale_w)
+    }
+
     /// The S/N face's reading: the S/N guide's cells over the receive
     /// passband (dial + RIT + filter edges, the cursor on the panadapter):
     /// the mean over its width, the maximum at its middle. `None` while the guide has no
@@ -2046,6 +2060,7 @@ impl SdroxideApp {
                 shown,
                 smeter::TraceOpts::of(&self.ui_settings),
                 snr.as_ref(),
+                self.smeter_power_full_scale_w(),
             )
             .on_hover_text(smeter_hover(hover, shown));
             if resp.clicked() {
@@ -2573,6 +2588,7 @@ impl SdroxideApp {
         let popup_id = egui::Popup::default_response_id(&btn);
         let mut dock = false;
         let mut probes = self.probe_row();
+        put_all_modes(ui.ctx(), self.view.all_modes);
         crate::chrome::fading_menu_popup(ui, &btn, &mut self.mode_popup_since, |ui| {
             if can_dock
                 && crate::chrome::chip(ui, false, tr!("topbar-dock"))
@@ -2596,6 +2612,7 @@ impl SdroxideApp {
                 cmds,
             );
         });
+        self.view.all_modes = all_modes(ui.ctx());
         if let Some(p) = probes.picked {
             self.open_probe(p);
             egui::Popup::close_id(ui.ctx(), popup_id);
@@ -2623,6 +2640,7 @@ impl SdroxideApp {
             cmds,
         );
         let mut probes = self.probe_row();
+        put_all_modes(ui.ctx(), self.view.all_modes);
         band_mode_menu(
             ui,
             mode,
@@ -2635,6 +2653,7 @@ impl SdroxideApp {
             &mut probes,
             cmds,
         );
+        self.view.all_modes = all_modes(ui.ctx());
         if let Some(p) = probes.picked {
             self.open_probe(p);
         }
@@ -2655,7 +2674,11 @@ impl SdroxideApp {
                 Probe::Qo100 => qo100_page || self.state.qo100.enabled,
             })
             .collect();
-        ProbeRow { lit, picked: None }
+        let rade_v1 = self
+            .digi_status
+            .as_ref()
+            .is_some_and(|s| s.config.rade_version == sdroxide_types::RadeVersion::V1);
+        ProbeRow { lit, picked: None, rade_v1 }
     }
 
     /// A PROBES chip was clicked: open its window, or close it if it is
@@ -3047,7 +3070,9 @@ impl SdroxideApp {
     /// CAT rig on a sound card — and on one already streaming so narrow a span
     /// that halving it would leave a single channel.
     fn decim_range(&self) -> Option<(f64, u32)> {
-        if self.caps.as_ref().is_some_and(|c| c.audio_mode) {
+        // The sound-card receiver decimates itself (/2, /4, /8 in Settings →
+        // Radio), and the engine does not decimate it again.
+        if self.caps.as_ref().is_some_and(|c| c.audio_mode || c.driver == "soundcard") {
             return None;
         }
         // The published rate is what the receiver runs at, which is already
@@ -4649,7 +4674,7 @@ impl SdroxideApp {
         // for this to write. Said on the chip rather than hidden: an operator
         // looking for the feature has to find out that this radio has not got
         // it, not that sdroxide has not.
-        let have_iq = self.state.sample_rate > 96_000.0;
+        let have_iq = records_iq(self.caps.as_ref(), self.state.sample_rate);
         ui.horizontal_wrapped(|ui| {
             let chip = ui
                 .add_enabled_ui(have_iq || iq, |ui| {
@@ -5885,24 +5910,13 @@ impl SdroxideApp {
         }
     }
 
-    /// Read the radio's settings if nothing has yet, where the connected radio
-    /// could be an FDM-DUO: [`Self::duo_presets_apply`] needs them, and they
-    /// are otherwise read only when Settings or the DIV box first asks. Without
-    /// this the power buttons, and the AMP panel's "never borrow DRV" rule,
-    /// were missing after a restart until Settings was opened (AJ3G, 18 Oct
-    /// 2026). Once read it is never `None` again; on a
-    /// remote client it is the replayed copy.
-    pub(in crate::app) fn load_radio_cfg_for_duo(&mut self) {
-        if self.radio_cfg.is_some() {
-            return;
-        }
-        let maybe_duo = self.caps.as_ref().is_some_and(|c| {
-            c.tx_channels > 0
-                && (c.driver == "elad"
-                    || (c.driver == "cat"
-                        && c.label == format!("{} (CAT)", sdroxide_types::CatFamily::Elad.label())))
-        });
-        if maybe_duo {
+    /// Read the radio's settings on first use. The main TX meter needs the
+    /// HPSDR detector calibration even when no settings window has been opened;
+    /// the FDM-DUO power presets and AMP panel need the same persisted config.
+    /// Once read it is never `None` again; on a remote client it is the replayed
+    /// copy.
+    pub(in crate::app) fn load_radio_cfg(&mut self) {
+        if self.radio_cfg.is_none() {
             self.radio_cfg = self.ctrl.radio_config();
         }
     }
@@ -7904,6 +7918,15 @@ fn cessb_value_text(db: f32) -> String {
     if db < 0.05 { tr!("topbar-off") } else { format!("{db:.0} dB") }
 }
 
+/// Whether the radio has I/Q for the REC popup to write: every source but a
+/// demod-audio one, the same test the engine makes before it opens the file.
+/// The sample rate says nothing about it — a sound card, an HPSDR or a Flex
+/// hands over real I/Q at 24…96 kHz — and is only a guess while no radio has
+/// said what it is.
+fn records_iq(caps: Option<&sdroxide_types::DeviceCaps>, sample_rate: f64) -> bool {
+    caps.map_or(sample_rate > 96_000.0, |c| !c.audio_mode)
+}
+
 /// The running I/Q capture's caption: size so far, and elapsed time derived
 /// from it (there is no separate clock — `mb` is all this has to go on).
 ///
@@ -9339,6 +9362,12 @@ fn band_chip_dial(mode: Mode, band: Band, std_hz: Option<f64>) -> Option<f64> {
     }
 }
 
+/// The V1 dial for one of FreeDV 3.0's calling frequencies: where V1 is on the
+/// lower sideband the dial is 3 kHz higher, for the same spectrum.
+fn rade_v1_dial(hz: f64) -> f64 {
+    if sdroxide_types::RadeVersion::V1.is_usually_lsb_at(hz) { hz + 3_000.0 } else { hz }
+}
+
 /// The dial after one press of the step row.
 ///
 /// Normally exactly `step` from where the dial is — the buttons move by the
@@ -9405,8 +9434,10 @@ fn band_mode_menu(
         shown.iter().partition(|b| b.edges().is_some_and(|(lo, _)| lo < 30e6));
     let band_w =
         shown.iter().map(|b| crate::chrome::chip_grid_min_width(ui, b.label())).fold(0.0, f32::max);
+    let rade_v1 = mode.is_rade() && probes.rade_v1;
     let mut band_chip = |ui: &mut egui::Ui, b: Band, size: egui::Vec2| {
         let std_hz = if digital { digi_freq_for_band(mode, b) } else { None };
+        let std_hz = if rade_v1 { std_hz.map(rade_v1_dial) } else { std_hz };
         let digi_hz = band_chip_dial(mode, b, std_hz);
         // A radio that publishes no tuning range keeps every band button:
         // `may_rx_span` reads an empty range list as "the driver didn't
@@ -9475,45 +9506,56 @@ fn band_mode_menu(
     crate::chrome::menu_caption(ui, &tr!("topbar-mode"));
     let tab_id = mode_tab_id(ui.ctx());
     let mut tab = mode_tab_for(ui.ctx(), mode);
+    // No room for an eighth tab on a phone: it would wrap onto one more row,
+    // and the point of the tabs there is not having to scroll.
+    let all = (crate::layout::tier(ui.ctx()) != crate::layout::Tier::Phone).then_some(ModeTab::All);
     crate::chrome::tab_bar(ui, |ui, bar| {
-        for t in ModeTab::ALL {
+        for t in ModeTab::SORTED.into_iter().chain(all) {
             if bar.tab(ui, tab == t, t.caption()).clicked() {
                 tab = t;
             }
         }
     });
-    ui.ctx().data_mut(|d| d.insert_temp(tab_id, (tab, mode)));
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(tab_id, (tab, mode));
+        // Where All is not offered the choice made elsewhere stands.
+        if all.is_some() {
+            d.insert_temp(all_modes_id(), tab == ModeTab::All);
+        }
+    });
     ui.add_space(4.0);
     // One width for every chip in the tab, its widest label's, so the tab is
     // a block of equal columns. Per tab rather than over all of them: VOICE's
     // short labels then stand several more to a row than DOMINOEX would let
     // them, which on a phone is the difference between scrolling and not.
-    // The edge bar takes a few points of it.
-    let mode_w = tab
-        .groups()
-        .iter()
-        .flat_map(|(_, modes)| modes.iter())
-        .map(|m| crate::chrome::chip_grid_min_width(ui, m.label()))
-        .chain(
-            (tab == ModeTab::of(Mode::Sam))
-                .then(|| crate::chrome::chip_grid_min_width(ui, &tr!("topbar-sam-mrc-chip"))),
-        )
-        .fold(0.0, f32::max)
-        + 6.0;
-    for &(sub, modes) in tab.groups() {
-        if let Some(sub) = sub {
-            digi_group_caption(ui, &sub.caption());
+    // The edge bar takes a few points of it. The list of every mode has one
+    // width per heading for the same reason.
+    if tab == ModeTab::All {
+        let mut shown: Vec<Mode> = Vec::new();
+        for t in ModeTab::SORTED {
+            digi_group_caption(ui, &t.caption());
+            // A mode on two tabs has one chip here, under the first.
+            let modes: Vec<Mode> = t
+                .groups()
+                .iter()
+                .flat_map(|(_, modes)| modes.iter().copied())
+                .filter(|m| !shown.contains(m))
+                .collect();
+            let w = mode_chips_width(ui, &modes);
+            mode_chips(ui, &modes, w, mode, state, station_tx, cmds);
+            shown.extend(modes);
         }
-        // SAM-MRC stands right behind SAM as a chip of its own.
-        let mrc_at = modes.iter().position(|m| *m == Mode::Sam).map(|p| p + 1);
-        let n = modes.len() + usize::from(mrc_at.is_some());
-        crate::chrome::chip_grid(ui, n, mode_w, |ui, i, size| match mrc_at {
-            Some(at) if i == at => sam_mrc_chip(ui, mode, state, size, station_tx, cmds),
-            Some(at) if i > at => mode_chip(ui, modes[i - 1], mode, state, size, station_tx, cmds),
-            _ => mode_chip(ui, modes[i], mode, state, size, station_tx, cmds),
-        });
+    } else {
+        let w =
+            tab.groups().iter().map(|(_, modes)| mode_chips_width(ui, modes)).fold(0.0, f32::max);
+        for &(sub, modes) in tab.groups() {
+            if let Some(sub) = sub {
+                digi_group_caption(ui, &sub.caption());
+            }
+            mode_chips(ui, modes, w, mode, state, station_tx, cmds);
+        }
     }
-    if tab == ModeTab::Utility {
+    if matches!(tab, ModeTab::Utility | ModeTab::All) {
         // Probes are windows, not modes: each decoder there sets its own
         // receiver up, so the chip opens the window and the window does
         // the rest. Here so that radiosondes are no longer only behind
@@ -9537,6 +9579,41 @@ fn band_mode_menu(
     if station_tx {
         tx_legend(ui);
     }
+}
+
+/// The width the widest of these mode chips needs, SAM-MRC's among them where
+/// SAM is.
+fn mode_chips_width(ui: &egui::Ui, modes: &[Mode]) -> f32 {
+    modes
+        .iter()
+        .map(|m| crate::chrome::chip_grid_min_width(ui, m.label()))
+        .chain(
+            modes
+                .contains(&Mode::Sam)
+                .then(|| crate::chrome::chip_grid_min_width(ui, &tr!("topbar-sam-mrc-chip"))),
+        )
+        .fold(0.0, f32::max)
+        + 6.0
+}
+
+/// A run of mode chips in equal columns `w` wide.
+fn mode_chips(
+    ui: &mut egui::Ui,
+    modes: &[Mode],
+    w: f32,
+    mode: Mode,
+    state: &RadioState,
+    station_tx: bool,
+    cmds: &mut Vec<Command>,
+) {
+    // SAM-MRC stands right behind SAM as a chip of its own.
+    let mrc_at = modes.iter().position(|m| *m == Mode::Sam).map(|p| p + 1);
+    let n = modes.len() + usize::from(mrc_at.is_some());
+    crate::chrome::chip_grid(ui, n, w, |ui, i, size| match mrc_at {
+        Some(at) if i == at => sam_mrc_chip(ui, mode, state, size, station_tx, cmds),
+        Some(at) if i > at => mode_chip(ui, modes[i - 1], mode, state, size, station_tx, cmds),
+        _ => mode_chip(ui, modes[i], mode, state, size, station_tx, cmds),
+    });
 }
 
 /// One mode chip of the MODE grid, with its TX/RX edge when the station
@@ -9660,12 +9737,34 @@ fn mode_tab_id(ctx: &egui::Context) -> egui::Id {
     crate::layout::salted_id(ctx, "band-menu-tab")
 }
 
+/// Whether the MODE section shows every mode at once. In egui's memory because
+/// the menu is a free function; the app hands it in before drawing the menu and
+/// takes it back into the view it saves ([`ViewState::all_modes`]).
+///
+/// [`ViewState::all_modes`]: crate::view::ViewState::all_modes
+fn all_modes_id() -> egui::Id {
+    egui::Id::new("band-menu-all-modes")
+}
+
+fn put_all_modes(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(all_modes_id(), on));
+}
+
+fn all_modes(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(all_modes_id())).unwrap_or(false)
+}
+
 /// The MODE tab to show: the one picked last, while the mode it was picked
-/// under is still the one in use, and otherwise the tab `mode` lives in.
+/// under is still the one in use or the new one is on it too (AM on
+/// Broadcast), and otherwise the tab `mode` lives in. The list of every mode
+/// stays until another tab is picked.
 fn mode_tab_for(ctx: &egui::Context, mode: Mode) -> ModeTab {
+    if all_modes(ctx) && crate::layout::tier(ctx) != crate::layout::Tier::Phone {
+        return ModeTab::All;
+    }
     let id = mode_tab_id(ctx);
     match ctx.data(|d| d.get_temp::<(ModeTab, Mode)>(id)) {
-        Some((t, m)) if m == mode => t,
+        Some((t, m)) if t != ModeTab::All && (m == mode || t.has(mode)) => t,
         _ => ModeTab::of(mode),
     }
 }
@@ -9781,10 +9880,14 @@ enum ModeTab {
     Data,
     /// Services one listens to — aircraft, ships — and the PROBES windows.
     Utility,
+    /// Every mode at once, under the other tabs' names as headings. Once
+    /// picked it stays, whatever the mode ([`all_modes_id`]).
+    All,
 }
 
 impl ModeTab {
-    const ALL: [ModeTab; 7] = [
+    /// The tabs that sort the modes, which is every one but [`ModeTab::All`].
+    const SORTED: [ModeTab; 7] = [
         ModeTab::Voice,
         ModeTab::Broadcast,
         ModeTab::Keyboard,
@@ -9803,6 +9906,7 @@ impl ModeTab {
             ModeTab::Image => tr!("topbar-digi-image"),
             ModeTab::Data => tr!("topbar-digi-data"),
             ModeTab::Utility => tr!("topbar-mode-tab-utility"),
+            ModeTab::All => tr!("topbar-mode-tab-all"),
         }
     }
 
@@ -9810,8 +9914,13 @@ impl ModeTab {
         MODE_TABS.iter().find(|(t, _)| *t == self).map_or(&[], |(_, g)| *g)
     }
 
-    /// The tab `m` is on. Every mode is on exactly one — see
-    /// `every_mode_is_in_exactly_one_tab`.
+    /// Whether `m` has a chip on this tab.
+    fn has(self, m: Mode) -> bool {
+        self.groups().iter().any(|(_, modes)| modes.contains(&m))
+    }
+
+    /// The tab `m` belongs to, the first that has it — see
+    /// `every_mode_is_in_a_tab`.
     fn of(m: Mode) -> ModeTab {
         MODE_TABS
             .iter()
@@ -9839,8 +9948,9 @@ impl SubGroup {
 /// One tab's chips, in runs under an optional heading.
 type ModeGroups = &'static [(Option<SubGroup>, &'static [Mode])];
 
-/// Every mode of [`Mode::ALL`] is in exactly one tab — see
-/// `every_mode_is_in_exactly_one_tab`.
+/// Every mode of [`Mode::ALL`] is in one tab, and AM and SAM in two: they are
+/// what most broadcasts are heard in as much as amateur voice modes (#1011).
+/// See `every_mode_is_in_a_tab`.
 const MODE_TABS: &[(ModeTab, ModeGroups)] = &[
     (
         ModeTab::Voice,
@@ -9864,7 +9974,10 @@ const MODE_TABS: &[(ModeTab, ModeGroups)] = &[
     // DRM and HD Radio are here rather than with the digital modes: they are
     // broadcasts to listen to, demodulators like WFM beside them, not modes
     // the digi engine works.
-    (ModeTab::Broadcast, &[(None, &[Mode::Wfm, Mode::Drm, Mode::HdRadio, Mode::Spec])]),
+    (
+        ModeTab::Broadcast,
+        &[(None, &[Mode::Am, Mode::Sam, Mode::Wfm, Mode::Drm, Mode::HdRadio, Mode::Spec])],
+    ),
     (
         ModeTab::Keyboard,
         &[(
@@ -9984,6 +10097,9 @@ impl Probe {
 pub(in crate::app) struct ProbeRow {
     pub(in crate::app) lit: Vec<Probe>,
     pub(in crate::app) picked: Option<Probe>,
+    /// RADE is set to V1, whose calling frequencies differ. Not about probes:
+    /// it rides here to leave [`band_mode_menu`]'s arguments as they are.
+    pub(in crate::app) rade_v1: bool,
 }
 
 /// The VFO A/B selector chips. In the frequency box on a desktop, in the VFO
@@ -10437,6 +10553,18 @@ mod tests {
         // The one rail VHF leaves is named as a stage of a three-stage front
         // end, not as the generic "Gain" of a receiver that has only one.
         assert_eq!(gain_label(R::TUNER_GAIN_ELEMENT, 3), "RF");
+    }
+
+    /// Proves: I/Q at a low rate (a sound card at 24 kHz) can be recorded; only
+    /// a demod-audio radio cannot, whatever its rate.
+    #[test]
+    fn iq_recording_follows_the_audio_mode_not_the_rate() {
+        let iq = sdroxide_types::DeviceCaps::default();
+        let audio = sdroxide_types::DeviceCaps { audio_mode: true, ..Default::default() };
+        assert!(records_iq(Some(&iq), 24_000.0));
+        assert!(!records_iq(Some(&audio), 192_000.0));
+        assert!(records_iq(None, 2_400_000.0));
+        assert!(!records_iq(None, 48_000.0));
     }
 
     /// The real-world bug this exists to catch: minutes and seconds computed
@@ -12409,20 +12537,21 @@ mod tests {
 
     /// MODE is sorted into tabs by a table in the UI, apart from the
     /// serialised [`Mode::ALL`]. A mode added there and forgotten here would
-    /// vanish from the menu, and one listed twice would light two chips — so
-    /// every mode is in exactly one tab.
+    /// vanish from the menu. One tab each, but for the two a broadcast is
+    /// heard in.
     #[test]
-    fn every_mode_is_in_exactly_one_tab() {
+    fn every_mode_is_in_a_tab() {
         let tabbed: Vec<Mode> = MODE_TABS
             .iter()
             .flat_map(|(_, groups)| groups.iter().flat_map(|(_, modes)| modes.iter().copied()))
             .collect();
         for m in Mode::ALL {
             let n = tabbed.iter().filter(|t| **t == m).count();
-            assert_eq!(n, 1, "{} is in {n} tabs", m.label());
+            let want = if matches!(m, Mode::Am | Mode::Sam) { 2 } else { 1 };
+            assert_eq!(n, want, "{} is in {n} tabs", m.label());
         }
-        assert_eq!(tabbed.len(), Mode::ALL.len(), "a tab holds a mode Mode::ALL does not");
-        for t in ModeTab::ALL {
+        assert!(tabbed.iter().all(|m| Mode::ALL.contains(m)), "a tab holds an unknown mode");
+        for t in ModeTab::SORTED {
             assert!(!t.groups().is_empty(), "{t:?} has no chips");
         }
     }
@@ -12456,6 +12585,54 @@ mod tests {
         ctx.data_mut(|d| d.insert_temp(id, (ModeTab::Image, Mode::Usb)));
         assert_eq!(mode_tab_for(&ctx, Mode::Usb), ModeTab::Image, "the picked tab was dropped");
         assert_eq!(mode_tab_for(&ctx, Mode::Psk), ModeTab::Keyboard, "a new mode kept the tab");
+        // AM picked on Broadcast is not taken over to Voice...
+        ctx.data_mut(|d| d.insert_temp(id, (ModeTab::Broadcast, Mode::Wfm)));
+        assert_eq!(mode_tab_for(&ctx, Mode::Am), ModeTab::Broadcast);
+        assert_eq!(mode_tab_for(&ctx, Mode::Lsb), ModeTab::Voice);
+        // ...and the list of every mode stays through any of them.
+        ctx.data_mut(|d| d.insert_temp(all_modes_id(), true));
+        assert_eq!(mode_tab_for(&ctx, Mode::Lsb), ModeTab::All);
+        assert_eq!(mode_tab_for(&ctx, Mode::Ft8), ModeTab::All);
+    }
+
+    /// With every mode shown at once, a chip from any of the groups is there
+    /// to click, AM's only once.
+    #[test]
+    fn the_list_of_every_mode_has_them_all() {
+        let (ctx, input) = desktop_ctx();
+        ctx.data_mut(|d| d.insert_temp(all_modes_id(), true));
+        let state = RadioState::default();
+        let out = ctx.run_ui(input, |ui| {
+            band_mode_menu(
+                ui,
+                Mode::Usb,
+                &state,
+                None,
+                false,
+                None,
+                true,
+                true,
+                &mut ProbeRow::default(),
+                &mut Vec::new(),
+            );
+        });
+        let mut seen: Vec<String> = Vec::new();
+        for s in &out.shapes {
+            collect_texts(&s.shape, &mut seen);
+        }
+        out.drop_without_applying_deltas();
+        for m in Mode::ALL {
+            let n = seen.iter().filter(|t| *t == m.label()).count();
+            assert_eq!(n, 1, "{} is drawn {n} times", m.label());
+        }
+    }
+
+    fn collect_texts(s: &egui::Shape, into: &mut Vec<String>) {
+        match s {
+            egui::Shape::Text(t) => into.push(t.galley.job.text.clone()),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| collect_texts(s, into)),
+            _ => {}
+        }
     }
 
     /// Every chip in the menu has its line, and the line stays a line: one
@@ -12633,7 +12810,7 @@ mod tests {
                 120.0,
                 true,
             );
-            for tab in ModeTab::ALL {
+            for tab in ModeTab::SORTED {
                 let h = band_menu_body_h(screen, tab);
                 if h > room {
                     over.push(format!("{screen:?} {tab:?}: {h} > {room}"));
