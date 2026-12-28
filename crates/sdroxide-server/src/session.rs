@@ -262,6 +262,7 @@ async fn run_session(
         ism_reports,
         tci_spots,
         freedv_stations,
+        digi_squelch_level,
         ism_status,
         adsb_status,
         vdl2_status,
@@ -293,6 +294,7 @@ async fn run_session(
             latest.ism_reports.clone(),
             latest.tci_spots.clone(),
             latest.freedv_stations.clone(),
+            latest.digi_squelch_level,
             latest.ism_status_replay(),
             latest.adsb_status.clone(),
             latest.vdl2_status.clone(),
@@ -364,6 +366,11 @@ async fn run_session(
     // And the FreeDV Reporter station list.
     if !freedv_stations.is_empty() {
         let _ = socket.send(msg(&ServerMsg::FreeDvStations(freedv_stations))).await;
+    }
+    // And the bar beside the squelch slider. Behind the state, whose mode it is
+    // for.
+    if digi_squelch_level.is_some() {
+        let _ = socket.send(msg(&ServerMsg::DigiSquelchLevel(digi_squelch_level))).await;
     }
     // The aircraft table, for the same reason: what is overhead is a condition.
     if let Some(st) = adsb_status {

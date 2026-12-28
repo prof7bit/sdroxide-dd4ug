@@ -306,6 +306,10 @@ pub(crate) struct Latest {
     /// The FreeDV Reporter station list. Replayed on connect because it is
     /// only sent again when something in it changes.
     pub freedv_stations: Vec<sdroxide_types::FreeDvStation>,
+    /// The bar beside the digital squelch slider. Replayed on connect because
+    /// it is only sent again when it changes, and without it a client takes
+    /// the slider to do nothing in this mode. `None` where it does nothing.
+    pub digi_squelch_level: Option<f32>,
     pub ism_status: Option<sdroxide_types::IsmStatus>,
     /// The ISM receive ledger's book as the statuses have built it up, by
     /// source id, with the clear count it belongs to. A status carries only
@@ -1231,6 +1235,10 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
                 Some(ServerMsg::CapabilitiesUpdated(c))
             }
             RadioEvent::State(s) => {
+                // The value belongs to the mode it was measured in.
+                if s.rx[0].mode != latest.state.rx[0].mode {
+                    latest.digi_squelch_level = None;
+                }
                 latest.state = s.clone();
                 Some(ServerMsg::State(s))
             }
@@ -1351,7 +1359,10 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
             RadioEvent::HellColumns { seq, rows, cols } => {
                 Some(ServerMsg::HellColumns { seq, rows, cols })
             }
-            RadioEvent::DigiSquelchLevel(l) => Some(ServerMsg::DigiSquelchLevel(l)),
+            RadioEvent::DigiSquelchLevel(l) => {
+                latest.digi_squelch_level = l;
+                Some(ServerMsg::DigiSquelchLevel(l))
+            }
             RadioEvent::VoiceStatus(v) => {
                 latest.voice = Some(v.clone());
                 Some(ServerMsg::VoiceStatus(v))
