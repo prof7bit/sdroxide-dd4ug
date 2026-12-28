@@ -9,11 +9,14 @@ tag into the release text.
 
 - **RADE V1 stays.** The original dropped it with 1.9.0 and has only V2
   now. Here you still choose between the two on the RADE panel.
-- **V2 is the default** and normally on the upper sideband on every band,
-  as in FreeDV 3.0. V1 still uses LSB on 160, 80 and 40 m. Your LSB/USB
-  choice lasts until you change the band or the version.
-- The band buttons in RADE go to the calling frequency of the selected
-  version: on 40 m 7.174 MHz for V2, 7.177 MHz for V1.
+- **V2 is the default** RADE version.
+- **The RADE sideband is yours alone.** LSB/USB stays as you set it. It no
+  longer changes with the band or with V1/V2, and it is on USB after a
+  start. A click on a RADE station still takes that station's sideband. If
+  it reports none, a V1 station is taken to be on LSB on 160, 80 and 40 m,
+  and everything else on USB.
+- The band buttons in RADE go to the calling frequency for your sideband:
+  on 40 m 7.174 MHz on USB, 7.177 MHz on LSB.
 - My own RADE V2 code is replaced by the original's. The TX filter, the
   complete end of a transmission and the station list are still there.
 - The second FreeDV Reporter server is gone, with its field in the

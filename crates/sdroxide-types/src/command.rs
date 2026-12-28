@@ -1402,16 +1402,9 @@ pub enum Command {
     /// Appended for the usual reason — postcard numbers variants by position.
     AddStandardMemories,
 
-    /// Put RADE on the lower (`true`) or upper sideband. The choice lasts
-    /// until the dial leaves the band or the RADE version changes; then the
-    /// usual one is back (see [`crate::RadeVersion::is_usually_lsb_at`]).
+    /// Put RADE on the lower (`true`) or upper sideband. It stays there until
+    /// the next of these: neither the band nor the RADE version changes it.
     /// Ignored outside RADE and while transmitting. Appended for the usual
     /// reason.
     SetRadeSideband(bool),
-
-    /// Take the sideband of a station RADE has just been tuned to: `true` the
-    /// lower, `None` where it did not say, which means the usual one.
-    /// Ignored outside RADE and while transmitting. Appended for the usual
-    /// reason.
-    FollowRadeSideband(Option<bool>),
 }

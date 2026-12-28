@@ -4,7 +4,7 @@
 > Expect rough edges and possible incompatibilities, and please don't report problems with it to the upstream project; the rest of this README describes the official program.
 >
 > - **RADE V1** next to V2, switchable on the RADE panel, also from remote and web clients. The original has only V2 now
-> - **LSB/USB** switch for RADE (V2 is normally on USB, V1 follows the band), also following the sideband of reported stations
+> - **LSB/USB** switch for RADE that stays as you set it; a click on a reported station takes its sideband
 > - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
 > - **FreeDV Reporter:** reports the RADE version and the sideband; V1/V2 markers on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions

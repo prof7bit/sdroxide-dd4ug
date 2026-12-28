@@ -4565,7 +4565,7 @@ rade-callsign-station-put-end-over =
 
     Een minuut vastgehouden nadat het signaal weg is, en laten vallen wanneer je zelf een zending begint: het noemt het station op de frequentie, niet elk station dat de ontvanger ooit heeft gehoord.
 rade-open-close-rade-over-modem-v1 = Een RADE-zending openen of sluiten. De modem heeft ~120 ms spraak nodig voordat het eerste frame uitgaat, en stuurt een end-of-over-frame wanneer je stopt, dus de zending loopt een klein stukje door na de knop.
-rade-sideband-tip = De zijband voor RADE. Omschakelen verplaatst de frequentie niet. V2 zit normaal overal op de bovenste zijband, V1 op de onderste op 160, 80 en 40 m en elders op de bovenste. Een keuze hier geldt tot je de band verlaat of van versie wisselt.
+rade-sideband-tip = De zijband voor RADE. Omschakelen verplaatst de frequentie niet. Ze blijft zoals hier ingesteld: een bandwissel of V1/V2 verandert haar niet. Een klik op een RADE-station neemt de zijband van dat station over. V2-stations zitten normaal overal op de bovenste, V1-stations op de onderste op 160, 80 en 40 m.
 rade-version-tip = Welke RADE-golfvorm wordt ontvangen en gezonden. De twee zijn niet compatibel: je hoort alleen stations met dezelfde versie. FreeDV 3.0 zendt alleen V2, FreeDV 2.x zendt V1. Tijdens het zenden kun je niet wisselen.
 rade-signal-too-high = ⚠ SIGNAAL TE HOOG
 rade-signal-too-low = ⚠ SIGNAAL TE LAAG

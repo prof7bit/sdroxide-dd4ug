@@ -840,10 +840,10 @@ pub struct RadioState {
     /// position.
     #[serde(default)]
     pub pa_enable: Option<bool>,
-    /// RADE: `Some(true)` puts it on the lower sideband, for V1 on the low
-    /// bands or because the operator chose it. `None` is the upper one, as
-    /// [`Mode::is_lower_sideband_at`] has it for RADE. The engine keeps it up
-    /// to date with dial, version and choice. Appended last: postcard numbers fields by position.
+    /// RADE: `Some(true)` puts it on the lower sideband. `None` is the upper
+    /// one, as [`Mode::is_lower_sideband_at`] has it for RADE. Only the
+    /// operator changes it, on the panel or with a click on a station.
+    /// Appended last: postcard numbers fields by position.
     #[serde(default)]
     pub rade_lsb: Option<bool>,
 }

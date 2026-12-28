@@ -2674,11 +2674,7 @@ impl SdroxideApp {
                 Probe::Qo100 => qo100_page || self.state.qo100.enabled,
             })
             .collect();
-        let rade_v1 = self
-            .digi_status
-            .as_ref()
-            .is_some_and(|s| s.config.rade_version == sdroxide_types::RadeVersion::V1);
-        ProbeRow { lit, picked: None, rade_v1 }
+        ProbeRow { lit, picked: None }
     }
 
     /// A PROBES chip was clicked: open its window, or close it if it is
@@ -9362,11 +9358,10 @@ fn band_chip_dial(mode: Mode, band: Band, std_hz: Option<f64>) -> Option<f64> {
     }
 }
 
-/// The V1 dial for one of FreeDV 3.0's calling frequencies: where V1 is on the
-/// lower sideband the dial is 3 kHz higher, for the same spectrum.
-fn rade_v1_dial(hz: f64) -> f64 {
-    if sdroxide_types::RadeVersion::V1.is_usually_lsb_at(hz) { hz + 3_000.0 } else { hz }
-}
+/// How much higher the RADE dial is on the lower sideband, in Hz, for the same
+/// spectrum as on one of FreeDV 3.0's calling frequencies, which are for the
+/// upper one.
+const RADE_LSB_DIAL_SHIFT: f64 = 3_000.0;
 
 /// The dial after one press of the step row.
 ///
@@ -9434,10 +9429,10 @@ fn band_mode_menu(
         shown.iter().partition(|b| b.edges().is_some_and(|(lo, _)| lo < 30e6));
     let band_w =
         shown.iter().map(|b| crate::chrome::chip_grid_min_width(ui, b.label())).fold(0.0, f32::max);
-    let rade_v1 = mode.is_rade() && probes.rade_v1;
+    let rade_lsb = state.forced_lsb(mode) == Some(true);
     let mut band_chip = |ui: &mut egui::Ui, b: Band, size: egui::Vec2| {
         let std_hz = if digital { digi_freq_for_band(mode, b) } else { None };
-        let std_hz = if rade_v1 { std_hz.map(rade_v1_dial) } else { std_hz };
+        let std_hz = if rade_lsb { std_hz.map(|hz| hz + RADE_LSB_DIAL_SHIFT) } else { std_hz };
         let digi_hz = band_chip_dial(mode, b, std_hz);
         // A radio that publishes no tuning range keeps every band button:
         // `may_rx_span` reads an empty range list as "the driver didn't
@@ -10097,9 +10092,6 @@ impl Probe {
 pub(in crate::app) struct ProbeRow {
     pub(in crate::app) lit: Vec<Probe>,
     pub(in crate::app) picked: Option<Probe>,
-    /// RADE is set to V1, whose calling frequencies differ. Not about probes:
-    /// it rides here to leave [`band_mode_menu`]'s arguments as they are.
-    pub(in crate::app) rade_v1: bool,
 }
 
 /// The VFO A/B selector chips. In the frequency box on a desktop, in the VFO

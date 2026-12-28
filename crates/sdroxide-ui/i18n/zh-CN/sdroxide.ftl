@@ -4535,7 +4535,7 @@ rade-callsign-station-put-end-over =
 
     信号消失后保持一分钟，并在你开始自己的通话时清除：它指的是当前频率上的电台，而不是接收机曾经听到过的所有电台。
 rade-open-close-rade-over-modem-v1 = 开始或结束一次 RADE 通话。调制解调器在第一帧发出之前需要约 120 ms 的语音，并在你停止时发送一个通话结束帧，因此发射会在按钮松开后再持续一小段时间。
-rade-sideband-tip = RADE 使用的边带。切换时频率不变。V2 通常在所有波段使用上边带；V1 在 160、80 和 40 米使用下边带，其余波段使用上边带。此处的选择在离开该波段或更换版本之前有效。
+rade-sideband-tip = RADE 使用的边带。切换时频率不变。此处的设置保持不变：更换波段或切换 V1/V2 都不会改变它。点击某个 RADE 电台会采用该电台的边带。V2 电台通常在所有波段使用上边带，V1 电台在 160、80 和 40 米使用下边带。
 rade-version-tip = 接收和发射使用哪种 RADE 波形。两者不兼容：只能听到使用相同版本的电台。FreeDV 3.0 只发射 V2，FreeDV 2.x 发射 V1。发射时无法更改。
 rade-signal-too-high = ⚠ 信号过高
 rade-signal-too-low = ⚠ 信号过低

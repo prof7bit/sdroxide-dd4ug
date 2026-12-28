@@ -4563,7 +4563,7 @@ rade-callsign-station-put-end-over =
 
     Sinyal gittikten sonra bir dakika tutulur ve kendi yayınınızı başlattığınızda düşer: alıcının şimdiye dek duyduğu her istasyonu değil, frekanstaki istasyonu adlandırır.
 rade-open-close-rade-over-modem-v1 = Bir RADE yayını açın ya da kapatın. Modem, ilk çerçeve gitmeden önce yaklaşık 120 ms konuşmaya ihtiyaç duyar ve durduğunuzda bir over sonu çerçevesi gönderir; bu yüzden yayın, düğmenin biraz ötesinde sürer.
-rade-sideband-tip = RADE için yan bant. Değiştirmek frekansı kaydırmaz. V2 normalde her yerde üst yan banttadır; V1, 160, 80 ve 40 m'de alt, diğer bantlarda üst yan banttadır. Buradaki seçim, banttan ayrılana veya sürümü değiştirene kadar geçerlidir.
+rade-sideband-tip = RADE için yan bant. Değiştirmek frekansı kaydırmaz. Burada seçildiği gibi kalır: ne bant değişikliği ne de V1/V2 onu değiştirir. Bir RADE istasyonuna tıklamak o istasyonun yan bandını alır. V2 istasyonları normalde her yerde üst, V1 istasyonları 160, 80 ve 40 m'de alt yan banttadır.
 rade-version-tip = Hangi RADE dalga biçiminin alınıp gönderileceği. İkisi uyumlu değildir: yalnızca aynı sürümü kullanan istasyonları duyarsınız. FreeDV 3.0 yalnızca V2, FreeDV 2.x ise V1 gönderir. Gönderim sırasında değiştirilemez.
 rade-signal-too-high = ⚠ SİNYAL ÇOK YÜKSEK
 rade-signal-too-low = ⚠ SİNYAL ÇOK ALÇAK

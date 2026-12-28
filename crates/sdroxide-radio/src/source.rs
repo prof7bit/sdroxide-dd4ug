@@ -934,8 +934,8 @@ pub trait IqSource: Send {
         Ok(())
     }
 
-    /// The sideband RADE is on: `Some(true)` the lower, for V1 on the low
-    /// bands or by the operator's choice, otherwise the upper. Only for a source that works the sideband out itself
+    /// The sideband RADE is on: `Some(true)` the lower, otherwise the upper.
+    /// Only for a source that works the sideband out itself
     /// ([`Self::resolves_band_sideband`]); every other one is handed the
     /// result as the mode. Sent ahead of every [`Self::set_control_mode`].
     fn set_forced_sideband(&mut self, _lower: Option<bool>) {}

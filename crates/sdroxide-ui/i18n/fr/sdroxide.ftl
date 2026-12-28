@@ -4572,7 +4572,7 @@ rade-callsign-station-put-end-over =
 
     Conservé une minute après la disparition du signal, et abandonné lorsque vous commencez un trafic à vous : il nomme la station sur la fréquence, non toutes les stations que le récepteur a jamais entendues.
 rade-open-close-rade-over-modem-v1 = Ouvrir ou fermer un trafic RADE. Le modem a besoin d'environ 120 ms de parole avant que la première trame ne parte, et envoie une trame de fin de trafic lorsque vous arrêtez, si bien que l'émission se prolonge un peu après le bouton.
-rade-sideband-tip = La bande latérale pour RADE. Le changement ne déplace pas la fréquence. V2 est normalement en bande latérale supérieure partout, V1 en inférieure sur 160, 80 et 40 m et en supérieure ailleurs. Un choix fait ici vaut jusqu'à ce que vous quittiez la bande ou changiez de version.
+rade-sideband-tip = La bande latérale pour RADE. Le changement ne déplace pas la fréquence. Elle reste telle que réglée ici : ni un changement de bande ni V1/V2 ne la modifient. Un clic sur une station RADE prend sa bande latérale. Les stations V2 sont normalement en supérieure partout, les stations V1 en inférieure sur 160, 80 et 40 m.
 rade-version-tip = Quelle forme d'onde RADE recevoir et émettre. Les deux ne sont pas compatibles : vous n'entendez que les stations de même version. FreeDV 3.0 n'émet que V2, FreeDV 2.x émet V1. Impossible de changer pendant l'émission.
 rade-signal-too-high = ⚠ SIGNAL TROP HAUT
 rade-signal-too-low = ⚠ SIGNAL TROP BAS

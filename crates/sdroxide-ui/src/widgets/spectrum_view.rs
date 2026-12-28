@@ -13,8 +13,8 @@ use eframe::egui::{
     pos2, vec2,
 };
 use sdroxide_types::{
-    Command, Mode, RadioState, RxId, SkimmerKind, SkimmerSpot, SpectrumFrame, Spot, Vfo,
-    WheelAction, WheelSettings,
+    Command, Mode, RadeVersion, RadioState, RxId, SkimmerKind, SkimmerSpot, SpectrumFrame, Spot,
+    Vfo, WheelAction, WheelSettings,
 };
 
 use crate::signal_click::{self, SignalClick};
@@ -1447,11 +1447,17 @@ fn tune_to_net_spot(
     follow_spot_sideband(spot, cmds);
 }
 
-/// After tuning onto a RADE station: take its sideband, or the band's usual one
-/// where it does not say. Behind the tune and the mode, which it depends on.
+/// After tuning onto a RADE station: take its sideband. Where it does not say,
+/// take what its RADE version usually is on there. Behind the mode, which it
+/// depends on.
 pub(crate) fn follow_spot_sideband(spot: &Spot, cmds: &mut Vec<Command>) {
     if spot.kind == sdroxide_types::SpotKind::FreeDv && spot.radio_mode() == Some(Mode::Rade) {
-        cmds.push(Command::FollowRadeSideband(spot.lsb));
+        let version = match spot.mode.trim().to_ascii_uppercase().as_str() {
+            "RADEV1" => RadeVersion::V1,
+            _ => RadeVersion::V2,
+        };
+        let lower = spot.lsb.unwrap_or_else(|| version.is_usually_lsb_at(spot.freq_hz));
+        cmds.push(Command::SetRadeSideband(lower));
     }
 }
 
@@ -4112,6 +4118,31 @@ mod tests {
             snr_db: None,
             color: None,
         }
+    }
+
+    /// A click on a RADE station takes the sideband it reports. One that
+    /// reports none is taken to be where its own version usually is.
+    #[test]
+    fn a_rade_station_brings_its_sideband() {
+        let sideband = |mode: &str, lsb, freq_hz| {
+            let spot = Spot {
+                kind: sdroxide_types::SpotKind::FreeDv,
+                mode: mode.into(),
+                lsb,
+                freq_hz,
+                ..cw_spot()
+            };
+            let mut cmds = Vec::new();
+            follow_spot_sideband(&spot, &mut cmds);
+            cmds
+        };
+        let lower = |on| vec![Command::SetRadeSideband(on)];
+        assert_eq!(sideband("RADEV1", Some(false), 7_177_000.0), lower(false));
+        assert_eq!(sideband("RADEV2", Some(true), 14_236_000.0), lower(true));
+        assert_eq!(sideband("RADEV1", None, 7_177_000.0), lower(true));
+        assert_eq!(sideband("RADEV1", None, 14_236_000.0), lower(false));
+        assert_eq!(sideband("RADEV2", None, 7_174_000.0), lower(false));
+        assert_eq!(sideband("USB", None, 7_177_000.0), Vec::new(), "not RADE");
     }
 
     /// Clicking a cluster spot while already in CW keeps the operator's

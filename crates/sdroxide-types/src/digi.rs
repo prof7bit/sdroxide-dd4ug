@@ -674,8 +674,9 @@ impl RadeVersion {
     }
 
     /// Whether this waveform is usually sent on the lower sideband at
-    /// `dial_hz`. V1 keeps phone practice, as SSTV does: the lower one on 160,
-    /// 80 and 40 m. V2 is on the upper one everywhere.
+    /// `dial_hz`: the guess for a station that does not say. V1 keeps phone
+    /// practice, as SSTV does: the lower one on 160, 80 and 40 m. V2 is on the
+    /// upper one everywhere.
     pub fn is_usually_lsb_at(self, dial_hz: f64) -> bool {
         self == RadeVersion::V1 && crate::Mode::Sstv.is_lower_sideband_at(dial_hz)
     }

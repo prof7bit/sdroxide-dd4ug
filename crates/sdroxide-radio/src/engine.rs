@@ -4042,9 +4042,6 @@ struct Engine {
     /// Whether the Hermes-Lite 2's PA was last on or off on each band — see
     /// [`sdroxide_config::Session::band_pa`] and [`Engine::follow_band_pa`].
     band_pa: sdroxide_config::BandPa,
-    /// The RADE sideband the operator chose, `true` for the lower, with the
-    /// band and version it was chosen for. See [`Engine::settle_rade_sideband`].
-    rade_lsb_choice: Option<(Band, sdroxide_types::RadeVersion, bool)>,
     /// The configured Hermes-Lite 2 PA setting (`HpsdrConfig::pa_enable`), for
     /// a band with no choice of its own. Held here because
     /// [`Engine::follow_band_pa`] runs every tick.
@@ -5418,7 +5415,6 @@ fn engine_thread(
         band_drive,
         band_tune_drive,
         band_pa,
-        rade_lsb_choice: None,
         gain_slot_seen,
         gain_per_band: !radio_cfg.same_gain_all_bands,
         want_gains,
@@ -8849,7 +8845,6 @@ impl Engine {
     /// Command the radio into [`Self::control_mode`], with RADE's sideband
     /// ahead of it for a radio that resolves the sideband itself.
     fn push_control_mode(&mut self) {
-        self.settle_rade_sideband();
         self.source.set_forced_sideband(self.state.rade_lsb);
         let _ = self.source.set_control_mode(self.control_mode());
     }
@@ -10382,15 +10377,7 @@ impl Engine {
                 // Not under an over: the rig must not change sideband while it
                 // is transmitting.
                 if mode.is_rade() && !self.tx_active {
-                    self.choose_rade_sideband(Some(lower));
-                    self.update_tuning();
-                }
-                self.emit_state();
-            }
-            FollowRadeSideband(station) => {
-                let mode = self.state.rx[0].mode;
-                if mode.is_rade() && !self.tx_active {
-                    self.choose_rade_sideband(station);
+                    self.state.rade_lsb = lower.then_some(true);
                     self.update_tuning();
                 }
                 self.emit_state();
@@ -16632,9 +16619,6 @@ impl Engine {
         // `apply_control`, which applies the profile on the same terms.
         let profile =
             (self.state.rx[rx.index()].mode != mode).then(|| self.mode_profiles.effective(mode));
-        if rx == RxId::Main {
-            self.settle_rade_sideband();
-        }
         // The narrow RADE filter is the main receiver's: only it has a decoder.
         let (lo, hi) = match rx {
             RxId::Main => self.rx_filter_at(mode, dial),
@@ -19638,39 +19622,17 @@ impl Engine {
         }
     }
 
-    /// Put RADE on `lower`, or on the usual sideband for `None`, for as long
-    /// as band and version stay.
-    fn choose_rade_sideband(&mut self, lower: Option<bool>) {
-        let band = Band::containing(self.state.rx_freq_hz());
-        let version = self.digi_config.rade_version;
-        self.rade_lsb_choice = lower.map(|l| (band, version, l));
-        self.settle_rade_sideband();
-    }
-
-    /// Bring [`RadioState::rade_lsb`] up to date: the operator's choice while
-    /// it holds, otherwise what the version usually is on here. A choice is
-    /// dropped once the band or the version is another one.
-    fn settle_rade_sideband(&mut self) {
-        let dial = self.state.rx_freq_hz();
-        let here = (Band::containing(dial), self.digi_config.rade_version);
-        self.rade_lsb_choice = self.rade_lsb_choice.filter(|&(b, v, _)| (b, v) == here);
-        let lower = match self.rade_lsb_choice {
-            Some((_, _, lower)) => lower,
-            None => here.1.is_usually_lsb_at(dial),
-        };
-        self.state.rade_lsb = lower.then_some(true);
-    }
-
     /// Keep a band-dependent sideband following the dial.
     ///
-    /// Analog SSTV and RADE V1 have one — LSB on 160/80/40 m, USB above — so
+    /// Analog SSTV has one — LSB on 160/80/40 m, USB above — so
     /// tuning across that boundary has to mirror the passband (sideband lives
     /// in the sign of the filter edges, which is what puts the demodulator on
     /// the right side and, at key-down, the modulator), and tell a rig that is
-    /// doing the receiving. Every other mode's sideband is fixed, so this
-    /// leaves them alone.
+    /// doing the receiving. RADE is on the sideband the operator chose
+    /// ([`RadioState::rade_lsb`]) wherever the dial is, and its passband is
+    /// kept on that side. Every other mode's sideband is fixed, so this leaves
+    /// them alone.
     fn follow_sideband(&mut self) {
-        self.settle_rade_sideband();
         let mode = self.state.rx[0].mode;
         if !mode.sideband_follows_band() && !mode.is_rade() {
             return;

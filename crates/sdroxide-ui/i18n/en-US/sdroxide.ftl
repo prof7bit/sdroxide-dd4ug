@@ -5159,7 +5159,7 @@ rade-callsign-station-put-end-over =
 
     Held for a minute after the signal goes, and dropped when you start an over of your own: it names the station on frequency, not every station the receiver has ever heard.
 rade-open-close-rade-over-modem-v1 = Open or close a RADE over. The modem needs ~120 ms of speech before the first frame goes out, and sends an end-of-over frame when you stop, so transmit runs on a little past the button.
-rade-sideband-tip = The sideband for RADE. Switching leaves the dial where it is. V2 is normally on the upper sideband everywhere, V1 on the lower one on 160, 80 and 40 m and the upper elsewhere. A choice made here lasts until you leave the band or change the version.
+rade-sideband-tip = The sideband for RADE. Switching leaves the dial where it is. It stays as set here: neither a band change nor V1/V2 switches it. A click on a RADE station takes that station's sideband. V2 stations are normally on the upper one everywhere, V1 stations on the lower one on 160, 80 and 40 m.
 rade-version-tip = Which RADE waveform to receive and transmit. The two are not compatible: you only hear stations on the same version. FreeDV 3.0 sends V2 only, FreeDV 2.x sends V1. It cannot be changed while transmitting.
 rade-signal-too-high = ⚠ SIGNAL TOO HIGH
 rade-signal-too-low = ⚠ SIGNAL TOO LOW

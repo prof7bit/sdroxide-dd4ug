@@ -10257,9 +10257,8 @@ only.
   SSTV is the one mode whose sideband follows the band — a phone emission that
   keeps phone practice, LSB on 160, 80 and 40 m and USB on 60 m, 30 m and
   above — so there `DIGI` means the rig's DATA position on *that* sideband
-  (LSB-D / DATA-LSB on the low bands, USB-D above them). **RADE V1** does the
-  same; RADE V2 (FreeDV 3.0) is USB on every band, like the other digital modes,
-  unless you choose LSB on its panel. **SSTV-FM** is
+  (LSB-D / DATA-LSB on the low bands, USB-D above them). **RADE** is on the
+  sideband you choose on its panel, on every band. **SSTV-FM** is
   not part of this: it modulates an FM carrier, so the rig is put in FM (with the
   data input selected where the family has one) whatever this is set to.
 - **CW keying** — where CW you send comes from, `Rig keyer (CAT)` or
@@ -17758,22 +17757,23 @@ What is different on V2:
 - **FreeDV Reporter** reports name the version, so the server lists you as
   `RADEV2`.
 
-**Sideband.** V2 is normally on the upper sideband on every band, as in FreeDV
-3.0. V1 takes its sideband from the band: lower on 160, 80 and 40 m, upper
-elsewhere, 60 m included. The **LSB** and **USB** chips in the RADE panel override
-that, for stations that work the other one. The dial stays
+**Sideband.** You choose it with the **LSB** and **USB** chips in the RADE
+panel, and it stays there: neither a band change nor V1/V2 switches it. After a
+start it is on **USB**. V2 stations are normally on the upper sideband on every
+band, as in FreeDV 3.0; V1 stations are normally on the lower one on 160, 80 and
+40 m and on the upper one elsewhere, 60 m included. The dial stays
 where it is, so a signal found on one sideband needs retuning on the other, by
 about 3 kHz. The waterfall view is mirrored about the dial, keeping your zoom, so
 that the passband stays in sight. Receive, transmit, the waterfall and the mode commanded
-to a CAT rig all follow. The choice lasts while you tune within the band and is
-dropped when you leave it or change between V1 and V2. It cannot be changed
-while transmitting.
+to a CAT rig all follow. The band buttons go to the calling frequency for the
+sideband you are on: on 40 m 7.174 MHz on USB and 7.177 MHz on LSB, which is the
+same place on the air. The sideband cannot be changed while transmitting.
 
 FreeDV Reporter carries the sideband with each frequency, though many stations
 do not send it. Yours is sent. Clicking a RADE station's marker or its row in
 the SPOTS window tunes to the frequency it reports, switches to RADE and takes
-its sideband, or the usual one if it sends none. It does not change between V1
-and V2.
+its sideband. For a station that sends none it takes the usual one for that
+station's RADE version, as above. It does not change between V1 and V2.
 
 **Transmit filter.** The **TX FILTER** chip in the RADE panel narrows the
 audio you transmit to little more than the signal's carriers: flat from 650 to
