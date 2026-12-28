@@ -6,7 +6,7 @@
 > - **RADE V1** next to V2, switchable on the RADE panel, also from remote and web clients. The original has only V2 now
 > - **LSB/USB** switch for RADE (V2 is normally on USB, V1 follows the band), also following the sideband of reported stations
 > - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
-> - **FreeDV Reporter:** additionally uses the RADE V2 test server; V1/V2 markers on the panadapter
+> - **FreeDV Reporter:** reports the RADE version and the sideband; V1/V2 markers on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions
 > - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
 > - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side; **KEEP ZOOM** (FFT → Waterfall box) keeps the zoom and the view on a mode change, except in FT8, FT4, JS8 and WSPR

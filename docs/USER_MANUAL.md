@@ -15038,13 +15038,6 @@ tab itself is:
 - **Server → Host** and **Port** — the public server (`qso.freedv.org:80`) by
   default. **TLS (wss://)** is greyed out: it is not implemented yet, and FreeDV
   GUI uses plain `ws://` too.
-- **Server → 2nd host** — a second server to use at the same time, on port 80;
-  by default `reporter-radev2.k6aq.net`, where FreeDV's RADE V2 testers gather
-  for now. You are reported to it only while on **RADE V2**; on V1 sdroxide
-  signs in there as a viewer and sends nothing about your station. On V2 both
-  servers are told the same. Stations are always read from both and combined:
-  one that both list with the same callsign and locator, within 1 kHz, appears
-  once. Leave the field empty to use only the first server.
 - **Reporting → Report stations I decode** sends a reception report for each
   callsign recovered from a received RADE station's text channel, and keeps
   saying it is heard while it stays in sync. **Show other reporter
@@ -17762,9 +17755,8 @@ What is different on V2:
   seconds, so it appears while the station is still talking. It needs at least
   about 4.5 s of good signal. Only A–Z, 0–9 and `/` are sent, up to 32
   characters.
-- **FreeDV Reporter** reports name the version, so a server lists you as
-  `RADEV2`. By default you are reported to FreeDV's server for V2 testing as well
-  ([§6.6](#66-freedv-freedv-reporter)).
+- **FreeDV Reporter** reports name the version, so the server lists you as
+  `RADEV2`.
 
 **Sideband.** V2 is normally on the upper sideband on every band, as in FreeDV
 3.0. V1 takes its sideband from the band: lower on 160, 80 and 40 m, upper

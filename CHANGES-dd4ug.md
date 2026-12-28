@@ -15,8 +15,10 @@ tag into the release text.
 - The band buttons in RADE go to the calling frequency of the selected
   version: on 40 m 7.174 MHz for V2, 7.177 MHz for V1.
 - My own RADE V2 code is replaced by the original's. The TX filter, the
-  complete end of a transmission, the station list and the second
-  FreeDV Reporter server are still there.
+  complete end of a transmission and the station list are still there.
+- The second FreeDV Reporter server is gone, with its field in the
+  settings. It was only for the V2 beta test. V1 and V2 stations are all
+  on qso.freedv.org now.
 - A digital-mode panel now opens where you left it in that mode, as in the
   original. If you never moved it, it opens two thirds of the way.
 - Remote clients and servers must use this build too: protocol 65250.
