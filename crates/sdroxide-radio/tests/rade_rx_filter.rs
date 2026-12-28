@@ -87,6 +87,24 @@ fn the_receive_filter_follows_version_and_sideband() {
     assert_eq!(passband_after(Command::SetRadeSideband(false)), (450.0, 2500.0), "upper");
     assert_eq!(passband_after(tune(RADE_40M)), (450.0, 2500.0), "V1 stays upper on 40 m");
     assert_eq!(passband_after(version(RadeVersion::V2)), (850.0, 2100.0), "V2 again");
+    // A width set by hand stays, until the version changes.
+    let by_hand = Command::SetFilter { rx: RxId::Main, lo: 300.0, hi: 2700.0 };
+    assert_eq!(passband_after(by_hand), (300.0, 2700.0));
+    assert_eq!(passband_after(tune(RADE_40M + 100.0)), (300.0, 2700.0), "tuning keeps it");
+    let lower = Command::SetRadeSideband(true);
+    assert_eq!(passband_after(lower), (-2700.0, -300.0), "mirrored, same width");
+    let no_tx_filter = Command::SetDigiConfig(DigiConfig {
+        rade_version: RadeVersion::V2,
+        rade_tx_filter: false,
+        ..DigiConfig::default()
+    });
+    assert_eq!(passband_after(no_tx_filter), (-2700.0, -300.0), "another setting keeps it");
+    assert_eq!(passband_after(version(RadeVersion::V1)), (-2500.0, -450.0), "V1's own");
+    // The other VFO takes it along.
+    let by_hand = Command::SetFilter { rx: RxId::Main, lo: -2000.0, hi: -500.0 };
+    assert_eq!(passband_after(by_hand), (-2000.0, -500.0));
+    assert_eq!(passband_after(Command::CopyAtoB), (-2000.0, -500.0));
+    assert_eq!(passband_after(Command::SelectVfo(Vfo::B)), (-2000.0, -500.0), "a stored width");
     // Another mode gets its own passband again.
     let usb = Command::SetMode { rx: RxId::Main, mode: Mode::Usb };
     assert_eq!(passband_after(usb), Mode::Usb.default_filter(), "USB is not narrowed");

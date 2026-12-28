@@ -15,6 +15,9 @@ tag into the release text.
   start. A click on a RADE station still takes that station's sideband. If
   it reports none, a V1 station is taken to be on LSB on 160, 80 and 40 m,
   and everything else on USB.
+- **RADE receive filter:** a width set by hand now stays while you tune.
+  The filter is fitted again whenever the RADE version changes, also when
+  a loaded profile or another radio of the station changes it.
 - The band buttons in RADE go to the calling frequency for your sideband:
   on 40 m 7.174 MHz on USB, 7.177 MHz on LSB.
 - My own RADE V2 code is replaced by the original's. The TX filter, the

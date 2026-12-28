@@ -17775,6 +17775,10 @@ the SPOTS window tunes to the frequency it reports, switches to RADE and takes
 its sideband. For a station that sends none it takes the usual one for that
 station's RADE version, as above. It does not change between V1 and V2.
 
+**Receive filter.** RADE sets it to fit the selected version, and sets it again
+whenever the version changes. A width you set by hand stays while you tune. On a
+change between LSB and USB it is mirrored and keeps its width.
+
 **Transmit filter.** The **TX FILTER** chip in the RADE panel narrows the
 audio you transmit to little more than the signal's carriers: flat from 650 to
 2300 Hz on V1 and from 950 to 2000 Hz on V2. It is on unless you switch it off;
