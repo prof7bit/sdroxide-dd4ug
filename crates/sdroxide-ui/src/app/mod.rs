@@ -2828,10 +2828,16 @@ impl SdroxideApp {
     /// The number to log and to quote on the air. A CW dial reads a
     /// sidetone-pitch (700 Hz, usually) below the signal being copied and
     /// keyed; RTTY reads a tone pair — a couple of kilohertz — below its mark.
-    /// See [`RadioState::on_air_hz`](sdroxide_types::RadioState::on_air_hz).
+    /// See [`Mode::on_air_hz`](sdroxide_types::Mode::on_air_hz).
+    ///
+    /// RADE is logged by its dial, as FreeDV does and as on SSB.
     pub(in crate::app) fn on_air_freq_hz(&self) -> f64 {
+        let mode = self.state.rx[0].mode;
+        if mode.is_rade() {
+            return self.state.rx_freq_hz();
+        }
         let audio_hz = self.digi_status.as_ref().map_or(0.0, |s| s.audio_hz);
-        self.state.on_air_hz(self.state.rx[0].mode, self.state.rx_freq_hz(), audio_hz)
+        mode.on_air_hz(self.state.rx_freq_hz(), audio_hz)
     }
 
     /// What this radio should be called while the operator hasn't named it:

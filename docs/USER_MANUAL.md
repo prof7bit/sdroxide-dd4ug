@@ -5029,7 +5029,7 @@ manual entries. You can:
 - **+ NEW ENTRY** — add a manual QSO, seeded with the frequency you are actually
   working rather than the dial: in CW that is the dial plus your sidetone pitch,
   in RTTY and the other keyboard modes the dial plus the tone offset, and in
-  phone the dial itself. Besides the basics (Call, Grid, Freq MHz,
+  phone and RADE the dial itself. Besides the basics (Call, Grid, Freq MHz,
   Mode, RST sent/received, Date/Time UTC with a **NOW** button, comment) the form
   carries **Name, QTH, State, Country**, transmit **Pwr**, and **Contest** fields
   (contest id and sent/received serial numbers). If you've already worked that

@@ -976,15 +976,6 @@ impl RadioState {
         self.forced_lsb(mode).unwrap_or_else(|| mode.is_lower_sideband_at(dial_hz))
     }
 
-    /// [`Mode::on_air_hz`], on the sideband [`Self::is_lower_sideband`]
-    /// answers.
-    pub fn on_air_hz(&self, mode: Mode, dial_hz: f64, audio_hz: f32) -> f64 {
-        match self.forced_lsb(mode) {
-            Some(true) => dial_hz - f64::from(audio_hz),
-            _ => mode.on_air_hz(dial_hz, audio_hz),
-        }
-    }
-
     /// [`Mode::default_filter_at`], on the sideband
     /// [`Self::is_lower_sideband`] answers.
     pub fn filter_at(&self, mode: Mode, dial_hz: f64) -> (f32, f32) {
@@ -1099,21 +1090,5 @@ mod sk_filter_tests {
         stored.as_object_mut().unwrap().remove("sk_filter_boost_db");
         let read: RxState = serde_json::from_value(stored).unwrap();
         assert_eq!(read.sk_filter_boost_db, 6.0, "a stored state without the field");
-    }
-}
-
-#[cfg(test)]
-mod rade_sideband_tests {
-    use super::*;
-
-    /// What goes in the log: the middle of the signal, on the side it is on.
-    #[test]
-    fn the_frequency_on_the_air_is_on_the_chosen_side() {
-        let mut state = RadioState::default();
-        assert_eq!(state.on_air_hz(Mode::Rade, 7_174_000.0, 1_470.0), 7_175_470.0);
-        state.rade_lsb = Some(true);
-        assert_eq!(state.on_air_hz(Mode::Rade, 7_177_000.0, 1_470.0), 7_175_530.0);
-        // It is RADE's alone.
-        assert_eq!(state.on_air_hz(Mode::Cw, 14_050_000.0, 700.0), 14_050_700.0);
     }
 }

@@ -31,8 +31,8 @@ tag into the release text.
   example on a full disk, the program says so and ends.
 - **ELAD** radios on a CAT cable: the LSB/USB switch for RADE reaches the
   radio now. Not tested on a real one.
-- **Logbook:** a new entry in RADE on LSB has the right frequency now. It
-  was about 3 kHz too high.
+- **Logbook:** a new entry in RADE has the dial frequency now, as FreeDV
+  logs it. Before, it was the middle of the signal, and wrong on LSB.
 - My own RADE V2 code is replaced by the original's. The TX filter, the
   complete end of a transmission and the station list are still there.
 - The second FreeDV Reporter server is gone, with its field in the
