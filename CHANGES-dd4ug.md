@@ -7,12 +7,12 @@ tag into the release text.
 
 ## dd4ug-1.9.0-1
 
-- **RADE V1 is gone**, with the V1/V2 switch. Hardly anybody uses it any
-  more. A click on a station that reports V1 only tunes to it.
 - **The RADE sideband is yours alone.** LSB/USB stays as you set it. It no
   longer changes with the band, and it is on USB after a start. A click on
   a RADE station still takes that station's sideband, or USB if it reports
   none.
+- **RADE stations on the waterfall** are marked at the middle of their
+  signal, not at the dial. A click still tunes to the dial frequency.
 - **RADE receive filter:** it now always fits the signal, also after a
   start. You can still drag it wider for a moment. The next change, such as
   tuning, sets it back.
@@ -33,8 +33,6 @@ tag into the release text.
   radio now. Not tested on a real one.
 - **Logbook:** a new entry in RADE has the dial frequency now, as FreeDV
   logs it. Before, it was the middle of the signal, and wrong on LSB.
-- **RADE stations on the waterfall** are marked at the middle of their
-  signal, not at the dial. A click still tunes to the dial frequency.
 - My own RADE V2 code is replaced by the original's. The TX filter, the
   complete end of a transmission and the station list are still there.
 - The second FreeDV Reporter server is gone, with its field in the
