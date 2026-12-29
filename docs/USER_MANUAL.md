@@ -17774,7 +17774,9 @@ too hard.
 **On the panadapter**, a reporter station's marker says **RADE V2** in a filled
 badge in place of **FREEDV** when it reports that version. **LSB** or **USB**
 follows where the station sends its sideband. Both sidebands are shown, whichever
-you have selected.
+you have selected. The mark is at the middle of the signal, about 1.5 kHz above
+the dial frequency the station reports, or below it on LSB. For a station that
+sends no sideband, USB is assumed. A click tunes to the dial frequency.
 
 **Who is on your frequency.** With the feature on, the RADE panel lists the other
 reporter stations within 1 kHz of your transmit frequency that report RADE V2,

@@ -5,7 +5,7 @@
 >
 > - **LSB/USB** switch for RADE that stays as you set it; a click on a reported station takes its sideband
 > - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
-> - **FreeDV Reporter:** reports the sideband; RADE V2 stations are marked on the panadapter
+> - **FreeDV Reporter:** reports the sideband; RADE V2 stations are marked on the panadapter, at the middle of their signal
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions
 > - **RADE receive:** a narrower filter; click the middle of a signal to tune to it
 > - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side; **KEEP ZOOM** (FFT → Waterfall box) keeps the zoom and the view on a mode change, except in FT8, FT4, JS8 and WSPR

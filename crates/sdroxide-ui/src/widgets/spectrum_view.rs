@@ -1297,6 +1297,21 @@ fn place_net_labels(items: &[(f32, f32)], max_lanes: usize) -> Vec<Option<NetPla
     out
 }
 
+/// The middle of a RADE V2 signal, in Hz of audio from the dial.
+const RADE_CENTER_HZ: f64 = 1_470.0;
+
+/// Where a network spot is marked. A RADE station reports its dial, so its mark
+/// goes to the middle of its signal: above the dial, or below it on the lower
+/// sideband. One that does not say is taken to be on the upper one, as on a
+/// click. Tuning still goes to the dial.
+fn net_spot_mark_hz(spot: &Spot) -> f64 {
+    if spot.kind != sdroxide_types::SpotKind::FreeDv || spot.radio_mode() != Some(Mode::Rade) {
+        return spot.freq_hz;
+    }
+    let side = if spot.lsb == Some(true) { -1.0 } else { 1.0 };
+    spot.freq_hz + side * RADE_CENTER_HZ
+}
+
 /// Lay visible network spots into bottom-anchored staggered lanes.
 fn layout_net_spots(
     p: &egui::Painter,
@@ -1309,8 +1324,9 @@ fn layout_net_spots(
     let mut vis: Vec<(f32, usize)> = spots
         .iter()
         .enumerate()
-        .filter(|(_, s)| (view.view_lo_hz..=view.view_hi_hz).contains(&s.freq_hz))
-        .map(|(i, s)| (view.freq_to_x(s.freq_hz, rect), i))
+        .map(|(i, s)| (i, net_spot_mark_hz(s)))
+        .filter(|(_, hz)| (view.view_lo_hz..=view.view_hi_hz).contains(hz))
+        .map(|(i, hz)| (view.freq_to_x(hz, rect), i))
         .collect();
     vis.sort_by(|a, b| a.0.total_cmp(&b.0));
 
@@ -4133,6 +4149,32 @@ mod tests {
         assert_eq!(sideband("RADEV2", None, 7_174_000.0), lower(false));
         assert_eq!(sideband("USB", None, 7_177_000.0), Vec::new(), "not RADE");
         assert_eq!(sideband("RADEV1", Some(true), 7_177_000.0), Vec::new(), "cannot be heard");
+    }
+
+    /// The mark of a RADE station is on its signal, the click goes to its dial.
+    #[test]
+    fn a_rade_station_is_marked_on_its_signal() {
+        let spot = |mode: &str, lsb| Spot {
+            kind: sdroxide_types::SpotKind::FreeDv,
+            mode: mode.into(),
+            lsb,
+            freq_hz: 7_177_000.0,
+            ..cw_spot()
+        };
+        let mark = |mode, lsb| net_spot_mark_hz(&spot(mode, lsb));
+        assert_eq!(mark("RADEV2", Some(false)), 7_178_470.0);
+        assert_eq!(mark("RADEV2", Some(true)), 7_175_530.0);
+        assert_eq!(mark("RADEV2", None), 7_178_470.0, "taken to be upper");
+        assert_eq!(mark("RADEV1", Some(true)), 7_177_000.0, "not RADE V2");
+        assert_eq!(net_spot_mark_hz(&cw_spot()), 14_025_000.0, "any other spot");
+
+        let mut cmds = Vec::new();
+        tune_to_net_spot(&spot("RADEV2", Some(true)), &RadioState::default(), None, &mut cmds);
+        let dial = cmds.iter().find_map(|c| match c {
+            Command::TuneInSpan { hz, .. } => Some(*hz),
+            _ => None,
+        });
+        assert_eq!(dial, Some(7_177_000.0));
     }
 
     /// Clicking a cluster spot while already in CW keeps the operator's
