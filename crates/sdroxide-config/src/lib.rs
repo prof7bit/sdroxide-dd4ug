@@ -729,14 +729,19 @@ fn adopt_official_config(dir: &Path) {
         return;
     }
     // Copy into a side folder first and rename it at the end. So a copy that
-    // breaks off halfway does not leave a half configuration behind.
+    // breaks off halfway does not leave a half configuration behind. One of its
+    // own for each process, as a server and a window may start together.
     let mut part = dir.as_os_str().to_owned();
-    part.push(".part");
+    part.push(format!(".part-{}", std::process::id()));
     let part = PathBuf::from(part);
     let _ = std::fs::remove_dir_all(&part);
     match copy_dir(&old, &part).and_then(|()| std::fs::rename(&part, dir)) {
         Ok(()) => {
             tracing::info!("copied the configuration from {} to {}", old.display(), dir.display())
+        }
+        // Another process was faster, and its copy is in place.
+        Err(_) if dir.exists() => {
+            let _ = std::fs::remove_dir_all(&part);
         }
         Err(e) => {
             // Without a folder to write to there is no use in going on: no
@@ -781,14 +786,19 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
                 left_out(&source, std::io::Error::other("a link to a folder"));
             }
             Ok(m) if m.is_dir() => copy_dir(&source, &target)?,
-            // Read it once before the copy. If that works and the copy fails,
-            // the fault is in the writing.
-            Ok(m) if m.is_file() => match std::fs::read(&source) {
-                Ok(_) => {
-                    std::fs::copy(&source, &target)?;
+            Ok(m) if m.is_file() => {
+                if let Err(e) = std::fs::copy(&source, &target) {
+                    // Reading or writing? If the file can still be read, the
+                    // fault is in the writing.
+                    match std::fs::read(&source) {
+                        Ok(_) => return Err(e),
+                        Err(e) => {
+                            let _ = std::fs::remove_file(&target);
+                            left_out(&source, e);
+                        }
+                    }
                 }
-                Err(e) => left_out(&source, e),
-            },
+            }
             Ok(_) => {}
             Err(e) => left_out(&source, e),
         }

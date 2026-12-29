@@ -28,7 +28,7 @@ tag into the release text.
 - **First start:** a file that cannot be read in the official program's
   settings is left out and named in the log. Before, one such file meant
   starting with no settings at all. If the copy cannot be written, for
-  example on a full disk, the program says so and ends.
+  example on a full disk, the program says so in the terminal and ends.
 - **ELAD** radios on a CAT cable: the LSB/USB switch for RADE reaches the
   radio now. Not tested on a real one.
 - **Logbook:** a new entry in RADE has the dial frequency now, as FreeDV
