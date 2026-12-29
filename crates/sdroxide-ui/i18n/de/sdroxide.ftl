@@ -4988,16 +4988,8 @@ rade-stop-talking = SPRECHEN STOPPEN
 rade-talk-ptt = SPRECHEN (PTT)
 rade-open-close-rade-over-modem = Eine RADE-Aussendung öffnen oder schließen. Das Modem braucht etwa 40 ms Sprache, bevor der erste Rahmen hinausgeht, und sendet beim Aufhören einen End-of-Over-Rahmen, daher läuft das Senden ein wenig über den Knopf hinaus.
 rade-tx-filter = TX-FILTER
-rade-tx-filter-tip = Begrenzt das Sende-Audio auf wenig mehr als die Träger des Signals: 650–2300 Hz bei V1, 950–2000 Hz bei V2. Weniger Störungen neben deinem Signal. Ausgeschaltet geht das Audio so hinaus, wie der Codec es erzeugt.
-rade-freedv-v1-digital-voice = FreeDV V1 digitale Sprache
-rade-rade-v1-occupies-roughly-1060 = RADE V1 belegt etwa 750–2200 Hz des Durchlassbereichs — oberes Seitenband, oder unteres auf 160, 80 und 40 m, wo RADE die Sprechübung behält und sdroxide für Sie umschaltet. Das Signal in das schattierte Band auf dem Wasserfall legen; das Modem findet es von dort aus.
-rade-callsign-station-put-end-over =
-    Das Rufzeichen, das die Station in ihren End-of-Over-Rahmen gelegt hat — die einzige Stelle in einer RADE-Aussendung, an der eines gesendet wird. Es ist außerdem das, was an FreeDV Reporter gemeldet wird, daher erscheint eine Station, die Sie hören, auf qso.freedv.org als von Ihnen gehört.
-
-    Eine Minute lang gehalten, nachdem das Signal weg ist, und verworfen, wenn Sie eine eigene Aussendung beginnen: Es nennt die Station auf der Frequenz, nicht jede Station, die der Empfänger je gehört hat.
-rade-open-close-rade-over-modem-v1 = Eine RADE-Aussendung öffnen oder schließen. Das Modem braucht etwa 120 ms Sprache, bevor der erste Rahmen hinausgeht, und sendet beim Aufhören einen End-of-Over-Rahmen, daher läuft das Senden ein wenig über den Knopf hinaus.
-rade-sideband-tip = Das Seitenband für RADE. Die Frequenz bleibt beim Umschalten stehen. Eine Wahl hier gilt, bis du sie änderst: Weder ein Bandwechsel noch V1/V2 schaltet um. Ein Klick auf eine RADE-Station nimmt deren Seitenband. V2-Stationen sind normalerweise überall im oberen, V1-Stationen auf 160, 80 und 40 m im unteren.
-rade-version-tip = Welche RADE-Wellenform empfangen und gesendet wird. Die beiden sind nicht kompatibel: Zu hören sind nur Stationen mit derselben Version. FreeDV 3.0 sendet nur V2, FreeDV 2.x sendet V1. Beim Senden lässt sich nicht umschalten.
+rade-tx-filter-tip = Begrenzt das Sende-Audio auf wenig mehr als die Träger des Signals: 950–2000 Hz. Weniger Störungen neben deinem Signal. Ausgeschaltet geht das Audio so hinaus, wie der Codec es erzeugt.
+rade-sideband-tip = Das Seitenband für RADE. Die Frequenz bleibt beim Umschalten stehen. Eine Wahl hier gilt, bis du sie änderst: Ein Bandwechsel schaltet nicht um. Ein Klick auf eine RADE-Station nimmt deren Seitenband. Stationen sind normalerweise auf allen Bändern im oberen.
 rade-signal-too-high = ⚠ SIGNAL ZU HOCH
 rade-signal-too-low = ⚠ SIGNAL ZU TIEF
 rade-mistune-lsb-tip = Ein RADE-Signal ist da, liegt aber zu weit daneben: Das Modem gleicht nur ±31 Hz aus. Im unteren Seitenband die Frequenz verringern, wenn es zu hoch ist, und erhöhen, wenn es zu tief ist.
@@ -5630,7 +5622,7 @@ rade-col-status = TX/RX
 rade-col-snr = SNR
 rade-col-version = Software
 rade-col-message = Nachricht
-rade-no-stations = Keine andere FreeDV-Reporter-Station auf dieser Frequenz (±1 kHz) mit der gewählten RADE-Version.
+rade-no-stations = Keine andere FreeDV-Reporter-Station auf dieser Frequenz (±1 kHz) mit RADE V2.
 rade-heard = gehört { $call }
 rade-samples-dropped-between-receiver-decoder = ⚠ { $dropped } Abtastwerte zwischen Empfänger und Decoder verworfen — dieser Rechner kommt mit der neuronalen Dekodierung nicht mit.
 

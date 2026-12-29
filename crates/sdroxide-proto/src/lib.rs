@@ -1927,7 +1927,8 @@ use sdroxide_types::{
 /// v245. `RadeStatus` is upstream's now. On top of it ride the rest of the
 /// RADE additions, appended behind upstream's fields and commands, and the
 /// squelch level meter (65235). `FreeDvReporterConfig` has lost `second_host`
-/// (62225) again, and `Command` its `FollowRadeSideband` (64225).
+/// (62225) again, `Command` its `FollowRadeSideband` (64225), and `DigiConfig`
+/// its `rade_version` (60225), with RADE V1.
 ///
 /// Upstream's own notes for these versions:
 ///

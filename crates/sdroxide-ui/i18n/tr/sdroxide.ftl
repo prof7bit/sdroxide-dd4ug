@@ -4555,15 +4555,7 @@ rade-snr = SNR —
 rade-stop-talking = KONUŞMAYI DURDUR
 rade-talk-ptt = KONUŞ (PTT)
 rade-open-close-rade-over-modem = Bir RADE yayını açın ya da kapatın. Modem, ilk çerçeve gitmeden önce yaklaşık 40 ms konuşmaya ihtiyaç duyar ve durduğunuzda bir over sonu çerçevesi gönderir; bu yüzden yayın, düğmenin biraz ötesinde sürer.
-rade-freedv-v1-digital-voice = FreeDV V1 dijital ses
-rade-rade-v1-occupies-roughly-1060 = RADE V1, geçiş bandının yaklaşık 750–2200 Hz'ini kaplar — üst yan bant, ya da RADE'in telefon pratiği yaptığı ve sdroxide'ın sizin için değiştirdiği 160, 80 ve 40 m'de alt yan bant. Sinyali şelaledeki gölgeli bandın içine koyun; modem onu oradan bulur.
-rade-callsign-station-put-end-over =
-    İstasyonun Over Sonu çerçevesine koyduğu çağrı işareti — bir RADE yayınında bir tane gönderilen tek nokta. Ayrıca FreeDV Reporter'a bildirilen de budur; böylece duyduğunuz bir istasyon qso.freedv.org üzerinde sizin tarafınızdan duyulmuş olarak görünür.
-
-    Sinyal gittikten sonra bir dakika tutulur ve kendi yayınınızı başlattığınızda düşer: alıcının şimdiye dek duyduğu her istasyonu değil, frekanstaki istasyonu adlandırır.
-rade-open-close-rade-over-modem-v1 = Bir RADE yayını açın ya da kapatın. Modem, ilk çerçeve gitmeden önce yaklaşık 120 ms konuşmaya ihtiyaç duyar ve durduğunuzda bir over sonu çerçevesi gönderir; bu yüzden yayın, düğmenin biraz ötesinde sürer.
-rade-sideband-tip = RADE için yan bant. Değiştirmek frekansı kaydırmaz. Burada seçildiği gibi kalır: ne bant değişikliği ne de V1/V2 onu değiştirir. Bir RADE istasyonuna tıklamak o istasyonun yan bandını alır. V2 istasyonları normalde her yerde üst, V1 istasyonları 160, 80 ve 40 m'de alt yan banttadır.
-rade-version-tip = Hangi RADE dalga biçiminin alınıp gönderileceği. İkisi uyumlu değildir: yalnızca aynı sürümü kullanan istasyonları duyarsınız. FreeDV 3.0 yalnızca V2, FreeDV 2.x ise V1 gönderir. Gönderim sırasında değiştirilemez.
+rade-sideband-tip = RADE için yan bant. Değiştirmek frekansı kaydırmaz. Burada seçildiği gibi kalır: bant değişikliği onu değiştirmez. Bir RADE istasyonuna tıklamak o istasyonun yan bandını alır. İstasyonlar normalde tüm bantlarda üst yan banttadır.
 rade-signal-too-high = ⚠ SİNYAL ÇOK YÜKSEK
 rade-signal-too-low = ⚠ SİNYAL ÇOK ALÇAK
 rade-mistune-lsb-tip = Bir RADE sinyali var ama eşzamanlanamayacak kadar kaymış: modem yalnızca ±31 Hz düzeltir. Alt yan bantta, sinyal çok yüksekse frekansı düşürün, çok alçaksa yükseltin.

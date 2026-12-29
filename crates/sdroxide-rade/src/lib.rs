@@ -1,11 +1,7 @@
 //! Safe Rust wrapper around FreeDV **RADE V2** (Radio Autoencoder) — a neural
 //! speech codec plus OFDM waveform that carries intelligible voice at SNRs
 //! where SSB is not usable. V2 is what FreeDV GUI 3.0 sends; it does not
-//! interoperate with RADE V1.
-//!
-//! This build still speaks V1 too ([`Rade::open_version`],
-//! [`RadeWorker::with_version`]). What only V1 needs is kept in [`text_v1`] and
-//! `v1.rs`, so that this file stays close to the original's.
+//! interoperate with RADE V1, which this crate no longer speaks.
 //!
 //! The C library is vendored at `vendor/rade_c` (upstream
 //! <https://github.com/freedv/rade_c>) and built by `build.rs`.
@@ -25,13 +21,10 @@
 
 mod sys;
 pub mod text;
-pub mod text_v1;
 mod tx_filter;
-mod v1;
 pub mod vocoder;
 mod worker;
 
-pub use sdroxide_types::RadeVersion;
 pub use vocoder::{VocoderDec, VocoderEnc};
 pub use worker::{RadeStats, RadeTextRx, RadeWorker};
 
@@ -99,8 +92,7 @@ pub enum RadeError {
 static INIT: Once = Once::new();
 static OPEN: AtomicBool = AtomicBool::new(false);
 
-/// One RADE context: one transmitter and one receiver, V2 unless opened with
-/// [`Rade::open_version`].
+/// One RADE V2 context: one transmitter and one receiver.
 ///
 /// `Send` but deliberately **not** `Sync` — one instance belongs to one
 /// thread, which for the engine is [`RadeWorker`]'s thread.
@@ -110,8 +102,6 @@ pub struct Rade {
     n_tx_out: usize,
     n_tx_eoo_out: usize,
     nin_max: usize,
-    /// V1: the End-of-Over bits the last [`Rade::rx`] wrote. Empty on V2.
-    eoo_rx: Vec<f32>,
 }
 
 // Safety: `struct rade` holds no thread-affine state and the library keeps no
@@ -139,12 +129,6 @@ impl Rade {
     /// Returns [`RadeError::AlreadyOpen`] if one is already live; drop that one
     /// first.
     pub fn open() -> Result<Self, RadeError> {
-        Self::open_version(RadeVersion::V2)
-    }
-
-    /// [`Rade::open`] for either version, which is fixed for the life of the
-    /// context.
-    pub fn open_version(version: RadeVersion) -> Result<Self, RadeError> {
         if OPEN.swap(true, Ordering::AcqRel) {
             return Err(RadeError::AlreadyOpen);
         }
@@ -155,11 +139,10 @@ impl Rade {
         // `c_char` is signed on x86 and unsigned on ARM, so it is spelled out
         // rather than written as `0i8`.
         let mut model = [0 as std::os::raw::c_char; 1];
-        let mode = match version {
-            RadeVersion::V1 => 0,
-            RadeVersion::V2 => sys::RADE_MODE_V2,
-        };
-        let flags = mode | sys::RADE_USE_C_ENCODER | sys::RADE_USE_C_DECODER | sys::RADE_VERBOSE_0;
+        let flags = sys::RADE_MODE_V2
+            | sys::RADE_USE_C_ENCODER
+            | sys::RADE_USE_C_DECODER
+            | sys::RADE_VERBOSE_0;
         let r = unsafe { sys::rade_open(model.as_mut_ptr(), flags as i32) };
         if r.is_null() {
             OPEN.store(false, Ordering::Release);
@@ -167,17 +150,15 @@ impl Rade {
         }
 
         // Safety: `r` is non-null and freshly opened.
-        let (n_features, n_tx_out, n_tx_eoo_out, nin_max, n_eoo_bits) = unsafe {
+        let (n_features, n_tx_out, n_tx_eoo_out, nin_max) = unsafe {
             (
                 sys::rade_n_features_in_out(r) as usize,
                 sys::rade_n_tx_out(r) as usize,
                 sys::rade_n_tx_eoo_out(r) as usize,
                 sys::rade_nin_max(r) as usize,
-                sys::rade_n_eoo_bits(r) as usize,
             )
         };
-        let eoo_rx = vec![0.0; n_eoo_bits];
-        Ok(Rade { r, n_features, n_tx_out, n_tx_eoo_out, nin_max, eoo_rx })
+        Ok(Rade { r, n_features, n_tx_out, n_tx_eoo_out, nin_max })
     }
 
     /// Floats per feature block — the unit both [`Rade::tx`] and [`Rade::rx`]
@@ -226,19 +207,15 @@ impl Rade {
         let mut has_eoo: i32 = 0;
 
         // Safety: `rx_in` holds exactly `nin` samples, `features` is sized from
-        // the library's own getter, `eoo_rx` likewise on V1, V2 takes NULL for
-        // the (V1-only) EOO bits, and `RADE_COMP` is layout-compatible with
-        // `Complex32` (asserted below).
+        // the library's own getter, V2 takes NULL for the (V1-only) EOO bits,
+        // and `RADE_COMP` is layout-compatible with `Complex32` (asserted
+        // below).
         let n = unsafe {
             sys::rade_rx(
                 self.r,
                 features.as_mut_ptr(),
                 &mut has_eoo,
-                if self.eoo_rx.is_empty() {
-                    std::ptr::null_mut()
-                } else {
-                    self.eoo_rx.as_mut_ptr()
-                },
+                std::ptr::null_mut(),
                 rx_in.as_ptr() as *mut sys::RADE_COMP,
             )
         };

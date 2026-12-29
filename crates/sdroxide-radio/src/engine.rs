@@ -11002,7 +11002,6 @@ impl Engine {
                 if let Some(d) = self.digi.as_mut() {
                     d.set_config(c);
                 }
-                self.fit_rade_filter();
                 // A radio that keys itself has its own speed control, and the
                 // panel's WPM chip is the operator setting it.
                 if self.state.rx[0].mode == Mode::Cw {
@@ -16175,19 +16174,18 @@ impl Engine {
         // *is* the station.
         let in_rade = self.state.rx[0].mode.is_rade();
         let tx_freq = self.state.tx_freq_hz().round().max(0.0) as u64;
-        let own_version = self.digi_config.rade_version;
-        let (freq, visible, tx, version) = match self.rade_watch.as_ref() {
+        let (freq, visible, tx) = match self.rade_watch.as_ref() {
             Some(w) => {
-                w.publish(self.instance, in_rade, tx_freq, self.tx_active, own_version);
+                w.publish(self.instance, in_rade, tx_freq, self.tx_active);
                 match w.reported() {
                     // Nobody on FreeDV: hidden, and the frequency stops
                     // mattering — keep pushing our own so a station that comes
                     // back to RADE has something current to show.
-                    None => (tx_freq, false, self.tx_active, own_version),
-                    Some((f, t, v)) => (f, true, t, v),
+                    None => (tx_freq, false, self.tx_active),
+                    Some((f, t)) => (f, true, t),
                 }
             }
-            None => (tx_freq, in_rade, self.tx_active, own_version),
+            None => (tx_freq, in_rade, self.tx_active),
         };
         // The sideband we transmit on, from whichever radio is being reported.
         let own_lsb =
@@ -16199,11 +16197,6 @@ impl Engine {
             }
             None => own_lsb,
         };
-        // Not during an over: the modem changes only once it has ended. And
-        // ahead of the TX state, whose report names the version.
-        if !tx {
-            self.spots.set_reporter_version(version);
-        }
         // Ahead of the frequency: the two travel in one report.
         self.spots.set_reporter_sideband(lsb);
         self.spots.set_reporter_freq(freq);
@@ -18679,7 +18672,6 @@ impl Engine {
         if let Some(d) = self.digi.as_mut() {
             d.set_config(digi);
         }
-        self.fit_rade_filter();
         if self.state.rx[0].mode == sdroxide_types::Mode::Cw {
             self.source.set_cw_wpm(self.digi_config.cw_wpm);
         }
@@ -18833,7 +18825,6 @@ impl Engine {
             if let Some(d) = self.digi.as_mut() {
                 d.set_config(self.digi_config.clone());
             }
-            self.fit_rade_filter();
             self.spots.set_operator(&self.digi_config.my_call, &self.report_grid());
             self.emit_digi_status();
         }
@@ -19594,13 +19585,12 @@ impl Engine {
 
     /// The receive passband `mode` gets on `dial_hz`:
     /// [`RadioState::filter_at`], but on RADE only a little more than the
-    /// selected version's carriers, so that strong neighbours stay out of the
-    /// decoder.
+    /// carriers, so that strong neighbours stay out of the decoder.
     fn rx_filter_at(&self, mode: Mode, dial_hz: f64) -> (f32, f32) {
         if !mode.is_rade() {
             return self.state.filter_at(mode, dial_hz);
         }
-        let (lo, hi) = self.digi_config.rade_version.rx_filter_hz();
+        let (lo, hi) = RADE_RX_FILTER_HZ;
         if self.state.is_lower_sideband(mode, dial_hz) { (-hi, -lo) } else { (lo, hi) }
     }
 
@@ -19623,8 +19613,8 @@ impl Engine {
     /// in the sign of the filter edges, which is what puts the demodulator on
     /// the right side and, at key-down, the modulator), and tell a rig that is
     /// doing the receiving. RADE is on the sideband the operator chose
-    /// ([`RadioState::rade_lsb`]) wherever the dial is, and it gets the passband
-    /// of its version again here: a width set by hand lasts until the next
+    /// ([`RadioState::rade_lsb`]) wherever the dial is, and it gets its own
+    /// passband again here: a width set by hand lasts until the next
     /// change. Every other mode's sideband is fixed, so this leaves
     /// them alone.
     fn follow_sideband(&mut self) {
@@ -19643,14 +19633,6 @@ impl Engine {
             self.push_control_filter();
         }
         let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
-    }
-
-    /// Give RADE the receive filter of its version, after the digi settings
-    /// changed.
-    fn fit_rade_filter(&mut self) {
-        if self.state.rx[0].mode.is_rade() {
-            self.follow_sideband();
-        }
     }
 
     /// Set the main receiver's passband, here and in its demodulator.
@@ -22362,6 +22344,11 @@ fn rig_mode_class(m: Mode) -> u8 {
         | Mode::HdRadio => 5,
     }
 }
+
+/// The receive passband for RADE, in Hz of audio from the dial, as it is on the
+/// upper sideband. The filter's skirts are soft, so these sit well outside the
+/// carriers at 1062.5 to 1875 Hz: the outer ones lose about 0.2 dB.
+const RADE_RX_FILTER_HZ: (f32, f32) = (850.0, 2100.0);
 
 /// The rig-mode class an echo should be compared against: CW keyed as audio
 /// (MCW) is commanded to the rig as the digital modes' sideband, so the class

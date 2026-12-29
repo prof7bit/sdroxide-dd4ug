@@ -6,7 +6,7 @@
 
 use crate::i18n::tr;
 use eframe::egui::{self, RichText};
-use sdroxide_types::{Command, RadeVersion};
+use sdroxide_types::Command;
 
 use crate::app::{SdroxideApp, tx_gated};
 
@@ -114,42 +114,23 @@ impl SdroxideApp {
         // operator. It is `None` while transmitting: our own over is not a
         // station being heard.
         let dx_call = status.as_ref().and_then(|s| s.dx_call.clone());
-        let version = self.digi_cfg_edit.rade_version;
-        let v2 = version == RadeVersion::V2;
 
         ui.horizontal_wrapped(|ui| {
             ui.label(
                 RichText::new(tr!("rade-rade")).size(11.0).strong().color(crate::theme::CYAN()),
             );
             ui.label(
-                RichText::new(if v2 {
-                    tr!("rade-freedv-digital-voice")
-                } else {
-                    tr!("rade-freedv-v1-digital-voice")
-                })
-                .size(10.5)
-                .color(crate::theme::CYAN_DIM()),
+                RichText::new(tr!("rade-freedv-digital-voice"))
+                    .size(10.5)
+                    .color(crate::theme::CYAN_DIM()),
             );
             ui.add_space(8.0);
-            // Which waveform. Held while transmitting: the modem only changes
-            // between overs. "V1" and "V2" are names, so not translated.
+            // Held while transmitting: the sideband must not change under an
+            // over, and the filter only changes between overs.
             ui.add_enabled_ui(!transmitting && self.digi_cfg_seeded, |ui| {
                 ui.horizontal(|ui| {
-                    for (choice, name) in [(RadeVersion::V1, "V1"), (RadeVersion::V2, "V2")] {
-                        let resp = crate::chrome::chip(
-                            ui,
-                            version == choice,
-                            RichText::new(name).size(10.5),
-                        );
-                        if resp.clicked() && version != choice {
-                            self.digi_cfg_edit.rade_version = choice;
-                            cmds.push(Command::SetDigiConfig(self.digi_cfg_edit.clone()));
-                        }
-                        resp.on_hover_text(tr!("rade-version-tip"));
-                    }
-                    ui.add_space(8.0);
-                    // Which sideband, shown as it is in effect: the band's
-                    // usual one unless chosen otherwise here.
+                    // Which sideband: the upper one unless chosen otherwise
+                    // here.
                     let lower = self
                         .state
                         .is_lower_sideband(sdroxide_types::Mode::Rade, self.state.rx_freq_hz());
@@ -165,8 +146,7 @@ impl SdroxideApp {
                         resp.on_hover_text(tr!("rade-sideband-tip"));
                     }
                     ui.add_space(8.0);
-                    // The narrow filter on the transmit audio, for either
-                    // version.
+                    // The narrow filter on the transmit audio.
                     let filtered = self.digi_cfg_edit.rade_tx_filter;
                     let resp = crate::chrome::chip(
                         ui,
@@ -282,11 +262,7 @@ impl SdroxideApp {
                         .strong()
                         .color(crate::theme::GREEN()),
                 )
-                .on_hover_text(if v2 {
-                    tr!("rade-callsign-station-streams")
-                } else {
-                    tr!("rade-callsign-station-put-end-over")
-                });
+                .on_hover_text(tr!("rade-callsign-station-streams"));
             }
             // The two stations' combined clock error: held after the over, and
             // worth a warning past ±125 ppm.
@@ -335,11 +311,7 @@ impl SdroxideApp {
             if resp.clicked() {
                 cmds.push(Command::DigiTxActive(!transmitting));
             }
-            resp.on_hover_text(if v2 {
-                tr!("rade-open-close-rade-over-modem")
-            } else {
-                tr!("rade-open-close-rade-over-modem-v1")
-            });
+            resp.on_hover_text(tr!("rade-open-close-rade-over-modem"));
             ui.add_space(10.0);
         });
         ui.add_space(12.0);
@@ -349,13 +321,9 @@ impl SdroxideApp {
             self.rade_station_list(ui);
             ui.add_space(12.0);
             ui.label(
-                RichText::new(if v2 {
-                    tr!("rade-occupies-roughly-1060")
-                } else {
-                    tr!("rade-rade-v1-occupies-roughly-1060")
-                })
-                .size(10.5)
-                .color(crate::theme::gray(125)),
+                RichText::new(tr!("rade-occupies-roughly-1060"))
+                    .size(10.5)
+                    .color(crate::theme::gray(125)),
             );
             if rade.dropped > 0 {
                 ui.add_space(6.0);

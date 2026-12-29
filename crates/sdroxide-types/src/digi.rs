@@ -640,56 +640,6 @@ pub struct CwStatus {
     pub sent_text: String,
 }
 
-/// Which RADE waveform the modem speaks.
-///
-/// The two are different waveforms: a receiver hears only the one it is set to,
-/// so both ends of a contact have to agree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum RadeVersion {
-    /// RADE V1, what FreeDV up to 2.x sends. FreeDV 3.0 dropped it.
-    V1,
-    /// RADE V2, what FreeDV 3.0 sends.
-    #[default]
-    V2,
-}
-
-impl RadeVersion {
-    /// The outermost carriers of the waveform, in Hz of audio from the dial.
-    pub fn carrier_edges_hz(self) -> (f32, f32) {
-        match self {
-            RadeVersion::V1 => (750.0, 2200.0),
-            RadeVersion::V2 => (1062.5, 1875.0),
-        }
-    }
-
-    /// The receive passband for this waveform, in Hz of audio from the dial,
-    /// upper-sideband sense. The receive filter's skirts are soft, so these sit
-    /// well outside [`Self::carrier_edges_hz`]: the outer carriers lose about
-    /// 0.2 dB.
-    pub fn rx_filter_hz(self) -> (f32, f32) {
-        match self {
-            RadeVersion::V1 => (450.0, 2500.0),
-            RadeVersion::V2 => (850.0, 2100.0),
-        }
-    }
-
-    /// Whether this waveform is usually sent on the lower sideband at
-    /// `dial_hz`: the guess for a station that does not say. V1 keeps phone
-    /// practice, as SSTV does: the lower one on 160, 80 and 40 m. V2 is on the
-    /// upper one everywhere.
-    pub fn is_usually_lsb_at(self, dial_hz: f64) -> bool {
-        self == RadeVersion::V1 && crate::Mode::Sstv.is_lower_sideband_at(dial_hz)
-    }
-
-    /// What FreeDV Reporter calls this waveform.
-    pub fn reporter_mode(self) -> &'static str {
-        match self {
-            RadeVersion::V1 => "RADEV1",
-            RadeVersion::V2 => "RADEV2",
-        }
-    }
-}
-
 /// One station on FreeDV Reporter, as far as the RADE panel's list needs it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FreeDvStation {
@@ -710,7 +660,7 @@ pub struct FreeDvStation {
     pub lsb: Option<bool>,
 }
 
-/// Live state of the RADE modem.
+/// Live state of the RADE V2 modem.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct RadeStatus {
     /// The receiver is locked to a signal.
@@ -3157,10 +3107,6 @@ pub struct DigiConfig {
     /// shares the front end and adds a code, an interleaver or more carriers.
     #[serde(default)]
     pub psk_coded: PskCoded,
-    /// RADE: which waveform to receive and transmit. A change made during an
-    /// over takes effect once it has ended.
-    #[serde(default)]
-    pub rade_version: RadeVersion,
     /// RADE: narrow the transmit audio to little more than the carriers. On
     /// unless switched off; a change takes effect from the next over.
     #[serde(default = "rade_tx_filter_default")]
@@ -3451,7 +3397,6 @@ impl Default for DigiConfig {
             psk_speed: PskSpeed::default(),
             psk_modulation: PskModulation::default(),
             psk_coded: PskCoded::default(),
-            rade_version: RadeVersion::default(),
             rade_tx_filter: rade_tx_filter_default(),
             hold_when_dx_busy: true,
             rsid_tx: false,

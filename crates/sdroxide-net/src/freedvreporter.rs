@@ -37,13 +37,14 @@ use serde_json::{Value, json};
 use tracing::{debug, info, warn};
 use tungstenite::{Message, WebSocket};
 
-use sdroxide_types::{FreeDvReporterConfig, FreeDvStation, RadeVersion, Spot, SpotKind};
+use sdroxide_types::{FreeDvReporterConfig, FreeDvStation, Spot, SpotKind};
 
 use crate::event::{EventTx, FeedTx, NetEvent};
 use crate::socketio::{self, Frame};
 
-/// What a station on the roster is taken to run when the server names no mode.
-/// What we report as our own follows [`RadeVersion::reporter_mode`].
+/// The mode string FreeDV Reporter uses for RADE V2 (what FreeDV GUI 3.0 sends).
+/// It is the only waveform sdroxide speaks, so it is a constant rather than
+/// derived from the radio.
 const MODE_STRING: &str = "RADEV2";
 
 /// The reporter protocol revision this client implements.
@@ -106,8 +107,6 @@ enum Ctrl {
     /// frequency.
     Sideband(bool),
     Tx(bool),
-    /// The RADE version in use, which every report names.
-    Version(RadeVersion),
     /// `true` = `show_self`, `false` = `hide_self`. The engine pushes
     /// `mode.is_rade()`.
     Visible(bool),
@@ -170,9 +169,6 @@ impl ReporterHandle {
     }
     pub fn set_sideband(&self, lower: bool) {
         let _ = self.ctrl.send(Ctrl::Sideband(lower));
-    }
-    pub fn set_version(&self, version: RadeVersion) {
-        let _ = self.ctrl.send(Ctrl::Version(version));
     }
     pub fn set_visible(&self, visible: bool) {
         let _ = self.ctrl.send(Ctrl::Visible(visible));
@@ -335,14 +331,14 @@ impl Roster {
         s.receiving = Some((snr.round() as i16, now + hold));
     }
 
-    /// Everybody but ourselves who reports `mode` and is on a known frequency,
-    /// in a stable order.
-    fn stations(&self, now: Instant, my_sid: Option<&str>, mode: &str) -> Vec<FreeDvStation> {
+    /// Everybody but ourselves who is on RADE V2, as V1 cannot be worked, and
+    /// on a known frequency, in a stable order.
+    fn stations(&self, now: Instant, my_sid: Option<&str>) -> Vec<FreeDvStation> {
         let mut v: Vec<FreeDvStation> = self
             .by_sid
             .iter()
             .filter(|(sid, _)| Some(sid.as_str()) != my_sid)
-            .filter(|(_, s)| !s.call.is_empty() && s.freq_hz > 0 && s.mode == mode)
+            .filter(|(_, s)| !s.call.is_empty() && s.freq_hz > 0 && s.mode == MODE_STRING)
             .map(|(_, s)| FreeDvStation {
                 call: s.call.clone(),
                 freq_hz: s.freq_hz,
@@ -461,7 +457,6 @@ struct Reporter {
     /// `None` until the engine has said.
     lsb: Option<bool>,
     tx: bool,
-    version: RadeVersion,
     message: String,
     /// Starts false: we must not appear publicly before the engine has told us
     /// the radio is actually in RADE.
@@ -522,7 +517,6 @@ impl Reporter {
             freq: 0,
             lsb: None,
             tx: false,
-            version: RadeVersion::default(),
             message,
             visible: false,
             ws: None,
@@ -856,13 +850,6 @@ impl Reporter {
                     self.emit_freq();
                 }
             }
-            Ctrl::Version(v) => {
-                if v != self.version {
-                    self.version = v;
-                    // The mode travels in `tx_report`.
-                    self.emit_tx();
-                }
-            }
             Ctrl::Message(m) => {
                 if m != self.message {
                     self.message = m;
@@ -938,7 +925,7 @@ impl Reporter {
             self.report(socketio::emit(
                 "tx_report",
                 Some(&json!({
-                    "mode": self.version.reporter_mode(),
+                    "mode": MODE_STRING,
                     "transmitting": self.tx,
                 })),
             ));
@@ -959,7 +946,7 @@ impl Reporter {
             return;
         }
         info!(%call, snr, "reporting RX callsign to FreeDV Reporter");
-        let frame = rx_report_frame(self.version, call, snr);
+        let frame = rx_report_frame(call, snr);
         self.report(frame);
     }
 
@@ -977,7 +964,7 @@ impl Reporter {
         if !self.fully_connected || !self.can_report() {
             return;
         }
-        let frame = rx_report_frame(self.version, "", snr);
+        let frame = rx_report_frame("", snr);
         self.report(frame);
     }
 
@@ -1012,9 +999,7 @@ impl Reporter {
     /// spots it does not depend on `show_spots`.
     fn publish_stations(&mut self) {
         self.stations_checked = Instant::now();
-        // Only those on our RADE version: the other cannot be worked.
-        let mode = self.version.reporter_mode();
-        let now = self.roster.stations(Instant::now(), self.my_sid.as_deref(), mode);
+        let now = self.roster.stations(Instant::now(), self.my_sid.as_deref());
         if now != self.stations {
             self.stations = now.clone();
             let _ = self.events.send(NetEvent::FreeDvStations(now));
@@ -1080,12 +1065,12 @@ fn software_version() -> String {
 /// ("hearing something"); a callsign is a decoded station, upper-cased for the
 /// site. Shared by [`Reporter::emit_rx_report`] and
 /// [`Reporter::emit_rx_presence`] so the two cannot drift in shape.
-fn rx_report_frame(version: RadeVersion, call: &str, snr: i32) -> String {
+fn rx_report_frame(call: &str, snr: i32) -> String {
     socketio::emit(
         "rx_report",
         Some(&json!({
             "callsign": call.trim().to_uppercase(),
-            "mode": version.reporter_mode(),
+            "mode": MODE_STRING,
             "snr": snr,
         })),
     )
@@ -1441,8 +1426,7 @@ mod tests {
                 &json!({ "sid": sid, "transmitting": false, "mode": "RADEV2" }),
             );
         }
-        let list =
-            |r: &Roster, after: Duration| r.stations(Instant::now() + after, Some("me"), "RADEV2");
+        let list = |r: &Roster, after: Duration| r.stations(Instant::now() + after, Some("me"));
         let snr = |r: &Roster, after: u64| list(r, Duration::from_secs(after))[0].rx_snr_db;
         // `sid` is who receives; `callsign` is who they hear, if known.
         let hears = |r: &mut Roster, call: &str, mode: &str, snr: f64| {
@@ -1481,18 +1465,9 @@ mod tests {
         r.on_event("remove_connection", &json!({ "sid": "a" }));
         assert_eq!(list(&r, Duration::ZERO).len(), 1);
 
-        // A station moving to the other version moves to the other list.
+        // A station on RADE V1 cannot be worked and is not listed.
         r.on_event("tx_report", &json!({ "sid": "b", "transmitting": false, "mode": "RADEV1" }));
         assert!(list(&r, Duration::ZERO).is_empty());
-        assert_eq!(r.stations(Instant::now(), Some("me"), "RADEV1").len(), 1);
-    }
-
-    #[test]
-    fn reports_name_the_rade_version_in_use() {
-        for (version, mode) in [(RadeVersion::V1, "RADEV1"), (RadeVersion::V2, "RADEV2")] {
-            let frame = rx_report_frame(version, "k1abc", 3);
-            assert!(frame.contains(&format!("\"mode\":\"{mode}\"")), "{frame}");
-        }
     }
 
     #[test]
@@ -1500,12 +1475,12 @@ mod tests {
         // The presence report is distinguished from a decoded one only by its
         // empty callsign: that is what tells the server — and every listener —
         // that nobody has been identified, so it can never mis-credit a decode.
-        let presence = rx_report_frame(RadeVersion::V1, "", -7);
+        let presence = rx_report_frame("", -7);
         assert!(
             presence.contains("\"callsign\":\"\"") && presence.contains("\"snr\":-7"),
             "presence frame was {presence}"
         );
-        let named = rx_report_frame(RadeVersion::V2, "k1abc", -7);
+        let named = rx_report_frame("k1abc", -7);
         assert!(
             named.contains("\"callsign\":\"K1ABC\"") && named.contains("\"mode\":\"RADEV2\""),
             "named frame was {named}"

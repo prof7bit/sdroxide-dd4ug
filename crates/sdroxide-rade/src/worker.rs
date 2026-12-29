@@ -23,10 +23,8 @@ use tracing::{info, warn};
 
 use crate::text::{TextRx, TextTx};
 use crate::tx_filter::TxFilter;
-use crate::v1::EooText;
 use crate::{
-    MODEM_RATE, RX_REAL_SCALE, Rade, RadeError, RadeVersion, SPEECH_RATE, TX_REAL_SCALE,
-    VocoderDec, VocoderEnc,
+    MODEM_RATE, RX_REAL_SCALE, Rade, RadeError, SPEECH_RATE, TX_REAL_SCALE, VocoderDec, VocoderEnc,
 };
 
 /// Ring capacity, in samples at the ring's own rate — one second, so a stall
@@ -71,8 +69,6 @@ enum Ctl {
 /// This is the only station identification RADE carries, and it is what a
 /// FreeDV Reporter reception report is built from. Reported once per callsign
 /// per period of sync, although the far end repeats it every few seconds.
-///
-/// V1 sends it once instead, in the End-of-Over frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RadeTextRx {
     pub call: String,
@@ -136,24 +132,15 @@ pub struct RadeWorker {
 }
 
 impl RadeWorker {
-    /// [`RadeWorker::with_version`] for V2.
-    pub fn new(rx_rate: f64, audio_rate: f64) -> Result<Self, RadeError> {
-        Self::with_version(RadeVersion::V2, rx_rate, audio_rate)
-    }
-
     /// Spawn the worker.
     ///
     /// `rx_rate` is the rate of the audio pushed to [`RadeWorker::push_rx`]
     /// (the engine's demod tap); `audio_rate` is the rate of the decoded speech
     /// and of the microphone audio, i.e. the app's audio rate.
-    pub fn with_version(
-        version: RadeVersion,
-        rx_rate: f64,
-        audio_rate: f64,
-    ) -> Result<Self, RadeError> {
+    pub fn new(rx_rate: f64, audio_rate: f64) -> Result<Self, RadeError> {
         // Construct the C state on this thread so a failure is reported to the
         // caller instead of killing the worker at startup.
-        let rade = Rade::open_version(version)?;
+        let rade = Rade::open()?;
         let enc = VocoderEnc::new()?;
         let dec = VocoderDec::new()?;
 
@@ -164,8 +151,6 @@ impl RadeWorker {
         let (ctl, ctl_rx) = unbounded();
         let (text_tx, text_rx) = unbounded();
         let shared = Arc::new(Shared::default());
-
-        let v1_text = EooText::new(&rade);
 
         let inner = Inner {
             rade,
@@ -193,8 +178,7 @@ impl RadeWorker {
             text_out: TextTx::new(""),
             text_in: TextRx::new(),
             heard: None,
-            v1_text,
-            tx_filter: TxFilter::new(version),
+            tx_filter: TxFilter::new(),
             tx_filter_wanted: false,
             tx_filter_on: false,
             last_sync_snr: 0.0,
@@ -209,7 +193,7 @@ impl RadeWorker {
             .spawn(move || inner.run(ctl_rx))
             .expect("spawn sdroxide-rade thread");
 
-        info!(?version, rx_rate, audio_rate, "RADE worker started");
+        info!(rx_rate, audio_rate, "RADE worker started");
         Ok(RadeWorker { rx_in, rx_out, tx_in, tx_out, ctl, text_rx, shared, thread: Some(thread) })
     }
 
@@ -392,8 +376,6 @@ struct Inner {
     /// The callsign last reported in this period of sync, so a station
     /// repeating its cycle every few seconds is reported once.
     heard: Option<String>,
-    /// V1's callsign channel, in place of the two above. `None` on V2.
-    v1_text: Option<EooText>,
 
     /// The transmit filter, whether it is asked for, and whether the over on
     /// the air uses it.
@@ -419,9 +401,6 @@ impl Inner {
                 Ok(Ctl::SetCallsign(c)) => {
                     if c != self.call {
                         self.text_out.set(&c);
-                        if let Some(t) = self.v1_text.as_mut() {
-                            t.set(&c);
-                        }
                         self.call = c;
                     }
                 }
@@ -476,12 +455,7 @@ impl Inner {
             }
             self.iq.clear();
             // V2's End-of-Over frame carries no data: the callsign already
-            // went out with every frame of the over. V1's does carry it.
-            if let Some(t) = self.v1_text.as_ref()
-                && let Err(e) = t.load(&mut self.rade)
-            {
-                warn!(?e, "rade_tx_set_eoo_bits failed");
-            }
+            // went out with every frame of the over.
             if let Err(e) = self.rade.tx_eoo(&mut self.iq) {
                 warn!(?e, "rade_tx_eoo failed");
             }
@@ -537,11 +511,6 @@ impl Inner {
             self.publish_rx_state();
             if out.has_eoo {
                 self.shared.eoo_count.fetch_add(1, Ordering::Relaxed);
-                if let Some(call) = self.v1_text.as_ref().and_then(|t| t.heard(&self.rade)) {
-                    // Once per over, so each one is news.
-                    self.heard = None;
-                    self.heard_text(call);
-                }
             }
             if out.n_features == 0 {
                 continue;
@@ -549,9 +518,7 @@ impl Inner {
             // Up to ~13 belief-propagation attempts per 40 ms frame while a
             // rotation sweep runs, about a millisecond — on this thread, never
             // the audio callback.
-            if self.v1_text.is_none()
-                && let Some(call) = self.text_in.push(out.data_symbol)
-            {
+            if let Some(call) = self.text_in.push(out.data_symbol) {
                 self.heard_text(call);
             }
             self.synthesize();
@@ -693,8 +660,7 @@ impl Inner {
     /// Silence is also what pushes the end of the over out of the transmit
     /// filter's delay and out of the resampler, which converts whole blocks
     /// only. Without the latter up to 128 ms stayed behind: the end of the
-    /// End-of-Over frame, with V1's callsign in it, which then went out ahead
-    /// of the next over instead.
+    /// End-of-Over frame, which then went out ahead of the next over instead.
     fn finish_tx_audio(&mut self) {
         let tail = (self.audio_rate * TX_TAIL_SECS) as usize;
         let held = if self.tx_filter_on { self.tx_filter.tail_len() } else { 0 };

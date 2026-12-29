@@ -185,8 +185,9 @@ impl Spot {
         let m = self.mode.trim().to_ascii_uppercase();
         match m.as_str() {
             "" => None,
-            // How FreeDV Reporter names its two waveforms.
-            "RADEV1" | "RADEV2" => Some(Mode::Rade),
+            // How FreeDV Reporter names it. Not "RADEV1", which the modem does
+            // not speak: a click on such a station only tunes to it.
+            "RADEV2" => Some(Mode::Rade),
             "SSB" | "PHONE" | "USB/LSB" => {
                 Some(if self.freq_hz < 10_000_000.0 { Mode::Lsb } else { Mode::Usb })
             }

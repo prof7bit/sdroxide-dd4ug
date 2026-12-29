@@ -13,8 +13,8 @@ use eframe::egui::{
     pos2, vec2,
 };
 use sdroxide_types::{
-    Command, Mode, RadeVersion, RadioState, RxId, SkimmerKind, SkimmerSpot, SpectrumFrame, Spot,
-    Vfo, WheelAction, WheelSettings,
+    Command, Mode, RadioState, RxId, SkimmerKind, SkimmerSpot, SpectrumFrame, Spot, Vfo,
+    WheelAction, WheelSettings,
 };
 
 use crate::signal_click::{self, SignalClick};
@@ -1009,17 +1009,13 @@ struct NetBox {
 }
 
 /// The badge behind a network spot's call, and whether it is filled. A FreeDV
-/// station on RADE shows its version instead of the kind: the two cannot work
-/// each other, and V2 is filled so they are told apart at a glance without
-/// needing a second colour.
+/// station on RADE V2 shows that instead of the kind, filled, so that the
+/// stations we can work are told at a glance from the others.
 fn net_spot_tag(spot: &Spot) -> (&'static str, bool) {
     if spot.kind == sdroxide_types::SpotKind::FreeDv {
         // The sideband only where the station has said it, so that what is
         // reported can be told from what is assumed.
         match (spot.mode.as_str(), spot.lsb) {
-            ("RADEV1", None) => return ("RADE V1", false),
-            ("RADEV1", Some(true)) => return ("RADE V1 LSB", false),
-            ("RADEV1", Some(false)) => return ("RADE V1 USB", false),
             ("RADEV2", None) => return ("RADE V2", true),
             ("RADEV2", Some(true)) => return ("RADE V2 LSB", true),
             ("RADEV2", Some(false)) => return ("RADE V2 USB", true),
@@ -1447,17 +1443,12 @@ fn tune_to_net_spot(
     follow_spot_sideband(spot, cmds);
 }
 
-/// After tuning onto a RADE station: take its sideband. Where it does not say,
-/// take what its RADE version usually is on there. Behind the mode, which it
-/// depends on.
+/// After tuning onto a RADE station: take its sideband. One that does not say
+/// is taken to be on the upper one, which FreeDV 3.0 uses on every band. Behind
+/// the mode, which it depends on.
 pub(crate) fn follow_spot_sideband(spot: &Spot, cmds: &mut Vec<Command>) {
     if spot.kind == sdroxide_types::SpotKind::FreeDv && spot.radio_mode() == Some(Mode::Rade) {
-        let version = match spot.mode.trim().to_ascii_uppercase().as_str() {
-            "RADEV1" => RadeVersion::V1,
-            _ => RadeVersion::V2,
-        };
-        let lower = spot.lsb.unwrap_or_else(|| version.is_usually_lsb_at(spot.freq_hz));
-        cmds.push(Command::SetRadeSideband(lower));
+        cmds.push(Command::SetRadeSideband(spot.lsb.unwrap_or(false)));
     }
 }
 
@@ -4121,7 +4112,7 @@ mod tests {
     }
 
     /// A click on a RADE station takes the sideband it reports. One that
-    /// reports none is taken to be where its own version usually is.
+    /// reports none is taken to be on the upper one.
     #[test]
     fn a_rade_station_brings_its_sideband() {
         let sideband = |mode: &str, lsb, freq_hz| {
@@ -4137,12 +4128,11 @@ mod tests {
             cmds
         };
         let lower = |on| vec![Command::SetRadeSideband(on)];
-        assert_eq!(sideband("RADEV1", Some(false), 7_177_000.0), lower(false));
+        assert_eq!(sideband("RADEV2", Some(false), 7_174_000.0), lower(false));
         assert_eq!(sideband("RADEV2", Some(true), 14_236_000.0), lower(true));
-        assert_eq!(sideband("RADEV1", None, 7_177_000.0), lower(true));
-        assert_eq!(sideband("RADEV1", None, 14_236_000.0), lower(false));
         assert_eq!(sideband("RADEV2", None, 7_174_000.0), lower(false));
         assert_eq!(sideband("USB", None, 7_177_000.0), Vec::new(), "not RADE");
+        assert_eq!(sideband("RADEV1", Some(true), 7_177_000.0), Vec::new(), "cannot be heard");
     }
 
     /// Clicking a cluster spot while already in CW keeps the operator's

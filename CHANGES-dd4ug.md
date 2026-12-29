@@ -7,18 +7,15 @@ tag into the release text.
 
 ## dd4ug-1.9.0-1
 
-- **RADE V1 stays.** The original dropped it with 1.9.0 and has only V2
-  now. Here you still choose between the two on the RADE panel.
-- **V2 is the default** RADE version.
+- **RADE V1 is gone**, with the V1/V2 switch. Hardly anybody uses it any
+  more. A click on a station that reports V1 only tunes to it.
 - **The RADE sideband is yours alone.** LSB/USB stays as you set it. It no
-  longer changes with the band or with V1/V2, and it is on USB after a
-  start. A click on a RADE station still takes that station's sideband. If
-  it reports none, a V1 station is taken to be on LSB on 160, 80 and 40 m,
-  and everything else on USB.
-- **RADE receive filter:** it now always fits the RADE version, also after a
-  start and when a loaded profile or another radio of the station changes
-  the version. You can still drag it wider for a moment. The next change,
-  such as tuning, sets it back.
+  longer changes with the band, and it is on USB after a start. A click on
+  a RADE station still takes that station's sideband, or USB if it reports
+  none.
+- **RADE receive filter:** it now always fits the signal, also after a
+  start. You can still drag it wider for a moment. The next change, such as
+  tuning, sets it back.
 - The band buttons in RADE go to the calling frequency for your sideband:
   on 40 m 7.174 MHz on USB, 7.177 MHz on LSB.
 - **Ctrl+R in the browser** sets the RX mark and no longer reloads the
@@ -39,8 +36,8 @@ tag into the release text.
 - My own RADE V2 code is replaced by the original's. The TX filter, the
   complete end of a transmission and the station list are still there.
 - The second FreeDV Reporter server is gone, with its field in the
-  settings. It was only for the V2 beta test. V1 and V2 stations are all
-  on qso.freedv.org now.
+  settings. It was only for the V2 beta test. All stations are on
+  qso.freedv.org now.
 - A digital-mode panel now opens where you left it in that mode, as in the
   original. If you never moved it, it opens two thirds of the way.
 - Remote clients and servers must use this build too: protocol 65250.

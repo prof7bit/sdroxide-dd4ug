@@ -1,5 +1,5 @@
-//! RADE narrows the receive filter to a little more than the carriers of the
-//! selected version, on either sideband.
+//! RADE narrows the receive filter to a little more than its carriers, on
+//! either sideband.
 //!
 //! Its own test binary: it saves the digi settings, so it points
 //! `SDROXIDE_CONFIG_DIR`, which is process-wide, at a directory of its own.
@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use sdroxide_radio::{Complex32, EngineConfig, IqSource, Result, start_engine};
-use sdroxide_types::{Command, DeviceCaps, DigiConfig, Mode, RadeVersion, RadioEvent, RxId, Vfo};
+use sdroxide_types::{Command, DeviceCaps, Mode, RadioEvent, RxId, Vfo};
 
 const RATE: f64 = 2_400_000.0;
 const RADE_40M: f64 = 7_177_000.0;
@@ -40,7 +40,7 @@ impl IqSource for MockSource {
 }
 
 #[test]
-fn the_receive_filter_follows_version_and_sideband() {
+fn the_receive_filter_follows_the_sideband() {
     let dir = std::env::temp_dir().join(format!("sdroxide-rade-rx-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     // SAFETY: the only test in this binary, set before the engine's threads.
@@ -74,20 +74,15 @@ fn the_receive_filter_follows_version_and_sideband() {
         last.expect("the engine should publish state")
     };
     let tune = |hz| Command::SetVfo { vfo: Vfo::A, hz };
-    let version =
-        |rade_version| Command::SetDigiConfig(DigiConfig { rade_version, ..DigiConfig::default() });
 
     // The engine starts in RADE.
     assert_eq!(passband_after(tune(RADE_20M)), (850.0, 2100.0), "started in RADE");
     let mode = Command::SetMode { rx: RxId::Main, mode: Mode::Rade };
-    assert_eq!(passband_after(mode), (850.0, 2100.0), "V2, upper");
-    assert_eq!(passband_after(tune(RADE_40M)), (850.0, 2100.0), "V2 stays upper on 40 m");
+    assert_eq!(passband_after(mode), (850.0, 2100.0), "upper");
+    assert_eq!(passband_after(tune(RADE_40M)), (850.0, 2100.0), "stays upper on 40 m");
     assert_eq!(passband_after(Command::SetRadeSideband(true)), (-2100.0, -850.0), "lower");
     assert_eq!(passband_after(tune(RADE_20M)), (-2100.0, -850.0), "the band leaves it alone");
-    assert_eq!(passband_after(version(RadeVersion::V1)), (-2500.0, -450.0), "so does V1");
-    assert_eq!(passband_after(Command::SetRadeSideband(false)), (450.0, 2500.0), "upper");
-    assert_eq!(passband_after(tune(RADE_40M)), (450.0, 2500.0), "V1 stays upper on 40 m");
-    assert_eq!(passband_after(version(RadeVersion::V2)), (850.0, 2100.0), "V2 again");
+    assert_eq!(passband_after(Command::SetRadeSideband(false)), (850.0, 2100.0), "upper again");
     // A width set by hand lasts until the next change.
     let by_hand = || Command::SetFilter { rx: RxId::Main, lo: 300.0, hi: 2700.0 };
     assert_eq!(passband_after(by_hand()), (300.0, 2700.0));
@@ -95,12 +90,10 @@ fn the_receive_filter_follows_version_and_sideband() {
     assert_eq!(passband_after(by_hand()), (300.0, 2700.0));
     let lower = Command::SetRadeSideband(true);
     assert_eq!(passband_after(lower), (-2100.0, -850.0), "so does the sideband");
-    assert_eq!(passband_after(by_hand()), (300.0, 2700.0));
-    assert_eq!(passband_after(version(RadeVersion::V1)), (-2500.0, -450.0), "and the version");
     // The other VFO does not bring it back.
     assert_eq!(passband_after(by_hand()), (300.0, 2700.0));
     passband_after(Command::CopyAtoB);
-    assert_eq!(passband_after(Command::SelectVfo(Vfo::B)), (-2500.0, -450.0), "V1's own");
+    assert_eq!(passband_after(Command::SelectVfo(Vfo::B)), (-2100.0, -850.0), "its own");
     // Another mode gets its own passband again.
     let usb = Command::SetMode { rx: RxId::Main, mode: Mode::Usb };
     assert_eq!(passband_after(usb), Mode::Usb.default_filter(), "USB is not narrowed");

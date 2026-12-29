@@ -4567,15 +4567,7 @@ rade-snr = SNR —
 rade-stop-talking = SMETTI DI PARLARE
 rade-talk-ptt = PARLA (PTT)
 rade-open-close-rade-over-modem = Apre o chiude una trasmissione RADE. Il modem ha bisogno di circa 40 ms di parlato prima che parta il primo frame, e invia un frame di fine trasmissione quando smetti, quindi la trasmissione prosegue un po' oltre il pulsante.
-rade-freedv-v1-digital-voice = Voce digitale FreeDV V1
-rade-rade-v1-occupies-roughly-1060 = RADE V1 occupa circa 750–2200 Hz della banda passante — banda laterale superiore, oppure inferiore su 160, 80 e 40 m, dove RADE mantiene la pratica in fonia e sdroxide commuta per te. Metti il segnale dentro la banda ombreggiata sulla waterfall; da lì il modem lo trova.
-rade-callsign-station-put-end-over =
-    Il nominativo che la stazione ha inserito nel suo frame di fine trasmissione — l'unico punto di una trasmissione RADE in cui ne viene inviato uno. È anche ciò che viene riportato a FreeDV Reporter, quindi una stazione che senti compare su qso.freedv.org come sentita da te.
-
-    Trattenuto per un minuto dopo che il segnale cala, e scartato quando inizi una trasmissione tua: indica la stazione sulla frequenza, non ogni stazione che il ricevitore abbia mai sentito.
-rade-open-close-rade-over-modem-v1 = Apre o chiude una trasmissione RADE. Il modem ha bisogno di circa 120 ms di parlato prima che parta il primo frame, e invia un frame di fine trasmissione quando smetti, quindi la trasmissione prosegue un po' oltre il pulsante.
-rade-sideband-tip = La banda laterale per RADE. Il cambio non sposta la frequenza. Resta come impostata qui: né un cambio di banda né V1/V2 la modificano. Un clic su una stazione RADE ne prende la banda laterale. Le stazioni V2 sono di norma sulla superiore ovunque, le stazioni V1 sulla inferiore in 160, 80 e 40 m.
-rade-version-tip = Quale forma d'onda RADE ricevere e trasmettere. Le due non sono compatibili: senti solo le stazioni con la stessa versione. FreeDV 3.0 trasmette solo V2, FreeDV 2.x trasmette V1. Non si può cambiare durante la trasmissione.
+rade-sideband-tip = La banda laterale per RADE. Il cambio non sposta la frequenza. Resta come impostata qui: un cambio di banda non la modifica. Un clic su una stazione RADE ne prende la banda laterale. Le stazioni sono di norma sulla superiore in tutte le bande.
 rade-signal-too-high = ⚠ SEGNALE TROPPO ALTO
 rade-signal-too-low = ⚠ SEGNALE TROPPO BASSO
 rade-mistune-lsb-tip = C'è un segnale RADE, ma troppo fuori frequenza per sincronizzarsi: il modem corregge solo ±31 Hz. Sulla banda laterale inferiore, scendi se è troppo alto e sali se è troppo basso.

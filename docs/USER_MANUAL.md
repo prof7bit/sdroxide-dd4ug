@@ -17736,34 +17736,18 @@ seconds, by name once it has identified itself. This is the same over-the-air
 format as FreeDV GUI 3.0 (freedv-backend v2.0.0), so the two interoperate. Your
 `freq_change` reports also carry the sideband.
 
-RADE V1 carries the callsign only once, in the frame at the end of each over, and
-only 8 characters of it. It appears when the station stops talking.
+**V2 only.** SDRoxide speaks RADE V2, as FreeDV 3.0 does. Stations that still use
+RADE V1 (FreeDV 2.x) cannot be heard, and they cannot hear you.
 
-**V1 and V2.** The **V1** and **V2** chips at the top of the RADE panel choose the
-waveform for both receive and transmit. V2 is the default; the choice is saved
-with the digital-mode configuration, and it cannot be changed while
-transmitting. The two are not compatible, and there is no automatic detection:
-you only hear stations on the version you have selected. FreeDV 3.0 has V2 only;
-V1 is for stations that still use FreeDV 2.x or an older SDRoxide.
-
-What is different on V2:
-
-- **Tune closely.** V2 syncs only within about 31 Hz. When it detects a signal
-  further off, the panel shows arrows for the way to tune. On the lower sideband
-  it shows **SIGNAL TOO HIGH** or **SIGNAL TOO LOW** instead (of its audio pitch:
-  tune down when it is too high, up when it is too low).
-- **The callsign** is streamed alongside the speech and repeats every few
-  seconds, so it appears while the station is still talking. It needs at least
-  about 4.5 s of good signal. Only A–Z, 0–9 and `/` are sent, up to 32
-  characters.
-- **FreeDV Reporter** reports name the version, so the server lists you as
-  `RADEV2`.
+**Tune closely.** The modem syncs only within about 31 Hz. When it detects a signal
+further off, the panel shows arrows for the way to tune. On the lower sideband
+it shows **SIGNAL TOO HIGH** or **SIGNAL TOO LOW** instead (of its audio pitch:
+tune down when it is too high, up when it is too low).
 
 **Sideband.** You choose it with the **LSB** and **USB** chips in the RADE
-panel, and it stays there: neither a band change nor V1/V2 switches it. After a
-start it is on **USB**. V2 stations are normally on the upper sideband on every
-band, as in FreeDV 3.0; V1 stations are normally on the lower one on 160, 80 and
-40 m and on the upper one elsewhere, 60 m included. The dial stays
+panel, and it stays there: a band change does not switch it. After a start it is
+on **USB**. Stations are normally on the upper sideband on every band, as in
+FreeDV 3.0, but some still use the lower one. The dial stays
 where it is, so a signal found on one sideband needs retuning on the other, by
 about 3 kHz. The waterfall view is mirrored about the dial, keeping your zoom, so
 that the passband stays in sight. Receive, transmit, the waterfall and the mode commanded
@@ -17774,31 +17758,26 @@ same place on the air. The sideband cannot be changed while transmitting.
 FreeDV Reporter carries the sideband with each frequency, though many stations
 do not send it. Yours is sent. Clicking a RADE station's marker or its row in
 the SPOTS window tunes to the frequency it reports, switches to RADE and takes
-its sideband. For a station that sends none it takes the usual one for that
-station's RADE version, as above. It does not change between V1 and V2.
+its sideband, or USB for a station that sends none. A station on RADE V1 is only
+tuned to; the mode stays as it is.
 
-**Receive filter.** RADE sets it to fit the selected version and sideband. You can
+**Receive filter.** RADE sets it to fit the signal and the sideband. You can
 drag it wider for a moment, for example to hear an SSB signal underneath. The
 next change, such as tuning, sets it back.
 
 **Transmit filter.** The **TX FILTER** chip in the RADE panel narrows the
-audio you transmit to little more than the signal's carriers: flat from 650 to
-2300 Hz on V1 and from 950 to 2000 Hz on V2. It is on unless you switch it off;
-a change takes effect from your next over. Without it, V1 carries a wide floor of
-splatter on both sides of the signal, because the codec limits its peaks and does
-not filter them afterwards. With it, V1's peaks are limited again after
-filtering, to the same maximum as without. The filter cannot remove what arises
-later, in the radio or from driving it too hard.
+audio you transmit to little more than the signal's carriers: flat from 950 to
+2000 Hz. It is on unless you switch it off; a change takes effect from your next
+over. The filter cannot remove what arises later, in the radio or from driving it
+too hard.
 
-**On the panadapter**, a reporter station's marker says **RADE V1** or
-**RADE V2** in place of **FREEDV** when it reports one of the two RADE versions,
-with V2 in a filled badge. **LSB** or **USB** follows where the station sends
-its sideband. Both versions and both sidebands are shown, whichever you have
-selected.
+**On the panadapter**, a reporter station's marker says **RADE V2** in a filled
+badge in place of **FREEDV** when it reports that version. **LSB** or **USB**
+follows where the station sends its sideband. Both sidebands are shown, whichever
+you have selected.
 
 **Who is on your frequency.** With the feature on, the RADE panel lists the other
-reporter stations within 1 kHz of your transmit frequency that report the RADE
-version you have selected (**V1** lists `RADEV1`, **V2** lists `RADEV2`),
+reporter stations within 1 kHz of your transmit frequency that report RADE V2,
 whatever software they run. They are sorted nearest first, by the distance
 between their locator and yours; those without a usable one come last. Each
 shows its distance in km, its software and its status message. In a narrow
@@ -19831,7 +19810,7 @@ using. Bind them under **Speech** on the Controls tab:
 | SSTV-FM | The same picture on an FM carrier, the way slow-scan is sent on VHF and UHF. |
 | RIFP | Radio Image Framing Protocol (draft-dulaunoy-rifp-00): packetised images over continuous-phase FSK. Centred on the dial, ~25 kHz wide — 70 cm, 2 m/6 m all-modes, or 10 m FM. |
 | RFPAINT | RF Paint — transmit-only spectrum painting of text and images onto the waterfall. |
-| RADE | FreeDV RADE — digital voice, V2 or V1 (switched on the RADE panel, see [10.5](#105-freedv-reporter-qsofreedvorg)): a neural codec (Radio Autoencoder) over an OFDM waveform, decoded speech in place of what the receiver hears. V2 is about 900 Hz wide and on the upper sideband on every band, as FreeDV 3.0 sends it. The modem pulls in ±31 Hz of mistuning; further off, the panel shows which way to tune. V1 (FreeDV 2.x) is about 1500 Hz wide and follows the band the way phone does — LSB on 160, 80 and 40 m, USB above and on 60 m. The two do not interoperate. The band buttons tune to the calling frequency of the selected version: on 40 m 7.174 MHz USB for V2, 7.177 MHz LSB for V1. |
+| RADE | FreeDV RADE V2 — digital voice: a neural codec (Radio Autoencoder) over an OFDM waveform about 900 Hz wide, decoded speech in place of what the receiver hears. Normally on the upper sideband on every band, as FreeDV 3.0 sends it; LSB can be chosen on the RADE panel, see [10.5](#105-freedv-reporter-qsofreedvorg). It does not interoperate with RADE V1 (FreeDV 2.x). The modem pulls in ±31 Hz of mistuning; further off, the panel shows which way to tune. The band buttons tune to the calling frequency for the sideband: on 40 m 7.174 MHz on USB, 7.177 MHz on LSB. |
 | PACKET / PACKET-HF | AX.25 packet radio: 1200 baud Bell 202 or 9600 baud G3RUH on VHF/UHF FM, 300 baud AFSK on HF sideband. Carries Winlink sessions and offers the modem as a KISS TNC. See [11](#11-winlink-radio-email). |
 | MERCURY | **Experimental.** Rhizomatica's HF ARQ data modem (codec2 OFDM with an MFSK floor), 500 or 2300 Hz wide. Carries Winlink sessions and keyboard chat, and serves Pat, BPQ or VarAC on a TCP host port. See [3.27](#327-mercury-and-data2g). |
 | DATA2G | **Experimental.** An OFDM HF ARQ data modem with LDPC/polar codes and a learned speed shifter, 500, 1200 or 2300 Hz wide; beta, protocol 15. Driven like MERCURY. See [3.27](#327-mercury-and-data2g). |

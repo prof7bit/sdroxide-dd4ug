@@ -133,10 +133,10 @@ pub use band_segments::{
     RIFP_CALLING, RTTY_DIALS, RTTY_RANGES_R1, RTTY_RANGES_R23, SEGMENTS_R1, SEGMENTS_R2,
     SEGMENTS_R3, SSTV_DIALS, Segment, SegmentKind, WSPR_DIALS, aprs_dial, aprs_dial_in,
     digi_channels, digi_channels_for, digi_channels_in, digi_channels_in_region, digi_presets,
-    is_aprs_channel, is_auto_digi, is_cw_segment, is_digi_segment, is_psk_segment,
-    is_rtty_segment, psk_ranges, psk_ranges_in, rtty_ranges,
-    rtty_ranges_in, segment_kind_at, segment_kind_at_in, segments, segments_in, set_digi_presets,
-    span_within_segment, span_within_segment_in, sstv_dials_in,
+    is_aprs_channel, is_auto_digi, is_cw_segment, is_digi_segment, is_psk_segment, is_rtty_segment,
+    psk_ranges, psk_ranges_in, rtty_ranges, rtty_ranges_in, segment_kind_at, segment_kind_at_in,
+    segments, segments_in, set_digi_presets, span_within_segment, span_within_segment_in,
+    sstv_dials_in,
 };
 pub use bandplan::{BandPlan, BandPlanError, RegionPlan, band_plan, set_band_plan};
 pub use biquad::BiquadCoeffs;
@@ -155,9 +155,8 @@ pub use digi::{
     NavtexMessage, NavtexStatus, PACKET_HEARD_MAX, PACKET_TERM_LINE_MAX, PACKET_TERM_MAX,
     PacketBaud, PacketHeard, PacketLink, PacketLinkOwner, PacketStatus, PacketTermKind,
     PacketTermLine, PskCoded, PskFamily, PskModulation, PskSpeed, QsoLive, QsoRecord, QsoStep,
-    QueuedCall, RTTY_CENTER_HZ, RadeStatus, RadeVersion, SstvStyle, TX_AUDIO_LEVEL_MIN,
-    TX_AUDIO_LEVEL_MIN_DB, TX_HOLD_MARK, TX_RX_MARK, ThorMode, TranscriptLine, WsprRadio, adif_band,
-    adif_records,
+    QueuedCall, RTTY_CENTER_HZ, RadeStatus, SstvStyle, TX_AUDIO_LEVEL_MIN, TX_AUDIO_LEVEL_MIN_DB,
+    TX_HOLD_MARK, TX_RX_MARK, ThorMode, TranscriptLine, WsprRadio, adif_band, adif_records,
     adif_to_qso_log, adif_to_qso_log_counting_swl, clock_health, cq_is_for_us,
     digi_decode_to_adif_record, digi_decodes_to_adif, digi_decodes_to_csv, eu_vhf_rs, fmt_report,
     next_contest_serial, qso_log_to_adif, qso_log_to_text, qso_to_adif_record, tx_level_db,

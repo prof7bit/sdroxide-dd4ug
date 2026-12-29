@@ -3,12 +3,11 @@
 > This is **not an official SDR Oxide release**. It is **sdroxide-dd4ug**, my private, experimental build of SDR Oxide, based on version 1.9.0. It started as a way to try out **FreeDV RADE V2**, which the original has now too, and carries more of my changes. Some of them may later go to the original project as pull requests; many earlier ones already have.
 > Expect rough edges and possible incompatibilities, and please don't report problems with it to the upstream project; the rest of this README describes the official program.
 >
-> - **RADE V1** next to V2, switchable on the RADE panel, also from remote and web clients. The original has only V2 now
 > - **LSB/USB** switch for RADE that stays as you set it; a click on a reported station takes its sideband
 > - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
-> - **FreeDV Reporter:** reports the RADE version and the sideband; V1/V2 markers on the panadapter
+> - **FreeDV Reporter:** reports the sideband; RADE V2 stations are marked on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions
-> - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
+> - **RADE receive:** a narrower filter; click the middle of a signal to tune to it
 > - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side; **KEEP ZOOM** (FFT → Waterfall box) keeps the zoom and the view on a mode change, except in FT8, FT4, JS8 and WSPR
 > - **Operating:** in the text modes a click on a signal moves the cursor to it, and the dial only if the signal would leave 300–2700 Hz (also far beside the passband), the same on the waterfall, a skimmer box or an RSID box; CW skimmer boxes show the speed, and a digital-mode panel you never moved opens two thirds of the way
 > - **Transmit text** in the keyboard modes and CW, reworked: type ahead while the station sends, what is sent turns green and stays fixed, the rest can still be edited; an RX mark (Ctrl+R or the RX chip) says where to go back to receive; CALL CQ and, with SEND ON RETURN, the message buttons go back to receive by themselves; switching TX off stops at once

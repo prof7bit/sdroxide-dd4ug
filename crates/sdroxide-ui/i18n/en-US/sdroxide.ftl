@@ -5150,16 +5150,8 @@ rade-mistune-tip = A RADE signal is there but too far off frequency to sync: the
 rade-clock-ppm = clock { $ppm } ppm
 rade-clock-tip = Combined sample-clock offset of the two stations' sound cards or radios, estimated over the over (it takes ~30 s to settle). RADE V2 copes with ±250 ppm; beyond ±125 ppm one end's hardware is out of spec and costs some margin.
 rade-tx-filter = TX FILTER
-rade-tx-filter-tip = Narrows the transmit audio to little more than the signal's carriers: 650–2300 Hz on V1, 950–2000 Hz on V2. Less splatter next to your signal. Switched off, the audio goes out as the codec makes it.
-rade-freedv-v1-digital-voice = FreeDV V1 digital voice
-rade-rade-v1-occupies-roughly-1060 = RADE V1 occupies roughly 750–2200 Hz of the passband — upper sideband, or lower on 160, 80 and 40 m, where RADE keeps phone practice and sdroxide switches for you. Put the signal inside the shaded band on the waterfall; the modem finds it from there.
-rade-callsign-station-put-end-over =
-    The callsign the station put in its End-of-Over frame — the only point in a RADE over at which one is sent. It is also what is reported to FreeDV Reporter, so a station you hear appears on qso.freedv.org as heard by you.
-
-    Held for a minute after the signal goes, and dropped when you start an over of your own: it names the station on frequency, not every station the receiver has ever heard.
-rade-open-close-rade-over-modem-v1 = Open or close a RADE over. The modem needs ~120 ms of speech before the first frame goes out, and sends an end-of-over frame when you stop, so transmit runs on a little past the button.
-rade-sideband-tip = The sideband for RADE. Switching leaves the dial where it is. It stays as set here: neither a band change nor V1/V2 switches it. A click on a RADE station takes that station's sideband. V2 stations are normally on the upper one everywhere, V1 stations on the lower one on 160, 80 and 40 m.
-rade-version-tip = Which RADE waveform to receive and transmit. The two are not compatible: you only hear stations on the same version. FreeDV 3.0 sends V2 only, FreeDV 2.x sends V1. It cannot be changed while transmitting.
+rade-tx-filter-tip = Narrows the transmit audio to little more than the signal's carriers: 950–2000 Hz. Less splatter next to your signal. Switched off, the audio goes out as the codec makes it.
+rade-sideband-tip = The sideband for RADE. Switching leaves the dial where it is. It stays as set here: a band change does not switch it. A click on a RADE station takes that station's sideband. Stations are normally on the upper one on every band.
 rade-signal-too-high = ⚠ SIGNAL TOO HIGH
 rade-signal-too-low = ⚠ SIGNAL TOO LOW
 rade-mistune-lsb-tip = A RADE signal is there but too far off frequency to sync: the modem corrects only ±31 Hz. On the lower sideband, tune down if it is too high and up if it is too low.
@@ -5795,7 +5787,7 @@ rade-col-status = TX/RX
 rade-col-snr = SNR
 rade-col-version = Software
 rade-col-message = Message
-rade-no-stations = No other FreeDV Reporter station on this frequency (±1 kHz) with the selected RADE version.
+rade-no-stations = No other FreeDV Reporter station on this frequency (±1 kHz) with RADE V2.
 rade-heard = heard { $call }
 rade-samples-dropped-between-receiver-decoder = ⚠ { $dropped } samples dropped between the receiver and the decoder — this machine is not keeping up with the neural decode.
 
