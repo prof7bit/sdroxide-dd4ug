@@ -9,6 +9,9 @@ tag into the release text.
 
 - **RADE station list:** the distance is now the second column, right after
   the callsign.
+- A click on a station in that list opens the logbook with a new entry for
+  it, as a click on its spot does. A click on another station replaces the
+  entry. The radio is not tuned.
 
 ## dd4ug-1.9.0-1
 

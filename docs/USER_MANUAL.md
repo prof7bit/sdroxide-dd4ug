@@ -17761,6 +17761,12 @@ the SPOTS window tunes to the frequency it reports, switches to RADE and takes
 its sideband, or USB for a station that sends none. A station on RADE V1 is only
 tuned to; the mode stays as it is.
 
+**Station list.** The RADE panel lists the RADE V2 stations that FreeDV Reporter
+has within 1 kHz of your frequency, nearest first. Click a station to open the
+logbook with a new entry for it: callsign, grid, frequency and mode are filled
+in. A click on another station replaces the entry; a second click on the same
+one keeps what you typed. The click does not tune the radio.
+
 **Receive filter.** RADE sets it to fit the signal and the sideband. You can
 drag it wider for a moment, for example to hear an SSB signal underneath. The
 next change, such as tuning, sets it back.

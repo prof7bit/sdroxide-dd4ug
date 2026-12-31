@@ -437,6 +437,28 @@ impl SdroxideApp {
         self.queue_lookup(spot.call.clone());
     }
 
+    /// Open a log entry for a station from the RADE panel's list, filled in
+    /// like one from its spot. It replaces the entry of another station.
+    pub(in crate::app) fn log_freedv_station(&mut self, s: &sdroxide_types::FreeDvStation) {
+        // A second click on the same station keeps what was typed so far.
+        let open_for_call = self
+            .log_edit
+            .as_ref()
+            .is_some_and(|f| f.id == 0 && f.call.trim().eq_ignore_ascii_case(&s.call));
+        if !open_for_call {
+            // The list has only RADE V2 stations; the spots use this name too.
+            let mut form = LogEditForm::new_entry(now_unix(), s.freq_hz as f64, "RADEV2");
+            form.call = s.call.clone();
+            form.grid = s.grid.clone();
+            let about = [s.message.as_str(), s.version.as_str()];
+            form.comment =
+                about.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+            self.log_edit = Some(form);
+            self.queue_lookup(s.call.clone());
+        }
+        self.show_logbook = true;
+    }
+
     /// Tune the active VFO onto a spot (CW dialed a pitch below, so it lands in
     /// the CW passband), set its mode, and open a pre-filled log entry.
     fn select_spot(&mut self, spot: &Spot, cmds: &mut Vec<Command>) {
