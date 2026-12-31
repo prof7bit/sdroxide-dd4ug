@@ -5623,6 +5623,7 @@ rade-col-snr = SNR
 rade-col-version = Software
 rade-col-message = Nachricht
 rade-no-stations = Keine andere FreeDV-Reporter-Station auf dieser Frequenz (±1 kHz) mit RADE V2.
+rade-reporter-off = Der FreeDV Reporter ist ausgeschaltet. Unter Einstellungen → FreeDV einschalten, um hier die anderen Stationen zu sehen.
 rade-heard = gehört { $call }
 rade-samples-dropped-between-receiver-decoder = ⚠ { $dropped } Abtastwerte zwischen Empfänger und Decoder verworfen — dieser Rechner kommt mit der neuronalen Dekodierung nicht mit.
 

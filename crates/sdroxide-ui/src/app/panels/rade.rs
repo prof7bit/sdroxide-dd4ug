@@ -358,9 +358,10 @@ impl SdroxideApp {
             .map(|s| (sdroxide_types::grid_distance_km(my_grid, &s.grid), s))
             .collect();
         if rows.is_empty() {
-            ui.label(
-                RichText::new(tr!("rade-no-stations")).size(11.0).color(crate::theme::gray(125)),
-            );
+            // Switched off, the reporter knows of nobody anywhere.
+            let off = self.net_cfg_seeded && !self.net_cfg_edit.freedv_reporter.enabled;
+            let text = if off { tr!("rade-reporter-off") } else { tr!("rade-no-stations") };
+            ui.label(RichText::new(text).size(11.0).color(crate::theme::gray(125)));
             return None;
         }
         // Unknown distances last. The list arrives sorted by callsign, and the

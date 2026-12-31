@@ -269,6 +269,10 @@ impl Roster {
                 let s = self.by_sid.entry(sid).or_default();
                 Self::fill_identity(s, args);
                 s.tx = tx;
+                // What it heard before its own transmission is over.
+                if tx {
+                    s.receiving = None;
+                }
                 if let Some(m) = str_of(args, "mode") {
                     s.mode = m;
                 }
@@ -1030,8 +1034,12 @@ impl Reporter {
             let _ = ws.flush();
         }
         let _ = self.feed.send((SpotKind::FreeDv, Vec::new()));
-        self.roster = Roster::default();
-        self.publish_stations();
+        // Empty the station list too. The roster itself stays: `probe` reads it
+        // after this.
+        if !self.stations.is_empty() {
+            self.stations.clear();
+            let _ = self.events.send(NetEvent::FreeDvStations(Vec::new()));
+        }
         self.status(None);
     }
 
@@ -1459,6 +1467,13 @@ mod tests {
         r.on_event("tx_report", &json!({ "sid": "b", "transmitting": true }));
         assert!(list(&r, Duration::ZERO)[1].tx);
 
+        // Its own transmission ends what a station heard before it.
+        hears(&mut r, "G0XYZ", "RADEV2", 8.0);
+        for tx in [true, false] {
+            r.on_event("tx_report", &json!({ "sid": "a", "transmitting": tx }));
+        }
+        assert_eq!(snr(&r, 0), None);
+
         r.on_event("message_update", &json!({ "sid": "b", "message": "QRV" }));
         assert_eq!(list(&r, Duration::ZERO)[1].message, "QRV");
 
@@ -1468,6 +1483,24 @@ mod tests {
         // A station on RADE V1 cannot be worked and is not listed.
         r.on_event("tx_report", &json!({ "sid": "b", "transmitting": false, "mode": "RADEV1" }));
         assert!(list(&r, Duration::ZERO).is_empty());
+    }
+
+    /// `probe` lists the stations after the session has been closed.
+    #[test]
+    fn closing_empties_the_station_list_but_not_the_roster() {
+        let mut rep = reporter("", "");
+        for (name, args) in [
+            ("new_connection", json!({ "sid": "a", "callsign": "DL1AAA" })),
+            ("freq_change", json!({ "sid": "a", "freq": 7_177_000u64 })),
+            ("tx_report", json!({ "sid": "a", "transmitting": false, "mode": "RADEV2" })),
+        ] {
+            rep.roster.on_event(name, &args);
+        }
+        rep.publish_stations();
+        assert_eq!(rep.stations.len(), 1);
+        rep.close();
+        assert!(rep.stations.is_empty());
+        assert_eq!(rep.roster.by_sid.len(), 1);
     }
 
     #[test]

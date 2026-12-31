@@ -5163,6 +5163,7 @@ rade-snr-db = SNR { $snr_db } dB
 rade-offset-hz = offset { $freq_offset_hz } Hz
 rade-heard = sentito { $call }
 rade-samples-dropped-between-receiver-decoder = ⚠ { $dropped } campioni persi tra il ricevitore e il decodificatore — questa macchina non sta al passo con la decodifica neurale.
+rade-reporter-off = FreeDV Reporter è disattivato. Attivalo in Impostazioni → FreeDV per vedere qui le altre stazioni.
 
 ## textmodem: messages with values (src/app/panels/text_modem.rs)
 

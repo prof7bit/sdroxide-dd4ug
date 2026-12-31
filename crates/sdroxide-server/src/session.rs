@@ -363,10 +363,9 @@ async fn run_session(
     if !tci_spots.is_empty() {
         let _ = socket.send(msg(&ServerMsg::TciSpots(tci_spots))).await;
     }
-    // And the FreeDV Reporter station list.
-    if !freedv_stations.is_empty() {
-        let _ = socket.send(msg(&ServerMsg::FreeDvStations(freedv_stations))).await;
-    }
+    // And the FreeDV Reporter station list. An empty one too: a client that
+    // reconnects may still show the old one.
+    let _ = socket.send(msg(&ServerMsg::FreeDvStations(freedv_stations))).await;
     // And the bar beside the squelch slider. Behind the state, whose mode it is
     // for.
     if digi_squelch_level.is_some() {
