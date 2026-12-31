@@ -439,23 +439,29 @@ impl SdroxideApp {
 
     /// Open a log entry for a station from the RADE panel's list, filled in
     /// like one from its spot. It replaces the entry of another station.
+    ///
+    /// A second click on the same station sets the time and the frequency
+    /// anew and keeps the rest of what was typed. Once the logbook has been
+    /// closed, a click starts over.
     pub(in crate::app) fn log_freedv_station(&mut self, s: &sdroxide_types::FreeDvStation) {
-        // A second click on the same station keeps what was typed so far.
-        let open_for_call = self
-            .log_edit
-            .as_ref()
-            .is_some_and(|f| f.id == 0 && f.call.trim().eq_ignore_ascii_case(&s.call));
-        if !open_for_call {
-            // The list has only RADE V2 stations; the spots use this name too.
-            let mut form = LogEditForm::new_entry(now_unix(), s.freq_hz as f64, "RADEV2");
-            form.call = s.call.clone();
-            form.grid = s.grid.clone();
-            let about = [s.message.as_str(), s.version.as_str()];
-            form.comment =
-                about.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
-            self.log_edit = Some(form);
-            self.queue_lookup(s.call.clone());
+        // The list has only RADE V2 stations; the spots use this name too.
+        let mut form = LogEditForm::new_entry(now_unix(), s.freq_hz as f64, "RADEV2");
+        let open = self.log_edit.as_mut().filter(|f| {
+            self.show_logbook && f.id == 0 && f.call.trim().eq_ignore_ascii_case(&s.call)
+        });
+        if let Some(f) = open {
+            f.seed_utc = form.seed_utc;
+            f.date = form.date;
+            f.time = form.time;
+            f.freq_mhz = form.freq_mhz;
+            return;
         }
+        form.call = s.call.clone();
+        form.grid = s.grid.clone();
+        let about = [s.message.as_str(), s.version.as_str()];
+        form.comment = about.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+        self.log_edit = Some(form);
+        self.queue_lookup(s.call.clone());
         self.show_logbook = true;
     }
 

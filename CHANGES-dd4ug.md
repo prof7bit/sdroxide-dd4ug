@@ -11,7 +11,8 @@ tag into the release text.
   the callsign.
 - A click on a station in that list opens the logbook with a new entry for
   it, as a click on its spot does. A click on another station replaces the
-  entry. The radio is not tuned.
+  entry, a second click on the same one sets the time and frequency anew.
+  The radio is not tuned.
 - The station list says so when FreeDV Reporter is switched off. A station
   is no longer green right after its own transmission. A remote client that
   reconnects no longer shows stations that are gone.
