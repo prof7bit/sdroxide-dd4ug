@@ -4,7 +4,7 @@
 > Expect rough edges and possible incompatibilities, and please don't report problems with it to the upstream project; the rest of this README describes the official program.
 >
 > - **LSB/USB** switch for RADE that stays as you set it; a click on a reported station takes its sideband
-> - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
+> - **Station list** on the RADE panel: distance, sideband, TX/RX, SNR, software, message
 > - **FreeDV Reporter:** reports the sideband; RADE V2 stations are marked on the panadapter, at the middle of their signal
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of transmissions
 > - **RADE receive:** a narrower filter; click the middle of a signal to tune to it

@@ -14,13 +14,13 @@ use crate::app::{SdroxideApp, tx_gated};
 const NEARBY_HZ: u64 = 1_000;
 /// Column positions of the station list, from its left edge. The first five
 /// are narrow enough for a phone.
-const SB_X: f32 = 100.0;
-const STATUS_X: f32 = 140.0;
-const SNR_RIGHT_X: f32 = 230.0;
-const KM_RIGHT_X: f32 = 315.0;
+const KM_RIGHT_X: f32 = 145.0;
+const SB_X: f32 = 165.0;
+const STATUS_X: f32 = 205.0;
+const SNR_RIGHT_X: f32 = 295.0;
 /// Where software and message go: on the same line from [`ONE_LINE_W`] on,
 /// otherwise on a second one.
-const VERSION_X: f32 = 335.0;
+const VERSION_X: f32 = 315.0;
 const VERSION_W: f32 = 245.0;
 const ONE_LINE_W: f32 = 800.0;
 const ROW_H: f32 = 18.0;
@@ -29,13 +29,13 @@ const ROW_H: f32 = 18.0;
 #[derive(Default)]
 struct StationCells<'a> {
     call: &'a str,
+    km: &'a str,
     sideband: &'a str,
     /// The station says it is on the other sideband than ours: marked, since
     /// we have to switch to hear it.
     other_sideband: bool,
     status: &'a str,
     snr: &'a str,
-    km: &'a str,
     version: &'a str,
     message: &'a str,
 }
@@ -62,9 +62,9 @@ fn station_row(
     let right = egui::Align2::RIGHT_CENTER;
     for (text, x, align) in [
         (c.call, 4.0, left),
+        (c.km, KM_RIGHT_X, right),
         (c.status, STATUS_X, left),
         (c.snr, SNR_RIGHT_X, right),
-        (c.km, KM_RIGHT_X, right),
     ] {
         p.text(egui::pos2(r.left() + x, first), align, text, font.clone(), color);
     }
@@ -372,11 +372,11 @@ impl SdroxideApp {
         let (version, message) = (tr!("rade-col-version"), tr!("rade-col-message"));
         let header = StationCells {
             call: &call,
+            km: "km",
             sideband: "SB",
             other_sideband: false,
             status: &status,
             snr: &snr,
-            km: "km",
             // The second line of a narrow list goes without a heading.
             version: if wide { &version } else { "" },
             message: if wide { &message } else { "" },
@@ -400,6 +400,7 @@ impl SdroxideApp {
             let message = s.message.replace(['\r', '\n'], " ");
             let cells = StationCells {
                 call: &s.call,
+                km: &km,
                 // "?" where it does not say.
                 sideband: match s.lsb {
                     Some(true) => "LSB",
@@ -409,7 +410,6 @@ impl SdroxideApp {
                 other_sideband: s.lsb.is_some_and(|lower| lower != our_lsb),
                 status,
                 snr: &snr,
-                km: &km,
                 version: &s.version,
                 message: &message,
             };

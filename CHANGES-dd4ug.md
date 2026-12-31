@@ -5,6 +5,11 @@ official SDR Oxide version it is based on; its release notes are linked in
 each release. Newest first. The release workflow puts the section of the
 tag into the release text.
 
+## dd4ug-1.9.0-2
+
+- **RADE station list:** the distance is now the second column, right after
+  the callsign.
+
 ## dd4ug-1.9.0-1
 
 - **The RADE sideband is yours alone.** LSB/USB stays as you set it. It no
