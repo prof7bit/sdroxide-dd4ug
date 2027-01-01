@@ -5,6 +5,11 @@ official SDR Oxide version it is based on; its release notes are linked in
 each release. Newest first. The release workflow puts the section of the
 tag into the release text.
 
+## dd4ug-1.9.0-3
+
+- **RADE station list:** it now shows only the stations within 100 Hz of your
+  frequency, not 1 kHz.
+
 ## dd4ug-1.9.0-2
 
 - **RADE station list:** the distance is now the second column, right after

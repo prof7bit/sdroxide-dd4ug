@@ -17762,7 +17762,7 @@ its sideband, or USB for a station that sends none. A station on RADE V1 is only
 tuned to; the mode stays as it is.
 
 **Station list.** The RADE panel lists the RADE V2 stations that FreeDV Reporter
-has within 1 kHz of your frequency, nearest first. Click a station to open the
+has within 100 Hz of your frequency, nearest first. Click a station to open the
 logbook with a new entry for it: callsign, grid, frequency and mode are filled
 in. A click on another station replaces the entry; a second click on the same
 one sets the time and frequency anew and keeps the rest. The click does not tune
@@ -17786,7 +17786,7 @@ the dial frequency the station reports, or below it on LSB. For a station that
 sends no sideband, USB is assumed. A click tunes to the dial frequency.
 
 **Who is on your frequency.** With the feature on, the RADE panel lists the other
-reporter stations within 1 kHz of your transmit frequency that report RADE V2,
+reporter stations within 100 Hz of your transmit frequency that report RADE V2,
 whatever software they run. They are sorted nearest first, by the distance
 between their locator and yours; those without a usable one come last. Each
 shows its distance in km, its software and its status message. In a narrow
